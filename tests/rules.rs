@@ -56,7 +56,7 @@ fn a_folder_with_a_rule_and_a_readme() -> TestResult {
     let folder = Folder::new("readme")?;
     fs::write(
         folder.0.join("Filler.yml"),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "extends: existence\nmessage: \"'%s'\"\ntokens: [very]\n",
     )?;
     fs::write(folder.0.join("README.md"), "Notes on the style.\n")?;
@@ -70,9 +70,9 @@ fn a_folder_with_a_rule_and_a_readme() -> TestResult {
 #[test]
 fn every_problem_of_a_folder_is_reported() -> TestResult {
     let folder = Folder::new("problems")?;
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     fs::write(folder.0.join("A.yml"), "extends: existence\ntokens: [a]\n")?;
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     fs::write(folder.0.join("B.yml"), "extends: grammar\nmessage: m\n")?;
     let error = load_style(&folder.0).err().ok_or("the folder loaded")?;
     let files: Vec<_> = error.problems.iter().map(|p| p.file.as_str()).collect();
@@ -200,7 +200,7 @@ fn each_level_loads() -> TestResult {
         ("error", Level::Error),
     ] {
         let rule = load(&format!(
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "extends: existence\nmessage: m\nlevel: {name}\ntokens: [a]\n"
         ))?;
         assert_eq!(rule.level, level);
@@ -254,7 +254,7 @@ fn a_pattern_that_needs_lookaround_loads() -> TestResult {
 
 #[test]
 fn a_tab_in_the_indentation() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let error = load("extends: existence\nmessage: m\ntokens:\n  - a\n\t- b\n")
         .err()
         .ok_or("the rule loaded")?;

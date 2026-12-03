@@ -1,4 +1,5 @@
 avoid-breaking-exported-api = false
+# TODO(`HKR-081`): add `max-fn-params-bools = 0` from template `v0.0.166`.
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true

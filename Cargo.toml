@@ -21,6 +21,7 @@ missing_docs = "deny"
 missing_debug_implementations = "deny"
 unreachable_pub = "deny"
 rust_2018_idioms = { level = "deny", priority = -1 }
+# TODO(`HKR-081`): enable the deferred `v0.0.166` Rust lint denials.
 
 [lints.rustdoc]
 broken_intra_doc_links = "deny"
@@ -87,6 +88,7 @@ absolute_paths = "deny"
 # Duplicate versions come from transitive dependencies the crate does not
 # control; cargo-deny fails on them (`bans.multiple-versions`).
 multiple_crate_versions = "allow"
+# TODO(`HKR-081`): enable the deferred `v0.0.166` Clippy lint denials.
 
 [dependencies]
 anyhow = "1.0.104"

@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/victor-software-house/qctl/main/schema/tasks.schema.json
-schema_version: 5
+schema_version: 6
 prefix: HKR
 active: HKR-009
 queue:
@@ -194,11 +194,36 @@ queue:
     notes:
       - '2026-11-18, the signd prose pass found UndefinedAcronym on each // MARK: line, and the only way to pass was to drop the Xcode sections.'
 
+  - id: HKR-081
+    title: >-
+      Retire template v0.0.175 ast-grep suppressions, structure baselines, and
+      deferred lints
+    scope: >-
+      src, tests, examples, Cargo.toml, clippy.toml, .copier-answers.yml,
+      structure-baseline.toml
+    outcome: >-
+      Every ast-grep suppression, structure baseline entry, relaxed Copier threshold,
+      and deferred v0.0.166 Cargo.toml and clippy.toml lint from pull request 194 is
+      retired, and hakkiri enforces the default template v0.0.175 Rust rules with no
+      baseline overrides.
+    blocked_by: []
+    acceptance:
+      - Every TODO(HKR-081) ast-grep-ignore directive added in pull request 194 (673 no-escaped-newline, 11 include-parent-path, 3 serde-buffered-input) is resolved and removed.
+      - structure-baseline.toml contains no [files] or [directories] entries, with all 5 baselined files at 800 non-test lines or fewer and src/ at 12 files or fewer.
+      - '.copier-answers.yml restores template defaults: rust_no_escaped_quote: true, rust_placeholder_names: true, rust_inline_test_max_lines: 40, rust_single_integration_binary: true (consolidating tests/ into tests/it/main.rs with autotests = false), and rust_asset_modules: ["**/src/assets.rs"].'
+      - Cargo.toml enables all deferred v0.0.166 [lints.rust] denials (ambiguous_negative_literals, redundant_imports, redundant_lifetimes, trivial_numeric_casts, unused_lifetimes) and [lints.clippy] denials (panic, rest_pattern_accessible_field, unnecessary_rest_pattern, missing_assert_message, assertions_on_result_states, unused_result_ok, empty_drop, renamed_function_params, if_then_some_else_none, option_if_let_else, branches_sharing_code, redundant_clone, needless_collect, unnecessary_safety_comment, unnecessary_safety_doc), and clippy.toml sets max-fn-params-bools = 0.
+    notes:
+      - 2026-12-03, tracks all baselines, suppressions, and deferred lint denials from the template v0.0.175 rollout in pull request 194 (commit f12059b).
+      - 2026-12-03, 687 ast-grep-ignore comments across 61 Rust files (673 no-escaped-newline, 11 include-parent-path, 3 serde-buffered-input), each annotated with TODO(HKR-081).
+      - 2026-12-03, structure-baseline.toml tracks 5 files over 800 non-test lines (src/config.rs 2296, src/html.rs 1497, src/markdown.rs 1898, src/rule.rs 1349, src/rule/build.rs 1238) and 1 directory over 12 files (src 48).
+      - '2026-12-03, Copier baseline overrides in .copier-answers.yml: rust_no_escaped_quote=false, rust_placeholder_names=false, rust_inline_test_max_lines=70 (default 40), rust_single_integration_binary=false (default true), and extra rust_asset_modules entries src/dictionary.rs, src/entity.rs, src/main.rs, src/readability.rs, src/splitter/model.rs, and src/tagger.rs.'
+      - '2026-12-03, deferred template v0.0.166 lints: 5 [lints.rust] denials and 15 [lints.clippy] denials in Cargo.toml, plus max-fn-params-bools = 0 in clippy.toml.'
+
 archive:
   - id: HKR-077
     title: Skip mise task headers as tool directives
     scope: comments
-    outcome: "hakkiri never lints a #MISE or # [MISE] header line, as it never lints //go: or shellcheck lines."
+    outcome: 'hakkiri never lints a #MISE or # [MISE] header line, as it never lints //go: or shellcheck lines.'
     notes:
       - '2026-11-18, the prose pass found UndefinedAcronym on the #MISE description line of each file task; mise reads only #MISE or # [MISE], so the line cannot change.'
     plan: openspec/changes/archive/2026-11-18-mise-task-headers/proposal.md
@@ -268,7 +293,7 @@ archive:
   - id: HKR-076
     title: Match globs by the rules of gitignore
     scope: config
-    outcome: "A files or formats glob matches the files gitignore would match: * inside one folder, ** across folders, a glob with no / by file name in any folder."
+    outcome: 'A files or formats glob matches the files gitignore would match: * inside one folder, ** across folders, a glob with no / by file name in any folder.'
     plan: openspec/changes/archive/2026-11-14-standard-globs/proposal.md
     notes:
       - '2026-11-14, operator decision: globs follow the standard rules, whether Vale is looser or stricter.'
@@ -497,8 +522,8 @@ archive:
       - '2026-11-12, measured on Vale 66bbb85 over ten files and three configs (590 alerts): it lints the top-level string values only, as the front-matter spec lists, and places 4 alerts at the wrong text per config: the second line of a folded scalar, a TOML value found by searching the block, and a !!str value.'
       - 2026-11-12, an earlier reader of our own (PR 106, reverted in PR 113) skipped anchors, aliases and complex keys. The rebuild reads YAML and TOML through ctl-core Input::top_level, and only dates and the plain value << need a filter in hakkiri, since yaml.v3 reads them as no string and serde-saphyr as one.
       - '2026-11-12, measured in a box: the release binary grew from 14,375,208 to 15,038,184 bytes (662,976, 4.6%) with ctl-core 0.7.3 and its input-toml feature, which adds the toml crate.'
-      - '2026-11-12, ctl-core 0.7.3 refused a whole YAML block that held a repeated key, a merge key, .inf, -.inf or .NaN as a value, and left out a number or null key, where Vale lints the other values. ctl-core 0.7.4 (CTC-055) lists them all, so the probe file f7 holds its three original values again, and f11 to f15 record the 306 more alerts of Vale for an alias, a repeated key, a merge key, number and null keys and the three non-finite floats.'
-      - '2026-11-12, Vale fails a file whose front matter no parser reads, and a sequence key as well, with E201 on line 1, and lints none of it. hakkiri fails the file with the line of the parser problem and lints the rest, and lints the rest of a block with a sequence key, which a parser reads. Vale puts a value after an anchor at the anchor, as it does after a tag, so the four misplaced alerts per config are nine.'
+      - 2026-11-12, ctl-core 0.7.3 refused a whole YAML block that held a repeated key, a merge key, .inf, -.inf or .NaN as a value, and left out a number or null key, where Vale lints the other values. ctl-core 0.7.4 (CTC-055) lists them all, so the probe file f7 holds its three original values again, and f11 to f15 record the 306 more alerts of Vale for an alias, a repeated key, a merge key, number and null keys and the three non-finite floats.
+      - 2026-11-12, Vale fails a file whose front matter no parser reads, and a sequence key as well, with E201 on line 1, and lints none of it. hakkiri fails the file with the line of the parser problem and lints the rest, and lints the rest of a block with a sequence key, which a parser reads. Vale puts a value after an anchor at the anchor, as it does after a tag, so the four misplaced alerts per config are nine.
     plan: openspec/changes/archive/2026-11-14-front-matter-values/proposal.md
     completed: 2026-11-14T07:34:09
     evidence:
@@ -1084,7 +1109,7 @@ horizon:
     title: Serve alerts and fixes in editors
     scope: lsp
     outcome: hakkiri lsp shows alerts and offers swap fixes in editors.
-    kind: deferred
+    reason: deferred
     open: Release 1 has not shipped.
 
   - id: HKR-016
@@ -1093,7 +1118,7 @@ horizon:
     outcome: >-
       A Markdown file of 60,000 lines parses in time that grows linearly with its
       size.
-    kind: research
+    reason: research
     open: 'Measured: markdown-rs 1.0.0 alone takes 2.5 s at 60,000 lines in a release build, and 0.17 s at 15,000, so its time grows with the square of the line count, for one paragraph and for 60,000 separate paragraphs. Missing: whether upstream knows of it, and a fix, in markdown-rs or by splitting the source before it parses.'
 
   - id: HKR-018
@@ -1102,7 +1127,7 @@ horizon:
     outcome: >-
       Rules flag identifiers and code terms in the style recent language models
       favour, such as kind, seam and gate.
-    kind: research
+    reason: research
     open: >-
       No published study measures identifier vocabulary before and after 2022; a
       counterfactual excess-frequency run on dated GitHub identifier tokens is the missing
@@ -1120,7 +1145,7 @@ horizon:
     outcome: >-
       A scope doc(selector), a View in config/views, conditional in and the case
       field view run as Vale runs them.
-    kind: deferred
+    reason: deferred
     open: >-
       Needs Markdown rendered to HTML as Vale renders it, which HKR-027 measures, and
       a CSS selector engine. None of 161 rule files in eight popular Vale styles uses

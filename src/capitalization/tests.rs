@@ -29,24 +29,24 @@ type TestResult = Result<(), Box<dyn Error>>;
 /// The extra lines of the rule file of a configuration of the fixture.
 fn lines(name: &str) -> Result<&'static str, String> {
     Ok(match name {
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "title-ap" => "match: $title\nstyle: AP\n",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "title-chicago" => "match: $title\nstyle: Chicago\n",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "title-ap-exceptions" => "match: $title\nexceptions: [Hakkiri, API, the web, 'Py\\w+']\n",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "title-ap-prefix" => "match: $title\nprefix: '^\\d+\\. '\n",
         "sentence" => "match: $sentence\n",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "sentence-colon" => "match: $sentence\nindicators: [':']\n",
         "sentence-exceptions" => {
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "match: $sentence\nindicators: [':']\nexceptions: [Hakkiri, API, GitHub, 'Py\\w+']\n"
         }
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "sentence-threshold" => "match: $sentence\nindicators: [':']\nthreshold: 0.7\n",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "sentence-prefix" => "match: $sentence\nprefix: '^[a-z]\\. '\n",
         other => return Err(format!("the fixture names a configuration `{other}`")),
     })
@@ -55,7 +55,7 @@ fn lines(name: &str) -> Result<&'static str, String> {
 /// The check of a configuration.
 fn check(name: &str) -> Result<Capitalization, Box<dyn Error>> {
     let text = format!(
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "extends: capitalization\nmessage: m\nscope: heading\n{}",
         lines(name)?
     );
@@ -68,7 +68,7 @@ fn check(name: &str) -> Result<Capitalization, Box<dyn Error>> {
 
 #[test]
 fn converts_and_counts_as_vale_does() -> TestResult {
-    // ast-grep-ignore: include-parent-path
+    // ast-grep-ignore: include-parent-path (TODO(`HKR-081`))
     let fixture = include_str!("../../tests/fixtures/capitalization/vale.tsv");
     let mut checks: HashMap<&str, Capitalization> = HashMap::new();
     let mut wrong = Vec::new();

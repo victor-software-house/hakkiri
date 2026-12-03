@@ -25,7 +25,7 @@ fn package() -> PathBuf {
 
 /// A `spelling` rule file with `extra` lines after its message.
 fn rule(extra: &str) -> String {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     format!("extends: spelling\nmessage: \"Did you really mean '%s'?\"\n{extra}")
 }
 
@@ -151,7 +151,7 @@ fn a_word_with_a_curly_quote_is_reported_whole() -> TestResult {
 
 #[test]
 fn a_team_dictionary_beside_the_built_in_one() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let text = rule("dictionaries: [team]\nappend: true\n");
     assert_eq!(matched(&text, "Run hakkiri on blorft.\n")?, ["blorft"]);
     Ok(())
@@ -169,7 +169,7 @@ fn a_team_dictionary_alone() -> TestResult {
 
 #[test]
 fn a_dictionary_by_its_two_files() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let text = rule("aff: team.aff\ndic: team.dic\n");
     assert_eq!(
         matched(&text, "Run hakkiri on mail.\n")?,
@@ -213,7 +213,7 @@ fn a_path_that_leaves_the_package_is_refused() -> TestResult {
     for extra in [
         "dictionaries: ['../x']\n",
         "ignore: ['../../Cargo.toml']\n",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "aff: ../../Cargo.toml\ndic: ../../Cargo.toml\n",
         "dicpath: ..\n",
     ] {

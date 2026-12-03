@@ -39,12 +39,12 @@ use crate::case::{lower_str, upper_str};
 
 /// The English affix file that ships in the binary.
 const ENGLISH_AFF: &str =
-    // ast-grep-ignore: include-parent-path
+    // ast-grep-ignore: include-parent-path (TODO(`HKR-081`))
     include_str!("../data/dictionary/en_US-web.aff");
 
 /// The English dictionary that ships in the binary.
 const ENGLISH_DIC: &str =
-    // ast-grep-ignore: include-parent-path
+    // ast-grep-ignore: include-parent-path (TODO(`HKR-081`))
     include_str!("../data/dictionary/en_US-web.dic");
 
 /// The parsed English dictionary, read once per process.

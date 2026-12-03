@@ -90,13 +90,13 @@ fn cases_report_their_block_values_fault_and_body() {
 
 #[test]
 fn an_opening_fence_may_carry_blanks_after_it() {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let source = "--- \t\ntitle: A very title\n---\n\nBody.\n";
     assert_eq!(
         read(&leading(source), source),
         [pair("title", "A very title")]
     );
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let toml = "+++  \ntitle = \"A very title\"\n+++\n";
     assert_eq!(read(&leading(toml), toml), [pair("title", "A very title")]);
 }
@@ -104,9 +104,9 @@ fn an_opening_fence_may_carry_blanks_after_it() {
 #[test]
 fn a_file_whose_fence_carries_blanks_has_its_values_in_the_tree() {
     for source in [
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "--- \t\ntitle: A very title\n---\n\nBody.\n",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "+++ \ntitle = \"A very title\"\n+++\n\nBody.\n",
     ] {
         let built = build(source, Flavor::Markdown).unwrap();
@@ -122,7 +122,7 @@ fn blanking_keeps_each_line_and_each_byte_offset() {
         panic!("{source:?} has no block");
     };
     let expected = format!(
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "{}\n{}\n{}\nBody \u{e9}.\n",
         " ".repeat(4),
         " ".repeat(12),

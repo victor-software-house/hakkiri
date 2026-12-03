@@ -241,7 +241,7 @@ fn markdown_reads_as_vales_converter_reads_it() -> TestResult {
         [
             "Get . now.",
             "A well-known word.",
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "First\nsecond.",
             "A claim stands.",
             "The source.",
@@ -481,7 +481,7 @@ fn a_doc_comment_over_three_lines() -> TestResult {
     assert_eq!(plain.len(), 2);
     assert_eq!(
         fixture.text(plain[0]),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "// A plain comment\n// over two lines."
     );
     Ok(())
@@ -555,7 +555,7 @@ fn a_paragraph_over_two_line_comments() -> TestResult {
     assert_eq!(paragraphs[0].span, 3..38);
     assert_eq!(
         fixture.text(paragraphs[0]),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "Read the guide\nbefore you start."
     );
     Ok(())
@@ -569,7 +569,7 @@ fn a_paragraph_over_indented_doc_lines() -> TestResult {
     assert_eq!(paragraphs[0].segments.len(), 2);
     assert_eq!(
         fixture.text(paragraphs[0]),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "First line of the summary,\nsecond line."
     );
     for segment in &paragraphs[0].segments {
@@ -650,7 +650,7 @@ fn jsdoc_types_names_and_examples_are_not_prose() -> TestResult {
             "The name.",
             "The type.",
             "Called when finished.",
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "{@link Other} for more.\nText with a fence:",
         ]
     );
@@ -666,7 +666,7 @@ fn a_banner_leaves_no_punctuation() -> TestResult {
     let fixture = load("banner.rs")?;
     assert_eq!(
         fixture.texts(Scope::Paragraph),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ["Banner\nx", "Banner block", "Text."]
     );
     Ok(())
@@ -685,20 +685,20 @@ fn line_endings_and_tabs_stay_out_of_the_text() -> TestResult {
     }
     assert_eq!(
         load("crlf.md")?.texts(Scope::Paragraph),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ["First line\nsecond line.", "item"]
     );
     assert_eq!(
         load("crlf.rs")?.texts(Scope::Paragraph),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ["First line\nsecond line.", "Block\ntext."]
     );
     assert_eq!(
         load("tabs.rs")?.texts(Scope::Paragraph),
         [
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "Tabbed line one\ntabbed line two",
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "Starred with tabs.\nSecond."
         ]
     );
@@ -721,7 +721,7 @@ fn a_doc_block_without_stars() -> TestResult {
     let fixture = load("no-stars.ts")?;
     assert_eq!(
         fixture.texts(Scope::Paragraph),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ["Plain text line one.\nLine two."]
     );
     Ok(())
@@ -796,7 +796,7 @@ fn literals_in_an_export_block() -> TestResult {
 
 #[test]
 fn an_unclosed_export_block_fails_the_file() {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let result = parse(Language::Mdx, "export const a = {\n\nProse.\n");
     assert!(matches!(result, Err(ParseError::Mdx(_))), "{result:?}");
 }
@@ -804,7 +804,7 @@ fn an_unclosed_export_block_fails_the_file() {
 #[test]
 fn a_missing_bracket_at_the_end_reads_on() -> TestResult {
     let fixture = {
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         let source = "export const a = f(1\n\n)\n\nProse.\n".to_owned();
         let tree = parse(Language::Mdx, &source)?;
         Fixture { source, tree }
@@ -817,7 +817,7 @@ fn a_missing_bracket_at_the_end_reads_on() -> TestResult {
 fn a_syntax_error_in_an_export_block_fails_the_file() -> TestResult {
     let result = parse(
         Language::Mdx,
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "Intro.\n\nexport const = 1\n\nProse after.\n",
     );
     let Err(ParseError::Mdx(message)) = result else {
@@ -847,17 +847,17 @@ fn a_paragraph_in_a_quote_or_a_list_item_leaves_out_the_markers() -> TestResult 
     assert_eq!(
         texts,
         [
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "First line\nsecond line.",
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "Nested one\nnested two.",
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "Item first\nitem second",
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "Child first\nchild second",
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "Quoted item\ncontinues here.",
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "Lazy start\nlazy line.",
         ]
     );
@@ -877,7 +877,7 @@ fn a_heading_leaves_out_its_hashes_and_underline() -> TestResult {
     let fixture = load("heading-syntax.md")?;
     assert_eq!(
         fixture.texts(Scope::Heading1),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ["Closed", "Multi line\nsetext", "Quoted heading"]
     );
     assert_eq!(
@@ -932,64 +932,64 @@ fn firsts(source: &str) -> Result<Vec<(String, bool)>, Box<dyn Error>> {
 #[test]
 fn a_node_records_whether_it_is_first_in_its_container() -> TestResult {
     let cases: [(&str, &[(&str, bool)]); 21] = [
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ("- One.\n\n  Two.\n", &[("One.", true), ("Two.", false)]),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ("- ```\n  x\n  ```\n\n  Two.\n", &[("Two.", false)]),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ("> * * *\n>\n> Two.\n", &[("Two.", true)]),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ("> -\n>\n> Two.\n", &[("Two.", false)]),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ("> [r]: /u\n>\n> Two.\n", &[("Two.", true)]),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ("> <!-- c -->\n>\n> Two.\n", &[("Two.", true)]),
         (
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "> <div>x</div>\n>\n> Two.\n",
             &[("x", true), ("Two.", false)],
         ),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ("> <hr>\n>\n> Two.\n", &[("Two.", true)]),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ("> <div>\n>\n> Two.\n", &[("Two.", true)]),
         (
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "> <!-- c --> <div>x</div>\n>\n> Two.\n",
             &[("x", true), ("Two.", false)],
         ),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ("> <span>\n>\n> Two.\n", &[("Two.", true)]),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ("> <hr>\n> <hr>\n>\n> Two.\n", &[("Two.", true)]),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ("> </div>\n>\n> Two.\n", &[("Two.", false)]),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ("> <?x y ?>\n>\n> Two.\n", &[("Two.", true)]),
         (
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "> <?php echo \"<div>\"; ?>\n>\n> Two.\n",
             &[("\"; ?>", true), ("Two.", false)],
         ),
         (
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "> <![CDATA[<div>]]>\n>\n> Two.\n",
             &[("]]>", true), ("Two.", false)],
         ),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ("> <!DOCTYPE html><div>\n>\n> Two.\n", &[("Two.", true)]),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ("> <div title=\"a>b\">\n>\n> Two.\n", &[("Two.", true)]),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ("> <hr title=\"a><div>\">\n>\n> Two.\n", &[("Two.", true)]),
         (
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "> One\nlazy\n>\n> Two.\n",
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             &[("One\nlazy", true), ("Two.", false)],
         ),
         (
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "- > One.\n  >\n  > Two.\n",
             &[("One.", true), ("Two.", false)],
         ),
@@ -1015,7 +1015,7 @@ fn languages(node: &Node, found: &mut Vec<(Scope, Option<&'static str>)>) {
 
 #[test]
 fn a_rust_fence_gives_its_comment_nodes_their_language() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let source = "Intro.\n\n```rust\n// A very good start.\nlet x = 1;\n```\n";
     let fixture = Fixture {
         source: source.to_owned(),
@@ -1049,7 +1049,7 @@ fn a_rust_fence_gives_its_comment_nodes_their_language() -> TestResult {
 
 #[test]
 fn a_fence_in_a_list_item_has_the_bytes_of_the_file() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let source = "- Item.\n\n   ```rust\n   /* A very\n      good start. */\n   ```\n";
     let fixture = Fixture {
         source: source.to_owned(),
@@ -1061,7 +1061,7 @@ fn a_fence_in_a_list_item_has_the_bytes_of_the_file() -> TestResult {
     };
     assert_eq!(
         &source[comment.span.clone()],
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "/* A very\n      good start. */"
     );
     assert_eq!(fixture.texts(Scope::Paragraph).len(), 2);

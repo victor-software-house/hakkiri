@@ -54,13 +54,13 @@ fn refusal(text: &str) -> Result<String, Box<dyn Error>> {
 
 /// An `existence` rule file that reads `tokens` under `affix`.
 fn existence(affix: &str, tokens: &str) -> String {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     format!("extends: existence\nmessage: m\naffix: {affix}\ntokens: [{tokens}]\n")
 }
 
 #[test]
 fn every_form_of_a_verb() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let text = "extends: substitution\nmessage: \"Use '%s' instead of '%s'.\"\n\
                 affix: en_US-web\nswap: {utilize/DSG: use}\n";
     let found = alerts(text, "We utilized it.\n")?;
@@ -123,7 +123,7 @@ fn an_escaped_slash_is_text() -> TestResult {
 
 #[test]
 fn a_rule_with_no_affix_leaves_a_slash_alone() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let text = "extends: existence\nmessage: m\ntokens: ['and/or']\n";
     assert_eq!(matched(text, "Use and/or here.\n")?, ["and/or"]);
     Ok(())
@@ -141,7 +141,7 @@ fn an_affix_file_of_the_package() -> TestResult {
 
 #[test]
 fn only_the_keys_of_a_swap_expand() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let text = "extends: substitution\nmessage: \"Use '%s' instead of '%s'.\"\n\
                 affix: forms\nswap: {walk/D: go/D}\n";
     let found = alerts(text, "They walked and walk.\n")?;
@@ -171,7 +171,7 @@ fn a_flag_that_names_no_class_is_refused() -> TestResult {
         assert!(message.contains(token), "{message}");
         assert!(message.contains("literal slash"), "{message}");
     }
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let swap = "extends: substitution\nmessage: m\naffix: en_US-web\nswap: {utilize/Q: use}\n";
     assert!(refusal(swap)?.contains("utilize/Q"));
     Ok(())

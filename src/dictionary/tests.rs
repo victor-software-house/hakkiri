@@ -90,7 +90,7 @@ fn the_one_spelling_in_another_case() -> TestResult {
 
 #[test]
 fn accepts_what_vale_accepts() -> TestResult {
-    // ast-grep-ignore: include-parent-path
+    // ast-grep-ignore: include-parent-path (TODO(`HKR-081`))
     let fixture = include_str!("../../tests/fixtures/dictionary/vale.tsv");
     let mut checked = 0;
     let mut wrong = Vec::new();
@@ -120,7 +120,7 @@ fn a_character_set_other_than_utf8_or_latin1_is_refused() {
 #[test]
 fn a_latin1_dictionary_reads() -> TestResult {
     let aff = b"SET ISO8859-1\n";
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let dic = b"1\nr\xe9sum\xe9\n";
     let dictionary = Dictionary::parse(aff, dic)?;
     assert!(dictionary.spell("r\u{e9}sum\u{e9}", &HashSet::new()));
@@ -132,9 +132,9 @@ fn flags_of_a_latin1_file_are_single_characters() -> TestResult {
     // No `SET`, and bytes that are not UTF-8, so the files read as Latin-1:
     // `\xe9` is `é` and `\xe8` is `è`. Read as UTF-8 bytes, both start with the
     // byte `0xC3` and one rule would replace the other.
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let aff = b"SFX \xe9 Y 1\nSFX \xe9 0 s .\nSFX \xe8 Y 1\nSFX \xe8 0 x .\n";
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let dic = b"2\ncat/\xe9\ndog/\xe8\n";
     let dictionary = Dictionary::parse(aff, dic)?;
     let none = HashSet::new();
@@ -147,9 +147,9 @@ fn flags_of_a_latin1_file_are_single_characters() -> TestResult {
 
 #[test]
 fn a_rule_whose_strip_text_is_not_on_the_word_makes_nothing() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let aff = b"SFX A Y 1\nSFX A y ies .\n";
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let dictionary = Dictionary::parse(aff, b"2\ncat/A\nfly/A\n")?;
     assert_eq!(dictionary.expand("cat", "A")?, ["cat"]);
     assert_eq!(dictionary.expand("fly", "A")?, ["fly", "flies"]);

@@ -145,7 +145,7 @@ fn html_block_text_reads_as_vale_does_but_where_decided() -> TestResult {
         .collect();
     assert!(
         found == listed,
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "the differences from Vale changed; the list now reads:\n{}",
         found.join("\n")
     );
