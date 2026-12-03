@@ -211,7 +211,7 @@ fn an_ellipsis_before_a_capital_may_end_a_sentence() -> TestResult {
 #[test]
 fn text_with_no_word_has_no_sentence() -> TestResult {
     assert_eq!(sentences("")?, Vec::<&str>::new());
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     assert_eq!(sentences(" \n\t ")?, Vec::<&str>::new());
     Ok(())
 }
@@ -219,7 +219,7 @@ fn text_with_no_word_has_no_sentence() -> TestResult {
 #[test]
 fn ranges_have_no_outer_whitespace() -> TestResult {
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         sentences("  One two.\n\nThree four.  ")?,
         ["One two.", "Three four."]
     );
@@ -243,7 +243,7 @@ fn the_embedded_model_is_read_and_is_in_file_order() -> TestResult {
 
 /// A corpus where `mr.` is always an abbreviation and `Smith` follows it.
 fn corpus() -> String {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     "Mr. Smith went home. He slept well. Then Mr. Smith woke up.\n\n".repeat(200)
 }
 
@@ -282,11 +282,11 @@ fn a_model_file_reads_back_as_the_model_it_came_from() -> TestResult {
 fn a_bad_model_file_is_refused() {
     assert!(Model::parse("").is_err());
     assert!(Model::parse("hakkiri-splitter-model\t2\n").is_err());
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     assert!(Model::parse("hakkiri-splitter-model\t1\nstarter\n").is_err());
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     assert!(Model::parse("hakkiri-splitter-model\t1\northography\tword\t1\n").is_err());
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     assert!(Model::parse("hakkiri-splitter-model\t1\nnothing\tword\n").is_err());
     assert!(Model::parse("hakkiri-splitter-model\t1\n").is_ok());
 }

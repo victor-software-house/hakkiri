@@ -32,7 +32,7 @@ fn value_rule(name: &str, formula: &str) -> Result<Rule, Box<dyn Error>> {
         name,
         "Metrics/Value.yml",
         &format!(
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "extends: metric\nmessage: \"%s\"\nformula: {formula}\ncondition: '> -1000000000'\n"
         ),
     )?)

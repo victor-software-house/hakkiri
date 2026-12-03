@@ -27,27 +27,27 @@ const VERY: &str = "This is very good.\n";
 
 /// A rule that warns on `very`.
 const FILLER: &str =
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     "extends: existence\nmessage: \"Remove '%s'.\"\nlevel: warning\ntokens: [very]\n";
 
 /// A second rule file for `very`, with another message.
 const FILLER_CUSTOM: &str =
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     "extends: existence\nmessage: \"Custom '%s'.\"\nlevel: warning\ntokens: [very]\n";
 
 /// A rule that fails on `terrible`.
 const HARSH: &str =
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     "extends: existence\nmessage: \"Never '%s'.\"\nlevel: error\ntokens: [terrible]\n";
 
 /// A rule that only suggests against `maybe`.
 const HINT: &str =
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     "extends: existence\nmessage: \"Say '%s' less.\"\nlevel: suggestion\ntokens: [maybe]\n";
 
 /// A rule of the style `Other` that warns on `bland`.
 const BLAND: &str =
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     "extends: existence\nmessage: \"Plain '%s'.\"\nlevel: warning\ntokens: [bland]\n";
 
 /// A project with the styles `Team` and `Other`, the config `files` and the
@@ -60,7 +60,7 @@ fn project<'a>(suite: &'a Suite, name: &str, files: &str) -> Root<'a> {
     root.file("styles/Other/Bland.yml", BLAND);
     root.file(
         ".ctl/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         format!("packages:\n  - path: styles\nfiles:\n{files}"),
     );
     root.file("a.md", TEXT);
@@ -131,7 +131,7 @@ fn a_style_one_glob_lists_and_another_glob_enables_by_rule() -> TestResult {
     let root = project(
         &suite,
         "two-globs",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "  '*.md': {styles: [Other]}\n  'a.md': {Team.Harsh: error}\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -154,7 +154,7 @@ fn a_later_glob_turns_a_rule_on_after_an_earlier_one_turned_it_off() -> TestResu
     let root = project(
         &suite,
         "on-after-off",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "  '*.md': {styles: [Team], Team.Harsh: off}\n  'a.md': {Team.Harsh: error}\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -179,7 +179,7 @@ fn a_later_glob_turns_a_rule_off_after_an_earlier_one_enabled_it() -> TestResult
     let root = project(
         &suite,
         "off-after-on",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "  '*.md': {Team.Filler: warning}\n  'a.md': {Team.Filler: off}\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -200,7 +200,7 @@ fn a_later_glob_sets_the_level_again() -> TestResult {
     let root = project(
         &suite,
         "level-again",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "  '*.md': {Team.Filler: warning}\n  'a.md': {Team.Filler: error}\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -222,7 +222,7 @@ fn a_later_list_of_styles_keeps_the_rule_an_earlier_glob_enabled() -> TestResult
     let root = project(
         &suite,
         "list-keeps",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "  '*.md': {Team.Filler: warning}\n  'a.md': {styles: [Other]}\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -245,7 +245,7 @@ fn an_empty_list_of_styles_drops_every_rule_a_glob_of_lower_rank_enabled() -> Te
     let root = project(
         &suite,
         "empty-list",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "  '*.md': {styles: [Other], Team.Filler: warning}\n  'a.md': {styles: []}\n  'b.md': {styles: [], Team.Hint: warning}\n",
     );
     root.file("c.md", TEXT);
@@ -293,7 +293,7 @@ fn a_name_clash_in_a_style_enabled_only_by_rule_is_not_refused() -> TestResult {
     root.file("styles/Other/Bland.yml", BLAND);
     root.file(
         ".ctl/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Other], Team.Terms: warning}\n",
     );
     root.file("a.md", VERY);
@@ -315,7 +315,7 @@ fn on_runs_a_rule_of_a_style_no_glob_lists_at_the_level_of_its_rule_file() -> Te
     let root = project(
         &suite,
         "on",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "  'a.md':\n    styles: [Other]\n    Team.Hint: on\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -337,7 +337,7 @@ fn on_turns_a_rule_back_on_after_off_at_the_level_of_its_rule_file() -> TestResu
     let root = project(
         &suite,
         "on-after-off-own",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "  '*.md': {styles: [Team], Team.Harsh: off}\n  'a.md': {Team.Harsh: on}\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -362,7 +362,7 @@ fn a_folder_beats_a_file_type() -> TestResult {
     let root = project(
         &suite,
         "folder",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "  'docs/*': {Team.Filler: error}\n  '*.mdx': {Team.Filler: warning}\n",
     );
     root.file("a.mdx", VERY);
@@ -386,7 +386,7 @@ fn a_deeper_glob_beats_a_shallower_one_written_after_it() -> TestResult {
     let root = project(
         &suite,
         "deeper",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "  'docs/**/*.md': {Team.Filler: error}\n  '*.md': {Team.Filler: warning}\n",
     );
     root.file("docs/api/x.md", VERY);
@@ -410,7 +410,7 @@ fn a_glob_with_more_literal_characters_wins() -> TestResult {
     let root = project(
         &suite,
         "literal",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "  'a*.md': {Team.Filler: error}\n  '*.md': {Team.Filler: warning}\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -432,7 +432,7 @@ fn a_glob_with_alternatives_ranks_as_its_most_specific_alternative_that_matches(
     let root = project(
         &suite,
         "alternatives",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "  '{*.md,docs/a.md}': {Team.Filler: error}\n  'docs/*.md': {Team.Filler: warning}\n",
     );
     root.file("docs/a.md", VERY);
@@ -458,7 +458,7 @@ fn a_more_specific_off_written_first_still_wins() -> TestResult {
     let root = project(
         &suite,
         "off-first",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "  'a.md': {Team.Filler: off}\n  '*.md': {Team.Filler: warning}\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -479,7 +479,7 @@ fn a_level_stays_when_globs_of_higher_rank_turn_the_rule_off_and_on() -> TestRes
     let root = project(
         &suite,
         "level-stays",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "  '*.md': {Team.Hint: error}\n  'a?md': {Team.Hint: off}\n  'a.md': {Team.Hint: on}\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -501,7 +501,7 @@ fn a_word_that_is_no_level_is_refused_with_its_line() -> TestResult {
     let root = project(
         &suite,
         "no-level",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "  'a.md':\n    styles: [Other]\n    Team.Hint: yes\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -525,7 +525,7 @@ fn a_fault_under_a_glob_key_with_dots_stars_and_slashes_lands_on_its_own_line() 
     let root = project(
         &suite,
         "glob-lines",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "  'docs/**/*.md': {Team.Hint: yes}\n  'src/{a,b}/lib.rs':\n    styles: [Other]\n    Team.Hint: maybe\n  'x[1].md': {styles: [Nope]}\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -565,7 +565,7 @@ fn a_fault_about_a_later_style_names_the_line_of_that_style() -> TestResult {
     let root = project(
         &suite,
         "later-style",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "  'a.md':\n    styles:\n      - Other\n      - Nope\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -590,7 +590,7 @@ fn a_fault_about_a_key_with_a_block_value_names_the_line_of_the_key() -> TestRes
     let root = project(
         &suite,
         "key-lines",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "  '[a':\n    styles: [Other]\n  'a.md':\n    Nope.Rule:\n      - x\n",
     );
     let result = run(root.path(), &["check"], &[])?;

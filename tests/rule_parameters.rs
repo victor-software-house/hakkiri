@@ -261,7 +261,7 @@ fn a_parameter_reaches_only_the_files_its_glob_matches() -> TestResult {
     let root = repeated(
         &suite,
         "glob",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "files:\n  '*.md': {styles: [Vale]}\n  'a.md':\n    params:\n      Vale.Repetition: {max: 1}\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -284,7 +284,7 @@ fn a_more_specific_glob_wins_for_the_same_parameter() -> TestResult {
     let root = repeated(
         &suite,
         "specific",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "files:\n  'a.md':\n    params:\n      Vale.Repetition: {max: 2}\n  '*.md':\n    styles: [Vale]\n    params:\n      Vale.Repetition: {max: 1}\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -302,7 +302,7 @@ fn a_rule_written_twice_under_params_is_refused() -> TestResult {
     let root = repeated(
         &suite,
         "twice",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "files:\n  '*.md':\n    styles: [Vale]\n    params:\n      Vale.Repetition: {max: 1}\n      Vale.Repetition: {max: 2}\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -324,7 +324,7 @@ fn an_empty_styles_list_drops_the_parameters_of_a_lower_rank() -> TestResult {
     let root = repeated(
         &suite,
         "empty",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "files:\n  '*.md':\n    styles: [Vale]\n    params:\n      Vale.Repetition: {max: 2}\n  'a.md':\n    styles: []\n    Vale.Repetition: on\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -344,18 +344,18 @@ fn an_empty_styles_list_drops_the_parameters_of_a_lower_rank() -> TestResult {
 fn the_project_overrides_the_parameter_of_a_package() -> TestResult {
     let suite = Suite::new("rule-parameters-package");
     let settings =
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "files:\n  '*.md':\n    styles: [Vale]\n    params:\n      Vale.Repetition: {max: 2}\n";
     let root = repeated(
         &suite,
         "package",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: pkg/styles\nfiles:\n  'b.md':\n    params:\n      Vale.Repetition: {max: 1}\n",
     );
     root.file("pkg/.ctl/hakkiri.yaml", settings);
     root.file(
         "pkg/styles/Team/Filler.yml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "extends: existence\nmessage: \"Remove '%s'.\"\nlevel: warning\ntokens: [very]\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -374,7 +374,7 @@ fn a_rule_built_from_a_vocabulary_takes_no_parameter() -> TestResult {
     root.file("styles/config/vocabularies/Team/accept.txt", "Foo\n");
     root.file(
         ".ctl/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nvocab: [Team]\nfiles:\n  'a.md':\n    styles: [Vale]\n    params:\n      Vale.Terms: {ignorecase: false}\n",
     );
     root.file("a.md", "A foo.\n");
@@ -396,7 +396,7 @@ fn a_parameter_of_a_rule_no_glob_runs_is_still_checked() -> TestResult {
     let root = project(&suite, "unused")?;
     root.file(
         ".ctl/unused.yaml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  'text/*.md':\n    styles: [Vale]\n    params:\n      Team.Exist: {max: 1}\n",
     );
     let result = run(root.path(), &["check", "--config", ".ctl/unused.yaml"], &[])?;
@@ -417,7 +417,7 @@ fn every_fault_of_a_config_is_reported_at_once() -> TestResult {
     let root = repeated(
         &suite,
         "many",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "files:\n  '*.md':\n    styles: [Vale]\n    params:\n      Vale.Repetition:\n        max: abc\n        bogus: 1\n        tokens: x\n      Nope.Rule: {max: 1}\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -441,12 +441,12 @@ fn forms_are_not_adjustable_as_a_parameter() -> TestResult {
     let root = suite.scenario("forms");
     root.file(
         "styles/Team/Seq.yml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "extends: sequence\nmessage: \"found '%s'\"\ntokens:\n  - pattern: marker\n",
     );
     root.file(
         ".ctl/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  'a.md':\n    styles: [Team]\n    params:\n      Team.Seq: {forms: x}\n",
     );
     root.file("a.md", "A marker.\n");

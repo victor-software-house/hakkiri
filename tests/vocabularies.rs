@@ -167,7 +167,7 @@ fn small<'a>(
     let root = project(suite, name)?;
     root.file(
         ".ctl/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         format!("packages:\n  - path: styles\n{top}files:\n  'text/*.md': {{styles: [Team]}}\n"),
     );
     root.file("text/a.md", text);
@@ -202,7 +202,7 @@ fn two_packages_that_hold_one_vocabulary_are_refused() -> TestResult {
     }
     root.file(
         ".ctl/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: one\n  - path: two\nvocab: [Team]\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -223,12 +223,12 @@ fn a_term_that_is_not_a_pattern_names_its_file_and_line() -> TestResult {
     let root = suite.scenario("pattern");
     root.file(
         "styles/config/vocabularies/Team/accept.txt",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "GitHub\n\nC(\n",
     );
     root.file(
         ".ctl/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nvocab: [Team]\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -256,12 +256,12 @@ fn the_lists_of_a_vocabulary_are_read_as_vale_reads_them() -> TestResult {
     root.file(format!("{folder}/words.txt"), "Gamma\n");
     root.file(
         "styles/Team/Words.yml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "extends: existence\nmessage: \"Remove '%s'.\"\nlevel: warning\ntokens: [Alpha, Beta, Gamma, padded]\n",
     );
     root.file(
         ".ctl/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nvocab: [Team]\nfiles:\n  '*.md': {styles: [Team]}\n",
     );
     root.file("a.md", "Alpha Beta Gamma padded #nocomment.\n");
@@ -286,7 +286,7 @@ fn a_vocab_that_is_not_a_list_is_an_error() -> TestResult {
     let glob = project(&suite, "glob")?;
     glob.file(
         ".ctl/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  'text/*.md':\n    styles: [Team]\n    vocab: Team\n",
     );
     let result = run(glob.path(), &["check"], &[])?;
@@ -327,13 +327,13 @@ fn a_match_that_holds_an_accepted_word_is_held_back() -> TestResult {
         &suite,
         "inside",
         "vocab: [Team]\n",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "Run it with the harness in a folder.\n\nRun it with the Harness in a folder.\n\n\
          Run it with the harnessing in a folder.\n\nRun it with the parser in a folder.\n",
     )?;
     root.file(
         "styles/Team/Chain.yml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "extends: existence\nmessage: Chain\nlevel: warning\nignorecase: true\n\
          raw:\n  - 'with the \\w+ in a folder'\n",
     );
@@ -361,7 +361,7 @@ fn a_bad_top_level_vocab_is_placed_on_its_own_line() -> TestResult {
     let root = project(&suite, "line")?;
     root.file(
         ".ctl/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  'text/*.md':\n    styles: [Team]\n    vocab: [Team]\nvocab: [Team, Nope]\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -387,12 +387,12 @@ fn unaccepted(
     root.file("styles/config/vocabularies/Team/accept.txt", terms);
     root.file(
         "styles/Team/Spell.yml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "extends: spelling\nmessage: \"Did you really mean '%s'?\"\nlevel: error\n",
     );
     root.file(
         ".ctl/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nvocab: [Team]\nfiles:\n  '*.md': {styles: [Team]}\n",
     );
     root.file("a.md", text);
@@ -411,9 +411,9 @@ fn each_accepted_term_matches_only_itself_in_spelling() -> TestResult {
         "azobble".to_owned(),
     ]);
     for (name, terms) in [
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ("flag-first", "(?-i)blorft\nzibble|zobble\nsnorp\n"),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         ("flag-last", "snorp\nzibble|zobble\n(?-i)blorft\n"),
     ] {
         assert_eq!(unaccepted(&suite, name, terms, text)?, flagged, "{name}");
@@ -427,7 +427,7 @@ fn an_unknown_vocabulary_of_a_glob_names_the_line_of_that_name() -> TestResult {
     let root = project(&suite, "later-name")?;
     root.file(
         ".ctl/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  'text/*.md':\n    styles: [Team]\n    vocab:\n      - Team\n      - Nope\n",
     );
     root.file("text/a.md", "Fine.\n");

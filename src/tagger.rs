@@ -45,7 +45,7 @@ const CODE_NOUN: &str = "name";
 
 /// The English model, in prose's flat format.
 const ENGLISH: &[u8] =
-    // ast-grep-ignore: include-parent-path
+    // ast-grep-ignore: include-parent-path (TODO(`HKR-081`))
     include_bytes!("../data/tagger/en.bin");
 
 /// The English tagger, read once per process.

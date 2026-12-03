@@ -20,7 +20,7 @@ type TestResult = Result<(), Box<dyn Error>>;
 /// A `capitalization` rule file for `matching`, with `extra` lines after it.
 fn rule(matching: &str, extra: &str) -> String {
     format!(
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "extends: capitalization\nmessage: \"'%s' should be '%s'.\"\nscope: heading\nmatch: '{matching}'\n{extra}"
     )
 }
@@ -174,7 +174,7 @@ fn a_heading_that_is_not_lower_case() -> TestResult {
 
 #[test]
 fn a_pattern() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let found = alerts(&rule("^[A-Z][a-z]+$", ""), "# Changelog\n\n# ChangeLog\n")?;
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].line, 3);

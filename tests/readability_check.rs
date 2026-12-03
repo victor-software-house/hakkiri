@@ -27,7 +27,7 @@ fn rule(metrics: &str, grade: &str, scope: &str) -> String {
         format!("scope: {scope}\n")
     };
     format!(
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "extends: readability\nmessage: \"Grade %s.\"\n{scope}metrics: [{metrics}]\ngrade: {grade}\n"
     )
 }
@@ -143,7 +143,7 @@ fn a_missing_list_of_scores() -> TestResult {
     let error = Rule::from_text(
         "Team.Grade",
         "Team/Grade.yml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "extends: readability\nmessage: m\ngrade: 8\n",
     )
     .err()
@@ -157,7 +157,7 @@ fn a_grade_that_is_not_a_number() -> TestResult {
     let error = Rule::from_text(
         "Team.Grade",
         "Team/Grade.yml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "extends: readability\nmessage: m\nmetrics: [SMOG]\ngrade: high\n",
     )
     .err()
@@ -172,7 +172,7 @@ fn a_grade_that_is_not_a_number() -> TestResult {
 fn two_paragraphs_measured_as_one() -> TestResult {
     let found = alerts(
         &rule("Flesch-Kincaid", "-5", ""),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "The cat sat.\n\nThe dog ran.\n",
     )?;
     assert_eq!(found.len(), 1);
@@ -191,7 +191,7 @@ fn two_paragraphs_measured_as_one() -> TestResult {
 fn the_text_scope_measures_the_whole_file() -> TestResult {
     let found = alerts(
         &rule("Flesch-Kincaid", "-5", "text"),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "The cat sat.\n\nThe dog ran.\n",
     )?;
     assert_eq!(found.iter().map(place).collect::<Vec<_>>(), [(1, 1)]);
@@ -211,7 +211,7 @@ fn only_a_heading() -> TestResult {
 fn each_paragraph_measured() -> TestResult {
     let found = alerts(
         &rule("Flesch-Kincaid", "-5", "paragraph"),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "The cat sat.\n\nThe dog ran.\n",
     )?;
     assert_eq!(
@@ -226,7 +226,7 @@ fn each_paragraph_measured() -> TestResult {
 fn each_list_item_is_reported_at_column_one() -> TestResult {
     let found = alerts(
         &rule("Flesch-Kincaid", "-5", "list"),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "- The cat sat.\n- The dog ran.\n",
     )?;
     assert_eq!(

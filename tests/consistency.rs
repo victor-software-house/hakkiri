@@ -23,7 +23,7 @@ type TestResult = Result<(), Box<dyn Error>>;
 /// The rule of the spec for the `either` mapping `pairs`, with `extra` lines
 /// after it.
 fn rule(pairs: &str, extra: &str) -> String {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     format!("extends: consistency\nmessage: \"Inconsistent: '%s'\"\neither: {{{pairs}}}\n{extra}")
 }
 
@@ -52,7 +52,7 @@ fn messages(text: &str, source: &str) -> Result<Vec<String>, Box<dyn Error>> {
 fn two_spellings_in_two_paragraphs() -> TestResult {
     let found = alerts(
         &rule("advisor: adviser", ""),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "An advisor came.\n\nThe adviser left.\n",
     )?;
     assert_eq!(found.len(), 1);
@@ -69,7 +69,7 @@ fn one_spelling_throughout() -> TestResult {
     assert_eq!(
         messages(
             &rule("advisor: adviser", ""),
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "An advisor came.\n\nThe advisor left.\n"
         )?,
         Vec::<String>::new()
@@ -104,7 +104,7 @@ fn a_paragraph_that_holds_both_forms() -> TestResult {
 fn the_alert_is_at_the_last_match_of_the_pair() -> TestResult {
     let found = alerts(
         &rule("advisor: adviser", ""),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "An advisor came.\n\nThe adviser met an advisor and an adviser.\n",
     )?;
     assert_eq!(found.len(), 1);
@@ -150,7 +150,7 @@ fn a_paragraph_of_lines_puts_the_alert_at_the_last_match() -> TestResult {
 fn the_other_form_first() -> TestResult {
     let found = alerts(
         &rule("advisor: adviser", ""),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "An adviser came.\n\nThe advisor left.\n",
     )?;
     assert_eq!(found.len(), 1);
@@ -163,7 +163,7 @@ fn a_pair_of_other_words_does_not_count() -> TestResult {
     assert_eq!(
         messages(
             &rule("advisor: adviser, color: colour", ""),
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "An advisor came.\n\nThe colour left.\n"
         )?,
         Vec::<String>::new()
@@ -174,7 +174,7 @@ fn a_pair_of_other_words_does_not_count() -> TestResult {
 #[test]
 fn case_matters_without_ignorecase() -> TestResult {
     let pairs = "advisor: adviser";
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let source = "An advisor came.\n\nThe Adviser left.\n";
     assert_eq!(messages(&rule(pairs, ""), source)?, Vec::<String>::new());
     assert_eq!(
@@ -187,7 +187,7 @@ fn case_matters_without_ignorecase() -> TestResult {
 #[test]
 fn word_boundaries_unless_nonword() -> TestResult {
     let pairs = "advis: advi";
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let source = "An advisor came.\n\nThe advice left.\n";
     assert_eq!(messages(&rule(pairs, ""), source)?, Vec::<String>::new());
     assert_eq!(
@@ -202,7 +202,7 @@ fn a_form_in_code_is_not_a_match() -> TestResult {
     assert_eq!(
         messages(
             &rule("advisor: adviser", ""),
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "An advisor came.\n\nThe `adviser` left.\n"
         )?,
         Vec::<String>::new()
@@ -214,18 +214,18 @@ fn a_form_in_code_is_not_a_match() -> TestResult {
 fn a_form_with_a_space_matches_across_a_line_wrap() -> TestResult {
     let found = alerts(
         &rule("e-mail address: email address", ""),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "An e-mail\naddress came.\n\nThe email address left.\n",
     )?;
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].matched, "email address");
     let found = alerts(
         &rule("e-mail address: email address", ""),
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "An e-mail address came.\n\nThe email\naddress left.\n",
     )?;
     assert_eq!(found.len(), 1);
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     assert_eq!(found[0].matched, "email\naddress");
     Ok(())
 }
@@ -244,7 +244,7 @@ fn a_rule_with_no_pair_is_refused() {
     let error = Rule::from_text(
         "Team.Spelling",
         "Team/Spelling.yml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "extends: consistency\nmessage: m\n",
     )
     .err();

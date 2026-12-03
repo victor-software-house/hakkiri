@@ -131,7 +131,7 @@ fn fills_indexed_verbs_as_vale_does() -> TestResult {
 }
 
 /// A rule that reads four nouns in a row, as `NounStack` does.
-const FOUR_NOUNS: &str = "extends: sequence\nmessage: \"Noun stack '%s'.\"\ntokens:\n  - tag: NN|NNS\n    pattern: '[a-z][a-z-]*'\n    min: 4\n"; // ast-grep-ignore: no-escaped-newline
+const FOUR_NOUNS: &str = "extends: sequence\nmessage: \"Noun stack '%s'.\"\ntokens:\n  - tag: NN|NNS\n    pattern: '[a-z][a-z-]*'\n    min: 4\n"; // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
 
 #[test]
 fn a_verb_after_a_noun_phrase_ends_a_noun_stack() -> TestResult {
@@ -149,7 +149,7 @@ fn a_verb_after_a_noun_phrase_ends_a_noun_stack() -> TestResult {
 }
 
 /// A rule that gives a noun the verb `says`, as `ThingsSpeakNoun` does.
-const NOUN_SAYS: &str = "extends: sequence\nmessage: \"'%s %s' speaks.\"\ntokens:\n  - tag: NN|NNS\n  - pattern: says\n"; // ast-grep-ignore: no-escaped-newline
+const NOUN_SAYS: &str = "extends: sequence\nmessage: \"'%s %s' speaks.\"\ntokens:\n  - tag: NN|NNS\n  - pattern: says\n"; // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
 
 /// The matches of the rule `text` in `sentence`, where the bytes `code` read a
 /// code span.

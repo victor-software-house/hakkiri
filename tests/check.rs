@@ -23,21 +23,21 @@ type TestResult = Result<(), Box<dyn Error>>;
 
 /// A rule that warns on `very`.
 const FILLER: &str =
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     "extends: existence\nmessage: \"Remove '%s'.\"\nlevel: warning\ntokens: [very]\n";
 
 /// A rule that fails on `terrible`.
 const HARSH: &str =
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     "extends: existence\nmessage: \"Never '%s'.\"\nlevel: error\ntokens: [terrible]\n";
 
 /// A rule that only suggests against `maybe`.
 const HINT: &str =
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     "extends: existence\nmessage: \"Say '%s' less.\"\nlevel: suggestion\ntokens: [maybe]\n";
 
 /// A config with one package and `*.md` under the style `Team`.
-const CONFIG: &str = "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Team]}\n"; // ast-grep-ignore: no-escaped-newline
+const CONFIG: &str = "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Team]}\n"; // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
 
 /// A project with the style `Team` in `styles/` and `config` as its config.
 fn project<'a>(suite: &'a Suite, name: &str, config: &str) -> Root<'a> {
@@ -106,7 +106,7 @@ fn folders_a_walk_leaves_alone() -> TestResult {
 
 /// A config that runs `Team` on every file but the config's own.
 const ALL: &str =
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     "packages:\n  - path: styles\nfiles:\n  '*': {styles: [Team]}\n  '.ctl/*': {styles: []}\n";
 
 #[test]
@@ -155,7 +155,7 @@ fn a_file_no_reader_reads_is_linted_as_plain_text() -> TestResult {
     let root = project(&suite, "plain", ALL);
     root.file(
         "notes.txt",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "This is very good.\n\nA second very paragraph.\n",
     );
     root.file("Dockerfile", "FROM very\n");
@@ -199,7 +199,7 @@ fn a_toml_file_gives_its_comments_only() -> TestResult {
 fn formats_read_a_script_with_no_extension_as_shell() -> TestResult {
     let suite = Suite::new("check-formats-script");
     let root = project(&suite, "script", &with_formats("  'mise-tasks/*': sh\n"));
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     root.file("mise-tasks/lint", "#!/bin/sh\n# very\necho very\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(
@@ -216,7 +216,7 @@ fn formats_read_a_script_with_no_extension_as_shell() -> TestResult {
 fn plain_text_is_read_as_written() -> TestResult {
     let suite = Suite::new("check-plain-literal");
     let root = project(&suite, "literal", ALL);
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     root.file("a.txt", "```\nvery\n```\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(
@@ -235,7 +235,7 @@ fn marker_rule(root: &Root<'_>, name: &str, scope: &str, message: &str) {
     root.file(
         format!("styles/Team/{name}.yml"),
         format!(
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "extends: existence\nmessage: \"{message}\"\nlevel: warning\nscope: {scope}\ntokens: [marker]\n"
         ),
     );
@@ -252,7 +252,7 @@ fn a_file_name_an_extension_and_an_interpreter() -> TestResult {
     root.file("notes.txt", "A marker.\n");
     root.file("Cargo.toml", "# A marker.\n");
     root.file("README", "A marker.\n");
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     root.file("bin/tool", "#!/usr/bin/env bash\n# A marker.\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 0, "{}", result.err);
@@ -315,7 +315,7 @@ fn more_extensions_of_a_language() -> TestResult {
 fn an_interpreter_picks_the_reader() -> TestResult {
     let suite = Suite::new("check-interpreter-reader");
     let root = project(&suite, "interpreter", ALL);
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     root.file("bin/tool", "#!/usr/bin/env node\n// A very good start.\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 0, "{}", result.err);
@@ -332,7 +332,7 @@ fn an_interpreter_picks_the_reader() -> TestResult {
 
 /// A config that runs `Team` on every file, with `formats`.
 fn with_formats(formats: &str) -> String {
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     format!("formats:\n{formats}{ALL}")
 }
 
@@ -340,7 +340,7 @@ fn with_formats(formats: &str) -> String {
 fn formats_map_an_extension_to_a_reader() -> TestResult {
     let suite = Suite::new("check-formats-extension");
     let root = project(&suite, "extension", &with_formats("  txt: md\n"));
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     root.file("a.txt", "```\nvery\n```\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.lines(), ["0 alerts in 1 file"], "a.txt reads as md");
@@ -351,7 +351,7 @@ fn formats_map_an_extension_to_a_reader() -> TestResult {
 fn formats_override_the_extension_that_names_a_reader() -> TestResult {
     let suite = Suite::new("check-formats-override");
     let root = project(&suite, "override", &with_formats("  md: text\n"));
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     root.file("a.md", "```\nvery\n```\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(
@@ -370,14 +370,14 @@ fn formats_map_a_file_name_and_a_glob() -> TestResult {
     let root = project(
         &suite,
         "names",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         &with_formats("  NOTES: md\n  'conf/*.cfg': md\n"),
     );
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     root.file("NOTES", "```\nvery\n```\n");
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     root.file("conf/x.cfg", "```\nvery\n```\n");
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     root.file("other.cfg", "```\nvery\n```\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(
@@ -397,20 +397,20 @@ fn a_mapped_file() -> TestResult {
     let root = project(&suite, "scope-extension", &with_formats("  txt: md\n"));
     root.file(
         "styles/Team/Alpha.yml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "extends: existence\nmessage: \"Found '%s'.\"\nlevel: warning\nscope: text.md\ntokens: [alpha]\n",
     );
     root.file(
         "styles/Team/Beta.yml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "extends: existence\nmessage: \"Found '%s'.\"\nlevel: warning\nscope: text & ~heading.md\ntokens: [beta]\n",
     );
     root.file(
         "styles/Team/Gamma.yml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "extends: existence\nmessage: \"Found '%s'.\"\nlevel: warning\nscope: text.txt\ntokens: [gamma]\n",
     );
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     root.file("a.txt", "# beta\n\nbeta alpha gamma.\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(
@@ -429,11 +429,11 @@ fn a_mapped_file() -> TestResult {
 #[test]
 fn an_extension_entry_comes_before_a_glob() -> TestResult {
     let suite = Suite::new("check-formats-order");
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let root = project(&suite, "order", &with_formats("  txt: text\n  '*': md\n"));
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     root.file("a.txt", "```\nvery\n```\n");
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     root.file("b.cfg", "```\nvery\n```\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(
@@ -470,7 +470,7 @@ fn an_unknown_reader_or_a_bad_glob_in_formats_is_refused() -> TestResult {
 fn another_name_of_the_reader() -> TestResult {
     let suite = Suite::new("check-formats-name");
     let root = project(&suite, "name", &with_formats("  txt: markdown\n"));
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     root.file("a.txt", "```\nvery\n```\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.lines(), ["0 alerts in 1 file"], "a.txt reads as md");
@@ -566,7 +566,7 @@ fn a_file_no_glob_selects_draws_no_unknown_warning() -> TestResult {
     let root = unknown(
         &suite,
         "unselected",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Team]}\n",
     );
     let result = run(root.path(), &["check", "--on-unknown", "warn"], &[])?;
@@ -577,7 +577,7 @@ fn a_file_no_glob_selects_draws_no_unknown_warning() -> TestResult {
 #[test]
 fn the_flag_then_the_variable_then_the_config_decide_on_unknown() -> TestResult {
     let suite = Suite::new("check-on-unknown-order");
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let config = format!("on_unknown: error\n{ALL}");
     let root = unknown(&suite, "order", &config);
     let from_config = run(root.path(), &["check"], &[])?;
@@ -610,7 +610,7 @@ fn one_broken_mdx_file() -> TestResult {
     let root = project(
         &suite,
         "broken",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '*.{md,mdx}': {styles: [Team]}\n",
     );
     root.file("bad.mdx", "<div>\n");
@@ -708,7 +708,7 @@ fn an_alert_the_config_hides_does_not_fail() -> TestResult {
     let root = project(
         &suite,
         "hidden",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "level: error\npackages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Team]}\n",
     );
     root.file("a.md", "This is very good.\n");
@@ -724,7 +724,7 @@ fn a_failure_wins_over_an_alert() -> TestResult {
     let root = project(
         &suite,
         "failure",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '*.{md,mdx}': {styles: [Team]}\n",
     );
     root.file("bad.mdx", "<div>\n");
@@ -748,7 +748,7 @@ fn a_broken_config_stops_the_run() -> TestResult {
     let root = project(
         &suite,
         "config",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nMinAlertLevel: warning\n",
     );
     root.file("a.md", "This is very good.\n");
@@ -815,7 +815,7 @@ fn the_variable_names_the_config() -> TestResult {
 }
 
 /// A config whose one glob is `docs/**`.
-const DOCS_CONFIG: &str = "packages:\n  - path: styles\nfiles:\n  'docs/**': {styles: [Team]}\n"; // ast-grep-ignore: no-escaped-newline
+const DOCS_CONFIG: &str = "packages:\n  - path: styles\nfiles:\n  'docs/**': {styles: [Team]}\n"; // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
 
 #[test]
 fn a_dot_slash_argument_matches_the_glob() -> TestResult {
@@ -865,7 +865,7 @@ fn nested<'a>(suite: &'a Suite, name: &str) -> Root<'a> {
     root.file("project/styles/Team/Filler.yml", FILLER);
     root.file(
         "project/.ctl/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '**/*.md': {styles: [Team]}\n",
     );
     root.file("project/in.md", "This is very good.\n");
@@ -962,7 +962,7 @@ fn a_missing_package_folder_is_a_config_error() -> TestResult {
     let root = suite.scenario("no-package");
     root.file(
         ".ctl/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Team]}\n",
     );
     root.file("a.md", "Fine.\n");
@@ -1060,7 +1060,7 @@ fn a_file_symlink_matches_by_the_name_it_is_reached_by() -> TestResult {
     root.file("styles/Team/Filler.yml", FILLER);
     root.file(
         ".ctl/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  'docs/**': {styles: [Team]}\n",
     );
     root.file("shared/a.md", "This is very good.\n");
@@ -1087,7 +1087,7 @@ fn a_walk_from_another_folder_skips_the_package_folders() -> TestResult {
     let root = project(
         &suite,
         "walk-skip",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '**/*.md': {styles: [Team]}\n",
     );
     root.file("docs/a.md", "This is very good.\n");
@@ -1184,7 +1184,7 @@ fn a_level_hides_the_lower_alerts() -> TestResult {
     let root = project(
         &suite,
         "level",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "level: warning\npackages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Team]}\n",
     );
     root.file("a.md", "This is very good, maybe.\n");
@@ -1205,7 +1205,7 @@ fn two_globs_apply_in_order() -> TestResult {
     let root = project(
         &suite,
         "globs",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '*.{md,rs}': {styles: [Team]}\n  '*.rs': {Team.Filler: off}\n",
     );
     root.file("a.md", "This is very good.\n");
@@ -1228,7 +1228,7 @@ fn a_file_no_glob_matches_is_not_linted() -> TestResult {
     let root = project(
         &suite,
         "unmatched",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  'docs/*.md': {styles: [Team]}\n",
     );
     root.file("docs/a.md", "This is very good.\n");
@@ -1250,7 +1250,7 @@ fn an_empty_styles_list_skips_the_files() -> TestResult {
     let root = project(
         &suite,
         "empty",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Team]}\n  CHANGELOG.md: {styles: []}\n",
     );
     root.file("README.md", "This is very good.\n");
@@ -1272,7 +1272,7 @@ fn a_rule_name_sets_the_level() -> TestResult {
     let root = project(
         &suite,
         "rule-level",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Team], Team.Filler: error}\n",
     );
     root.file("a.md", "This is very good.\n");
@@ -1315,7 +1315,7 @@ fn a_rule_in_a_folder_under_a_style_is_named_by_every_folder() -> TestResult {
     root.file("styles/Team/Sub/Deep/Baz.yml", HARSH);
     root.file(
         "styles/Team/Sub/Bar.test.yml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "- name: cases\n  input: very\n  contains: Team.Sub.Bar\n",
     );
     root.file("styles/Team/_draft/Old.yml", "not: a rule\n");
@@ -1365,7 +1365,7 @@ fn a_rule_name_with_a_bracket_is_refused() -> TestResult {
 }
 
 /// A config that lists only `Other`, so no glob enables `Team`.
-const UNUSED_TEAM: &str = "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Other]\n"; // ast-grep-ignore: no-escaped-newline
+const UNUSED_TEAM: &str = "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Other]\n"; // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
 
 #[test]
 fn a_name_clash_in_a_style_no_glob_lists_is_not_refused() -> TestResult {
@@ -1417,7 +1417,7 @@ fn a_clash_is_refused_when_any_glob_lists_the_style() -> TestResult {
     root.file("styles/Other/Filler.yml", FILLER);
     root.file(
         ".ctl/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Other]}\n  '*.txt': {styles: [Team]}\n",
     );
     root.file("a.md", "This is very good.\n");
@@ -1433,7 +1433,7 @@ fn a_misspelled_rule_name_is_refused() -> TestResult {
     let root = project(
         &suite,
         "misspelled",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Team]\n    Team.Fillr: off\n",
     );
     root.file("a.md", "This is very good.\n");
@@ -1455,7 +1455,7 @@ fn a_package_entry_with_a_path_and_a_url_is_refused() -> TestResult {
     let root = project(
         &suite,
         "both",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\n    url: https://example.test/styles.tar.gz\nfiles:\n  '*.md': {styles: [Team]}\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -1478,7 +1478,7 @@ fn one_style_in_two_folders_is_refused() -> TestResult {
     root.file("b/Team/Filler.yml", FILLER);
     root.file(
         ".ctl/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: a\n  - path: b\nfiles:\n  '*.md': {styles: [Team]}\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -1519,7 +1519,7 @@ fn a_run_over_many_files_prints_the_same_text_twice() -> TestResult {
 fn repository<'a>(suite: &'a Suite, name: &str, config: &str) -> Root<'a> {
     let root = project(suite, name, config);
     root.file(".git/HEAD", "ref: refs/heads/main\n");
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     root.file(".gitignore", "build/\ndraft.md\n");
     root.file("a.md", "This is very good.\n");
     root.file("draft.md", "This is very good.\n");
@@ -1556,7 +1556,7 @@ fn a_walk_skips_what_the_exclude_file_ignores() -> TestResult {
     let suite = Suite::new("check-exclude");
     let root = repository(&suite, "exclude", CONFIG);
     root.file(".gitignore", "");
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     root.file(".git/info/exclude", "build/\ndraft.md\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.lines(), ONLY_A);
@@ -1569,7 +1569,7 @@ fn a_walk_skips_what_the_global_excludes_ignore() -> TestResult {
     let root = repository(&suite, "global", CONFIG);
     root.file(".gitignore", "");
     let home = suite.scenario("home");
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     home.file(".config/git/ignore", "build/\ndraft.md\n");
     let home_path = home.path().to_string_lossy().into_owned();
     let config_path = home.path().join(".config").to_string_lossy().into_owned();
@@ -1630,7 +1630,7 @@ fn gitignore_false_reads_the_ignored_files() -> TestResult {
     let root = repository(
         &suite,
         "off",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "gitignore: false\npackages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Team]}\n",
     );
     let from_config = run(root.path(), &["check"], &[])?;
@@ -1648,7 +1648,7 @@ fn gitignore_false_reads_the_ignored_files() -> TestResult {
 #[test]
 fn the_flag_then_the_variable_then_the_config_decide_gitignore() -> TestResult {
     let suite = Suite::new("check-gitignore-order");
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let off = "gitignore: false\npackages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Team]}\n";
     let root = repository(&suite, "order", off);
     let variable = run(root.path(), &["check"], &[("HAKKIRI_GITIGNORE", "true")])?;
@@ -1689,7 +1689,7 @@ fn a_config_value_that_is_not_a_boolean_is_refused() -> TestResult {
 }
 
 /// A config whose one glob is `docs/*.md`, so `README.md` has no glob.
-const DOCS_ONLY: &str = "packages:\n  - path: styles\nfiles:\n  'docs/*.md': {styles: [Team]}\n"; // ast-grep-ignore: no-escaped-newline
+const DOCS_ONLY: &str = "packages:\n  - path: styles\nfiles:\n  'docs/*.md': {styles: [Team]}\n"; // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
 
 const README_WARNING: &str = "warning README.md: no glob selects it, so it is not linted\n";
 
@@ -1772,7 +1772,7 @@ fn on_unmatched_ignore_says_nothing() -> TestResult {
 #[test]
 fn the_flag_then_the_variable_then_the_config_decide_on_unmatched() -> TestResult {
     let suite = Suite::new("check-on-unmatched-order");
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let config = format!("on_unmatched: error\n{DOCS_ONLY}");
     let root = unmatched(&suite, "order", &config);
     let from_config = run(root.path(), &["check", "README.md"], &[])?;
@@ -1800,7 +1800,7 @@ fn a_file_a_glob_selects_with_no_rule_to_run_draws_no_warning() -> TestResult {
     let root = project(
         &suite,
         "empty",
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Team]}\n  CHANGELOG.md: {styles: []}\n",
     );
     root.file("CHANGELOG.md", "This is very good.\n");
@@ -1824,7 +1824,7 @@ fn an_unknown_on_unmatched_word_is_refused() -> TestResult {
 #[test]
 fn the_flag_then_the_variable_then_the_config_decide_the_fail_level() -> TestResult {
     let suite = Suite::new("check-fail-level-order");
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let config = format!("fail_level: warning\n{CONFIG}");
     let root = project(&suite, "order", &config);
     root.file("a.md", "This is very good.\n");
