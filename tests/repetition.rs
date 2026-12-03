@@ -21,6 +21,7 @@ type TestResult = Result<(), Box<dyn Error>>;
 /// The doubled-word rule of the spec, with `extra` lines after its fields.
 fn rule(extra: &str) -> String {
     format!(
+        // ast-grep-ignore: no-escaped-newline
         "extends: repetition\nmessage: \"'%s' is repeated!\"\nignorecase: true\nalpha: true\ntokens: ['[^\\s.!?]+']\n{extra}"
     )
 }
@@ -105,6 +106,7 @@ fn a_repeat_over_two_sentences_still_counts() -> TestResult {
 
 #[test]
 fn case_matters_without_ignorecase() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let text = "extends: repetition\nmessage: m\nalpha: true\ntokens: ['[^\\s.!?]+']\n";
     assert_eq!(matched(text, "The the cat.\n")?, Vec::<String>::new());
     assert_eq!(matched(text, "The The cat.\n")?, ["The The"]);
@@ -114,6 +116,7 @@ fn case_matters_without_ignorecase() -> TestResult {
 #[test]
 fn alpha_leaves_out_matches_that_are_not_letters() -> TestResult {
     let with = rule("");
+    // ast-grep-ignore: no-escaped-newline
     let without = "extends: repetition\nmessage: m\ntokens: ['[^\\s.!?]+']\n";
     assert_eq!(
         matched(&with, "It costs 5 5 dollars.\n")?,
@@ -147,14 +150,17 @@ fn a_match_in_code_breaks_the_chain() -> TestResult {
 
 #[test]
 fn a_repeat_across_a_line_wrap() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let found = alerts(&rule(""), "This is\nis a test.\n")?;
     assert_eq!(found.len(), 1);
+    // ast-grep-ignore: no-escaped-newline
     assert_eq!(found[0].matched, "is\nis");
     Ok(())
 }
 
 #[test]
 fn a_blank_token_is_left_out() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let text = "extends: repetition\nmessage: m\nignorecase: true\ntokens: ['[^\\s.!?]+', '']\n";
     assert_eq!(matched(text, "This is is a test.\n")?, ["is is"]);
     Ok(())
@@ -165,6 +171,7 @@ fn a_rule_with_no_token_is_refused() {
     let error = Rule::from_text(
         "Team.Repeat",
         "Team/Repeat.yml",
+        // ast-grep-ignore: no-escaped-newline
         "extends: repetition\nmessage: m\n",
     )
     .err();

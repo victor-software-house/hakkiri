@@ -94,6 +94,7 @@ impl<'de, V: Deserialize<'de>> Deserialize<'de> for Ordered<V> {
 /// `code_span_size`.
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
+// ast-grep-ignore: serde-buffered-input
 enum Setting {
     /// A list of style names.
     List(Vec<String>),
@@ -108,6 +109,7 @@ enum Setting {
 /// A value under `params`, read as written so a fault names its place.
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
+// ast-grep-ignore: serde-buffered-input
 enum Value {
     Null(()),
     Bool(bool),

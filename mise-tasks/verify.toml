@@ -1,0 +1,32 @@
+# CI verify shards for hakkiri.
+
+["verify:static"]
+description = "Zero-compile checks for the Static checks CI job"
+depends = [
+  "check:toolchain",
+  "format",
+  "lint:patterns",
+  "check:structure",
+  "deny",
+  "deps",
+  "check:repo",
+]
+
+["verify:lint"]
+description = "Clippy shard for CI"
+depends = ["lint"]
+
+["verify:features"]
+description = "Feature-matrix check shard for CI"
+depends = ["check:features"]
+
+["verify:doc"]
+description = "Rustdoc shard for CI"
+depends = ["doc"]
+
+["verify:test"]
+extends = "rust:nextest"
+description = "Sharded unit and integration test suite for CI"
+
+["verify:test".env]
+NEXTEST_PROFILE = "ci"

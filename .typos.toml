@@ -4,6 +4,21 @@
 # A hash is not a word, yet a short one can spell a typo, such as 71c9abd.
 extend-ignore-re = ["\\[`[0-9a-f]{7,40}`\\]"]
 
+# Word endings in the syllable rules of `src/readability.rs`.
+[default.extend-words]
+ful = "ful"
+ment = "ment"
+thm = "thm"
+# The `mor` of `mor'n`, a contraction in the Treebank tokenizer of `src/tagger/treebank.rs`.
+mor = "mor"
+# The misspelt key `accpt:` that the `yaml-vocabularies` change tests is meant to be wrong.
+accpt = "accpt"
+# The stems of the verbs that take a clause, which `COMPLEMENT_STEMS` in `src/tagger/corrections.rs` matches as prefixes.
+believ = "believ"
+assum = "assum"
+imagin = "imagin"
+decid = "decid"
+
 [files]
 extend-exclude = [
   "*.lock",
@@ -24,18 +39,3 @@ extend-exclude = [
   "tests/fixtures/tagger/treebank.tsv",
   "data/entities/html5.tsv",
 ]
-
-# Word endings in the syllable rules of `src/readability.rs`.
-[default.extend-words]
-ful = "ful"
-ment = "ment"
-thm = "thm"
-# The `mor` of `mor'n`, a contraction in the Treebank tokenizer of `src/tagger/treebank.rs`.
-mor = "mor"
-# The misspelt key `accpt:` that the `yaml-vocabularies` change tests is meant to be wrong.
-accpt = "accpt"
-# The stems of the verbs that take a clause, which `COMPLEMENT_STEMS` in `src/tagger/corrections.rs` matches as prefixes.
-believ = "believ"
-assum = "assum"
-imagin = "imagin"
-decid = "decid"

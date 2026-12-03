@@ -86,6 +86,7 @@ fn paragraphs(source: &str, tree: &Tree) -> String {
             && let Some(paragraph) = node.text(source)
         {
             text.push_str(&paragraph);
+            // ast-grep-ignore: no-escaped-newline
             text.push_str("\n\n");
         }
         pending.extend(node.children.iter().rev());
@@ -142,6 +143,7 @@ fn report(sources: &Path, counts: &[Counts], summary: &Summary) -> Outcome<Strin
         .lines()
         .count();
     let mut text = String::from(
+        // ast-grep-ignore: no-escaped-newline
         "# Splitter model sources\n\n\
          `en.tsv` is the output of `mise run splitter:train` on the sources below.  \n\
          Two runs on these sources write byte-identical files.\n\n\
@@ -156,6 +158,7 @@ fn report(sources: &Path, counts: &[Counts], summary: &Summary) -> Outcome<Strin
         )?;
     }
     text.push_str(
+        // ast-grep-ignore: no-escaped-newline
         "\n## Repositories\n\n\
          `repositories.tsv` lists the Markdown sources: public repositories of the owner, each at the commit below.  \n\
          A repository is listed when it is public, is not a fork, is not archived, and is at most 10 MB.\n\n\
@@ -169,6 +172,7 @@ fn report(sources: &Path, counts: &[Counts], summary: &Summary) -> Outcome<Strin
         }
     }
     text.push_str(
+        // ast-grep-ignore: no-escaped-newline
         "\n## Datasets\n\n\
          [Common Pile](https://arxiv.org/abs/2506.05209) datasets on Hugging Face, each at a pinned revision.  \n\
          `datasets.tsv` lists the files read, and how many bytes of each; 0 means the whole file.\n\n\
@@ -184,6 +188,7 @@ fn report(sources: &Path, counts: &[Counts], summary: &Summary) -> Outcome<Strin
     }
     write!(
         text,
+        // ast-grep-ignore: no-escaped-newline
         "\n### Filters\n\n\
          - `common-pile/stackv2` ([dataset card](https://huggingface.co/datasets/common-pile/stackv2)) contains code files from GitHub repositories whose detected licenses are all on the Blue Oak list.  \n  \
          A record is kept when its `metadata.path` ends in `.md` or `.markdown`, in any case.  \n  \

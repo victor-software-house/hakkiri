@@ -104,6 +104,7 @@ pub fn summarize(tree: &Tree, source: &str, code_span_size: u8) -> Result<Summar
                         .map(|range| start + range.start..start + range.end),
                 );
                 summary.content.push_str(&text.code_sized(code_span_size));
+                // ast-grep-ignore: no-escaped-newline
                 summary.content.push_str("\n\n");
                 let enclosing = path
                     .iter()

@@ -263,6 +263,7 @@ fn the_style_vale_holds_the_repetition_rule_when_no_vocabulary_holds_a_term() ->
         &suite,
         "none",
         &[("config/vocabularies/Team/accept.txt", "# nothing\n")],
+        // ast-grep-ignore: no-escaped-newline
         "packages:\n  - path: styles\nvocab: [Team]\nfiles:\n  '*.md': {styles: [Vale]}\n",
         "Fine, fine and the the.\n",
     );
@@ -285,6 +286,7 @@ fn a_level_for_a_rule_no_term_builds_is_an_error() -> TestResult {
         &suite,
         "level",
         ACCEPT_ONLY,
+        // ast-grep-ignore: no-escaped-newline
         "packages:\n  - path: styles\nvocab: [Team]\nfiles:\n  '*.md': {Vale.Avoid: warning}\n",
         "Fine.\n",
     );
@@ -309,13 +311,16 @@ fn a_package_style_named_vale_is_skipped_with_a_warning() -> TestResult {
         &[
             (
                 "Acme/Own.yml",
+                // ast-grep-ignore: no-escaped-newline
                 "extends: existence\nmessage: \"x '%s'\"\nlevel: error\ntokens: [x]\n",
             ),
             (
                 "Vale/Own.yml",
+                // ast-grep-ignore: no-escaped-newline
                 "extends: existence\nmessage: \"y '%s'\"\nlevel: error\ntokens: [y]\n",
             ),
         ],
+        // ast-grep-ignore: no-escaped-newline
         "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Acme, Vale]}\n",
         "Here x and y.\n",
     );

@@ -101,6 +101,7 @@ fn a_rule_sets_a_link_and_a_description() -> TestResult {
 #[test]
 fn a_letter_with_an_accent_before_the_match() -> TestResult {
     let found = markdown(
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: m\ntokens: [very]\n",
         "Café very good.",
     )?;
@@ -113,9 +114,11 @@ fn an_indented_doc_comment() -> TestResult {
     let found = alerts(
         &[(
             "Team.Rule",
+            // ast-grep-ignore: no-escaped-newline
             "extends: existence\nmessage: m\nscope: text.comment\ntokens: [marker]\n",
         )],
         "a.rs",
+        // ast-grep-ignore: no-escaped-newline
         "fn a() {}\n    /// A marker.\n",
     )?;
     assert_eq!(found.iter().map(place).collect::<Vec<_>>(), [(2, 11, 16)]);
@@ -147,6 +150,7 @@ fn sequence_messages(
     tokens: &str,
     source: &str,
 ) -> Result<Vec<String>, Box<dyn Error>> {
+    // ast-grep-ignore: no-escaped-newline
     let rule = format!("extends: sequence\nmessage: \"{message}\"\ntokens: {tokens}\n");
     Ok(markdown(&rule, source)?
         .into_iter()
@@ -183,6 +187,7 @@ fn a_plain_verb_after_an_indexed_one() -> TestResult {
 #[test]
 fn a_value_used_twice() -> TestResult {
     let found = markdown(
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: \"'%[1]s' twice: '%[1]s'.\"\ntokens: [very]\n",
         "It is very good.",
     )?;
@@ -222,6 +227,7 @@ fn a_bracket_that_is_no_verb_stays_as_written() -> TestResult {
 /// The lines of the Rust file `source` where a `text` rule flags `curl`, which
 /// is every `curl` that is prose and none that sits in a fenced block.
 fn curl_lines(source: &str) -> Result<Vec<usize>, Box<dyn Error>> {
+    // ast-grep-ignore: no-escaped-newline
     let rule = "extends: existence\nmessage: m\nscope: text\ntokens: [curl]\n";
     let found = alerts(&[("Team.Text", rule)], "a.rs", source)?;
     Ok(found.iter().map(|alert| alert.line).collect())
@@ -229,6 +235,7 @@ fn curl_lines(source: &str) -> Result<Vec<usize>, Box<dyn Error>> {
 
 #[test]
 fn a_fence_in_doc_comments_stays_open_across_a_blank_line() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let lines = curl_lines("/// ```sh\n\n/// curl it\n/// ```\nfn f() {}\n")?;
     assert_eq!(lines, Vec::<usize>::new());
     Ok(())
@@ -236,8 +243,10 @@ fn a_fence_in_doc_comments_stays_open_across_a_blank_line() -> TestResult {
 
 #[test]
 fn a_fence_does_not_cross_a_line_of_code_or_a_plain_comment() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let lines = curl_lines("/// ```sh\n/// curl a\nfn f() {}\n\n/// curl b\nfn g() {}\n")?;
     assert_eq!(lines, [5]);
+    // ast-grep-ignore: no-escaped-newline
     let lines = curl_lines("// ```sh\n\n// curl c\n// ```\nfn h() {}\n")?;
     assert_eq!(lines, [3]);
     Ok(())
@@ -246,6 +255,7 @@ fn a_fence_does_not_cross_a_line_of_code_or_a_plain_comment() -> TestResult {
 #[test]
 fn a_match_across_markup_ends_at_its_last_character() -> TestResult {
     let found = markdown(
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: m\ntokens: ['very easy']\n",
         "**very** easy",
     )?;
@@ -261,6 +271,7 @@ fn a_match_across_markup_ends_at_its_last_character() -> TestResult {
 #[test]
 fn a_match_that_ends_in_a_wide_character() -> TestResult {
     let found = markdown(
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: m\ntokens: ['café']\n",
         "Un café.",
     )?;
@@ -272,6 +283,7 @@ fn a_match_that_ends_in_a_wide_character() -> TestResult {
 #[test]
 fn a_zero_width_match_ends_where_it_starts() -> TestResult {
     let found = markdown(
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: m\nnonword: true\ntokens: ['(?=b)']\n",
         "abc",
     )?;
@@ -283,13 +295,16 @@ fn a_zero_width_match_ends_where_it_starts() -> TestResult {
 #[test]
 fn a_match_across_a_line_break() -> TestResult {
     let found = markdown(
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: \"'%s'\"\ntokens: ['very good']\n",
+        // ast-grep-ignore: no-escaped-newline
         "It is very\ngood.",
     )?;
     let [alert] = found.as_slice() else {
         return Err(format!("expected one alert: {found:?}").into());
     };
     assert_eq!(alert.message, "'very good'");
+    // ast-grep-ignore: no-escaped-newline
     assert_eq!(alert.matched, "very\ngood");
     assert_eq!((alert.line, alert.first_column), (1, 7));
     assert_eq!(end(alert), (2, 4));
@@ -299,12 +314,15 @@ fn a_match_across_a_line_break() -> TestResult {
 #[test]
 fn a_match_across_a_line_break_and_markup() -> TestResult {
     let found = markdown(
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: m\ntokens: ['very good']\n",
+        // ast-grep-ignore: no-escaped-newline
         "It is **very\ngood** here.",
     )?;
     let [alert] = found.as_slice() else {
         return Err(format!("expected one alert: {found:?}").into());
     };
+    // ast-grep-ignore: no-escaped-newline
     assert_eq!(alert.matched, "very\ngood");
     assert_eq!((alert.line, alert.first_column), (1, 9));
     assert_eq!(end(alert), (2, 4));
@@ -314,7 +332,9 @@ fn a_match_across_a_line_break_and_markup() -> TestResult {
 #[test]
 fn a_match_across_three_lines() -> TestResult {
     let found = markdown(
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: m\ntokens: ['a b c']\n",
+        // ast-grep-ignore: no-escaped-newline
         "x a\nb\nc y",
     )?;
     let [alert] = found.as_slice() else {
@@ -327,6 +347,7 @@ fn a_match_across_three_lines() -> TestResult {
 
 #[test]
 fn two_rules_on_one_line() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let flag = |token: &str| format!("extends: existence\nmessage: m\ntokens: [{token}]\n");
     let (b, a) = (flag("good"), flag("very"));
     let found = alerts(
@@ -346,6 +367,7 @@ fn two_rules_on_one_line() -> TestResult {
 
 #[test]
 fn two_rules_at_one_place_keep_their_order() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let flag = |token: &str| format!("extends: existence\nmessage: m\ntokens: [{token}]\n");
     let (b, a) = (flag("very"), flag("very"));
     let found = alerts(
@@ -366,6 +388,7 @@ fn two_rules_at_one_place_keep_their_order() -> TestResult {
 #[test]
 fn a_list_item_inside_a_quote() -> TestResult {
     let found = markdown(
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: m\nscope: [list, blockquote]\ntokens: [marker]\n",
         "> - A marker\n",
     )?;
@@ -376,6 +399,7 @@ fn a_list_item_inside_a_quote() -> TestResult {
 #[test]
 fn a_limit_of_one() -> TestResult {
     let found = markdown(
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: m\nignorecase: true\ntokens: [very]\nlimit: 1\n",
         "Very good, very fast.",
     )?;
@@ -391,7 +415,9 @@ fn nested_repeats_with_a_lookahead() -> TestResult {
         nonword: true
         tokens: ['(a+)+(?=b)c']
     "};
+    // ast-grep-ignore: no-escaped-newline
     let other = "extends: existence\nmessage: other\ntokens: [marker]\n";
+    // ast-grep-ignore: no-escaped-newline
     let source = format!("{}\n\nA marker.\n", "a".repeat(50_000));
     let found = alerts(
         &[("Team.Slow", slow), ("Team.Other", other)],
@@ -412,6 +438,7 @@ fn nested_repeats_with_a_lookahead() -> TestResult {
 #[test]
 fn a_word_and_a_longer_word() -> TestResult {
     let found = markdown(
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: \"'%s'\"\ntokens: [cat]\n",
         "A cat and a category.",
     )?;
@@ -425,6 +452,7 @@ fn a_word_and_a_longer_word() -> TestResult {
 #[test]
 fn punctuation_with_nonword() -> TestResult {
     let found = markdown(
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: m\nnonword: true\ntokens: ['!']\n",
         "Wow! Great!",
     )?;
@@ -471,6 +499,7 @@ fn an_adverb_list_with_an_exception() -> TestResult {
 #[test]
 fn a_word_inside_an_accepted_phrase() -> TestResult {
     let found = markdown(
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: m\ntokens: [culpa]\nexceptions: ['mea culpa']\n",
         "A mea culpa and a culpa.",
     )?;
@@ -481,6 +510,7 @@ fn a_word_inside_an_accepted_phrase() -> TestResult {
 #[test]
 fn a_word_inside_overlapping_phrases() -> TestResult {
     let found = markdown(
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: m\ntokens: [c]\nexceptions: ['a b', 'b c']\n",
         "a b c",
     )?;
@@ -491,6 +521,7 @@ fn a_word_inside_overlapping_phrases() -> TestResult {
 #[test]
 fn a_word_inside_nested_phrases() -> TestResult {
     let found = markdown(
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: m\ntokens: [c]\nexceptions: ['a b', 'a b c']\n",
         "a b c",
     )?;
@@ -501,6 +532,7 @@ fn a_word_inside_nested_phrases() -> TestResult {
 #[test]
 fn a_phrase_exception_ignores_case() -> TestResult {
     let found = markdown(
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: m\ntokens: [culpa]\nexceptions: ['Mea Culpa']\n",
         "A mea culpa.",
     )?;
@@ -537,6 +569,7 @@ fn many_matches_inside_many_phrase_spans() -> TestResult {
     let source = format!("{}\n", "a ".repeat(50_000));
     let start = Instant::now();
     let found = markdown(
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: m\ntokens: [a]\nexceptions: ['a a']\n",
         &source,
     )?;
@@ -568,6 +601,7 @@ fn a_phrase_that_holds_a_shorter_key() -> TestResult {
 #[test]
 fn a_name_in_two_spellings() -> TestResult {
     let found = markdown(
+        // ast-grep-ignore: no-escaped-newline
         "extends: substitution\nmessage: m\nignorecase: true\nswap: {github: GitHub}\n",
         "Use GitHub and github.",
     )?;
@@ -624,6 +658,7 @@ fn a_verb_kept_from_a_match_across_a_line_wrap() -> TestResult {
             message: "Use '%s' instead of '%s'."
             swap: {'(\w+) out of': '$1 from'}
         "#},
+        // ast-grep-ignore: no-escaped-newline
         "Jump\nout of it.",
     )?;
     assert_eq!(
@@ -653,6 +688,7 @@ fn a_verb_kept_from_the_match() -> TestResult {
 #[test]
 fn matches_inside_words() -> TestResult {
     let found = markdown(
+        // ast-grep-ignore: no-escaped-newline
         "extends: occurrence\nmessage: \"%d endings\"\nmax: 1\ntoken: 'ing\\b'\n",
         "Going and coming.",
     )?;
@@ -666,6 +702,7 @@ fn matches_inside_words() -> TestResult {
 #[test]
 fn too_few_matches() -> TestResult {
     let found = markdown(
+        // ast-grep-ignore: no-escaped-newline
         "extends: occurrence\nmessage: \"%d uses\"\nscope: paragraph\nmin: 2\ntoken: '\\bthe\\b'\n",
         "A cat sat.",
     )?;
@@ -683,6 +720,7 @@ fn too_few_matches() -> TestResult {
 #[test]
 fn a_code_span_is_no_match() -> TestResult {
     let found = markdown(
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: m\nnonword: true\ntokens: ['x']\n",
         "Run `cargo` now.",
     )?;
@@ -692,6 +730,7 @@ fn a_code_span_is_no_match() -> TestResult {
 
 #[test]
 fn a_match_across_a_code_span_is_a_match() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let rule = "extends: existence\nmessage: m\nnonword: true\ntokens: ['Run [^.]*now']\n";
     let found = markdown(rule, "Run `cargo test` now.")?;
     let [alert] = found.as_slice() else {
@@ -704,6 +743,7 @@ fn a_match_across_a_code_span_is_a_match() -> TestResult {
 #[test]
 fn a_match_that_starts_or_ends_on_a_code_span_is_no_match() -> TestResult {
     for token in [r"[^ ]+ now", r"Run [^ ]+"] {
+        // ast-grep-ignore: no-escaped-newline
         let rule = format!("extends: existence\nmessage: m\nnonword: true\ntokens: ['{token}']\n");
         assert_eq!(markdown(&rule, "Run `cargo` now.")?, Vec::<Alert>::new());
     }
@@ -713,6 +753,7 @@ fn a_match_that_starts_or_ends_on_a_code_span_is_no_match() -> TestResult {
 #[test]
 fn an_occurrence_counts_no_code_span() -> TestResult {
     let rule = |token: &str| {
+        // ast-grep-ignore: no-escaped-newline
         format!("extends: occurrence\nmessage: \"%d\"\nscope: sentence\nmax: 2\ntoken: '{token}'\n")
     };
     let count = |token: &str, source: &str| -> Result<Vec<String>, Box<dyn Error>> {
@@ -732,6 +773,7 @@ fn an_occurrence_counts_no_code_span() -> TestResult {
 
 /// The rule of `token` over `max` and `min`, counting what a message names.
 fn occurrence(token: &str, bound: &str) -> String {
+    // ast-grep-ignore: no-escaped-newline
     format!("extends: occurrence\nmessage: \"%d found\"\n{bound}\ntoken: {token}\n")
 }
 
@@ -786,18 +828,22 @@ fn a_match_in_code_does_not_meet_a_minimum() -> TestResult {
 const MARKER_RULES: [(&str, &str); 4] = [
     (
         "Team.Existence",
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: m\ntokens: [marker]\nexceptions: ['a a']\n",
     ),
     (
         "Team.Substitution",
+        // ast-grep-ignore: no-escaped-newline
         "extends: substitution\nmessage: \"Use '%s' instead of '%s'.\"\nswap: {marker: signpost}\n",
     ),
     (
         "Team.Metric",
+        // ast-grep-ignore: no-escaped-newline
         "extends: metric\nmessage: \"%s words\"\nformula: words\ncondition: '> 1'\n",
     ),
     (
         "Team.Occurrence",
+        // ast-grep-ignore: no-escaped-newline
         "extends: occurrence\nmessage: \"%d markers\"\nmax: 1\nmin: 2\ntoken: marker\n",
     ),
 ];
@@ -881,6 +927,7 @@ fn eight_whole_file_metrics_over_sixty_thousand_lines() -> TestResult {
                 &format!("Team.{formula}"),
                 "Team/Rule.yml",
                 &format!(
+                    // ast-grep-ignore: no-escaped-newline
                     "extends: metric\nmessage: \"%s\"\nformula: {formula}\ncondition: '> -1000000'\n"
                 ),
             )
@@ -912,7 +959,7 @@ fn eight_whole_file_metrics_over_sixty_thousand_lines() -> TestResult {
 }
 
 /// A rule that flags `very`.
-const VERY: &str = "extends: existence\nmessage: \"Drop '%s'.\"\nlevel: error\ntokens: [very]\n";
+const VERY: &str = "extends: existence\nmessage: \"Drop '%s'.\"\nlevel: error\ntokens: [very]\n"; // ast-grep-ignore: no-escaped-newline
 
 /// The line and first column of each alert of `VERY` in `source`, a file named
 /// `file`.
@@ -926,6 +973,7 @@ fn very_in(file: &str, source: &str) -> Result<Vec<(usize, usize)>, Box<dyn Erro
 
 #[test]
 fn an_alias_of_the_language() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let source = "```rs\n// A very good start.\n```\n\n```rust\n// A very good start.\n```\n";
     assert_eq!(very_in("a.md", source)?, [(2, 6), (6, 6)]);
     Ok(())
@@ -933,6 +981,7 @@ fn an_alias_of_the_language() -> TestResult {
 
 #[test]
 fn a_rust_fence() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let source = "Intro.\n\n```rust\n// A very good start.\nlet x = 1;\n```\n";
     assert_eq!(very_in("a.md", source)?, [(4, 6)]);
     Ok(())
@@ -940,6 +989,7 @@ fn a_rust_fence() -> TestResult {
 
 #[test]
 fn a_rustdoc_fence() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let source = "```rust,no_run\n// A very good start.\n```\n";
     assert_eq!(very_in("a.md", source)?, [(2, 6)]);
     Ok(())
@@ -947,6 +997,7 @@ fn a_rustdoc_fence() -> TestResult {
 
 #[test]
 fn a_rust_fence_in_mdx() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let source = "Intro.\n\n```rust\n// A very good start.\nlet x = 1;\n```\n";
     assert_eq!(very_in("a.mdx", source)?, [(4, 6)]);
     Ok(())
@@ -954,6 +1005,7 @@ fn a_rust_fence_in_mdx() -> TestResult {
 
 #[test]
 fn a_fence_in_a_list_item() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let source = "- Item.\n\n   ```rust\n   // A very good start.\n   ```\n";
     assert_eq!(very_in("a.md", source)?, [(4, 9)]);
     Ok(())
@@ -962,7 +1014,9 @@ fn a_fence_in_a_list_item() -> TestResult {
 #[test]
 fn a_scope_for_the_fences_language() -> TestResult {
     let rule =
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: \"Found '%s'.\"\nscope: text.comment.rs\ntokens: [marker]\n";
+    // ast-grep-ignore: no-escaped-newline
     let source = "```rust\n// A marker.\n```\n\n```js\n// A marker.\n```\n";
     let found = alerts(&[("Team.Marker", rule)], "a.md", source)?;
     let lines: Vec<usize> = found.iter().map(|alert| alert.line).collect();
@@ -973,6 +1027,7 @@ fn a_scope_for_the_fences_language() -> TestResult {
 #[test]
 fn a_markdown_fence() -> TestResult {
     for info in ["md", "markdown", "mdx", "text"] {
+        // ast-grep-ignore: no-escaped-newline
         let source = format!("```{info}\nA very good start.\n```\n");
         assert_eq!(very_in("a.md", &source)?, [], "{info}");
     }
@@ -981,6 +1036,7 @@ fn a_markdown_fence() -> TestResult {
 
 #[test]
 fn a_fence_of_a_language_with_no_comment_reader() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let source = "```python\n# A very good start.\n```\n";
     assert_eq!(very_in("a.md", source)?, []);
     Ok(())
@@ -988,6 +1044,7 @@ fn a_fence_of_a_language_with_no_comment_reader() -> TestResult {
 
 #[test]
 fn a_fence_with_no_info_string_or_an_indented_block() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let source = "```\n// A very good start.\n```\n\n    // A very good start.\n";
     assert_eq!(very_in("a.md", source)?, []);
     Ok(())

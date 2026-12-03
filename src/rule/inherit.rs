@@ -38,6 +38,7 @@ pub(super) fn is_rule_ref(extends: &str) -> bool {
 /// before it is read as one.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(untagged)]
+// ast-grep-ignore: serde-buffered-input
 enum Node {
     Null(()),
     Bool(bool),

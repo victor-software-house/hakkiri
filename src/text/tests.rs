@@ -44,6 +44,7 @@ fn many_segments_and_replacements_build_in_linear_time() {
 /// separator, and the replacement that contains them is the one found.
 #[test]
 fn a_gap_inside_a_code_span_has_no_separator() {
+    // ast-grep-ignore: no-escaped-newline
     let source = "a `b\nc` d";
     let segments = [0..4, 5..9];
     let replacements = [(2..7, Replace::Code)];

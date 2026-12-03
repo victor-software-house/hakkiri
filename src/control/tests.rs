@@ -147,6 +147,7 @@ fn comments(source: &str) -> Vec<Comment> {
     found
 }
 
+// ast-grep-ignore: no-escaped-newline
 const SOURCE: &str = "a\n<!-- vale Team.Words = NO -->\nb\n<!-- vale Team.Words = YES -->\nc\n";
 
 #[test]
@@ -172,6 +173,7 @@ fn a_comment_inside_an_element_turns_the_rule_off_for_the_whole_element() {
 
 #[test]
 fn a_style_and_every_rule_gate_their_rules() {
+    // ast-grep-ignore: no-escaped-newline
     let source = "<!-- vale Team = NO -->\nx\n<!-- vale Team = YES -->\n<!-- vale off -->\ny\n";
     let controls = Controls::new(&comments(source), source, &[]);
     let x = source.find('x').expect("x is there");
@@ -183,6 +185,7 @@ fn a_style_and_every_rule_gate_their_rules() {
 
 #[test]
 fn the_styles_comment_turns_off_the_styles_it_leaves_out() {
+    // ast-grep-ignore: no-escaped-newline
     let source = "<!-- vale styles = Other -->\nx\n";
     let styles = vec!["Team".to_owned(), "Other".to_owned()];
     let controls = Controls::new(&comments(source), source, &styles);
@@ -193,6 +196,7 @@ fn the_styles_comment_turns_off_the_styles_it_leaves_out() {
 
 #[test]
 fn the_matches_comment_gates_one_match() {
+    // ast-grep-ignore: no-escaped-newline
     let source = "<!-- vale Team.Words[\"very\"] = NO -->\nx\n";
     let controls = Controls::new(&comments(source), source, &[]);
     let x = source.find('x').expect("x is there");
@@ -202,6 +206,7 @@ fn the_matches_comment_gates_one_match() {
 
 #[test]
 fn a_level_holds_until_a_later_comment_names_the_rule() {
+    // ast-grep-ignore: no-escaped-newline
     let source = "a\n<!-- hakkiri Team.Words: error -->\nb\n<!-- hakkiri Team.Words: on -->\nc\n";
     let controls = Controls::new(&comments(source), source, &[]);
     assert_eq!(controls.level("Team.Words", (1, 1)), None);
@@ -229,6 +234,7 @@ fn outside_keeps_the_parts_no_range_holds() {
 
 #[test]
 fn cut_drops_the_text_between_off_and_on_and_the_nodes_it_empties() {
+    // ast-grep-ignore: no-escaped-newline
     let source = "a b\n<!-- vale off -->\nc\n<!-- vale on -->\nd e\n";
     let c = source.find('c').expect("c is there");
     let d = source.find('d').expect("d is there");

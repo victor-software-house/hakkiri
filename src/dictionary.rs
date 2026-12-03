@@ -38,10 +38,14 @@ use crate::case;
 use crate::case::{lower_str, upper_str};
 
 /// The English affix file that ships in the binary.
-const ENGLISH_AFF: &str = include_str!("../data/dictionary/en_US-web.aff");
+const ENGLISH_AFF: &str =
+    // ast-grep-ignore: include-parent-path
+    include_str!("../data/dictionary/en_US-web.aff");
 
 /// The English dictionary that ships in the binary.
-const ENGLISH_DIC: &str = include_str!("../data/dictionary/en_US-web.dic");
+const ENGLISH_DIC: &str =
+    // ast-grep-ignore: include-parent-path
+    include_str!("../data/dictionary/en_US-web.dic");
 
 /// The parsed English dictionary, read once per process.
 static ENGLISH: LazyLock<Result<Dictionary, DictionaryError>> =

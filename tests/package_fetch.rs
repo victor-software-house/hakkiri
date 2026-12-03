@@ -173,6 +173,7 @@ fn project<'a>(suite: &'a Suite, name: &str, packages: &str) -> Root<'a> {
     let root = suite.scenario(name);
     root.file(
         ".ctl/hakkiri.yaml",
+        // ast-grep-ignore: no-escaped-newline
         format!("packages:\n{packages}files:\n  '*.md': {{styles: [Team]}}\n"),
     );
     root.file("a.md", "This is very good.\n");
@@ -181,6 +182,7 @@ fn project<'a>(suite: &'a Suite, name: &str, packages: &str) -> Root<'a> {
 
 /// The package entry for `url` and `sha256`.
 fn entry(url: &str, sha256: &str) -> String {
+    // ast-grep-ignore: no-escaped-newline
     format!("  - url: {url}\n    sha256: {sha256}\n")
 }
 
@@ -411,6 +413,7 @@ fn vocabulary_project<'a>(suite: &'a Suite, name: &str, packages: &str, styles: 
     let root = suite.scenario(name);
     root.file(
         ".ctl/hakkiri.yaml",
+        // ast-grep-ignore: no-escaped-newline
         format!("packages:\n{packages}files:\n  '*.md': {{styles: [{styles}]}}\n"),
     );
     root.file("a.md", "This is very good.\n");
@@ -482,6 +485,7 @@ fn a_vocabulary_of_a_fetched_package_is_found() -> TestResult {
         root.file(
             ".ctl/hakkiri.yaml",
             format!(
+                // ast-grep-ignore: no-escaped-newline
                 "packages:\n{}vocab: [{name}]\nfiles:\n  '*.md': {{styles: [Alpha]}}\n",
                 entry(&server.url("/Alpha.zip"), ALPHA_SHA256)
             ),
@@ -555,6 +559,7 @@ fn hakkiri_test_loads_the_fetched_package_for_a_case_through_the_config() -> Tes
     );
     root.file(
         "cases.test.yml",
+        // ast-grep-ignore: no-escaped-newline
         "- name: the package flags very\n  input: This is very good.\n  want: \"1:9:Team.Filler:Remove 'very'.\"\n",
     );
     let cache = cache_folder(&suite, "test-command-cache");
@@ -645,6 +650,7 @@ fn prose_style_project<'a>(suite: &'a Suite, name: &str, url: &str, files: &str)
     root.file(
         ".ctl/hakkiri.yaml",
         format!(
+            // ast-grep-ignore: no-escaped-newline
             "packages:\n{}files:\n{files}",
             entry(url, PROSE_STYLE_SHA256)
         ),
@@ -726,6 +732,7 @@ fn a_fetched_package_runs_but_for_its_script_rules_until_they_are_off() -> TestR
         "the rest of the styles ran: {}",
         result.out
     );
+    // ast-grep-ignore: no-escaped-newline
     let off = "  '*.md':\n    styles: [ProseStyle, Direct]\n    Direct.Ease: off\n    ProseStyle.BareWorkItem: off\n    ProseStyle.FlatRhythm: off\n    ProseStyle.HardBreak: off\n    ProseStyle.PrepositionChain: off\n    ProseStyle.SameSentenceStart: off\n    ProseStyle.SentencePerLine: off\n";
     let quiet = prose_style_project(&suite, "scripts-off", &server.url("/ProseStyle.zip"), off);
     let after = hakkiri(&quiet, cache.path(), &["check"])?;

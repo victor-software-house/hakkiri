@@ -30,7 +30,7 @@ use crate::tree::{Comment, Node, Scope, remap_nodes};
 use crate::{Parsed, frontmatter};
 
 /// What a block pattern's match turns into, on each side of its first group.
-const BLOCK: (&str, &str) = ("\n```\n", "\n```\n");
+const BLOCK: (&str, &str) = ("\n```\n", "\n```\n"); // ast-grep-ignore: no-escaped-newline
 
 /// What a token pattern's match turns into, on each side of its first group.
 const TOKEN: (&str, &str) = ("`", "`");
