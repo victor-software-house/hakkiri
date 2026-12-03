@@ -72,9 +72,11 @@ fn refusal(text: &str) -> Result<String, Box<dyn Error>> {
 
 /// A rule of two forms of plain words, with `body` as `forms`.
 fn forms(body: &str) -> String {
+    // ast-grep-ignore: no-escaped-newline
     format!("extends: sequence\nmessage: \"'%s'.\"\nforms:\n{body}")
 }
 
+// ast-grep-ignore: no-escaped-newline
 const RED_GREEN_OR_GREEN_BLUE: &str = "  - tokens: [{pattern: red}, {pattern: green}]\n  - tokens: [{pattern: green}, {pattern: blue}]\n";
 
 #[test]
@@ -146,6 +148,7 @@ fn the_earlier_of_two_overlapping_matches_stays() -> TestResult {
     let text = forms(RED_GREEN_OR_GREEN_BLUE);
     assert_eq!(matched(&text, "Paint red green blue.\n")?, ["red green"]);
     let swapped = forms(
+        // ast-grep-ignore: no-escaped-newline
         "  - tokens: [{pattern: green}, {pattern: blue}]\n  - tokens: [{pattern: red}, {pattern: green}]\n",
     );
     assert_eq!(matched(&swapped, "Paint red green blue.\n")?, ["red green"]);
@@ -155,6 +158,7 @@ fn the_earlier_of_two_overlapping_matches_stays() -> TestResult {
 #[test]
 fn matches_of_one_list_overlap_as_they_do_without_forms() -> TestResult {
     let tokens =
+        // ast-grep-ignore: no-escaped-newline
         "extends: sequence\nmessage: \"'%s'.\"\ntokens: [{pattern: red}, {pattern: red}]\n";
     let one_form = forms("  - tokens: [{pattern: red}, {pattern: red}]\n");
     let source = "Paint red red red red.\n";
@@ -165,12 +169,14 @@ fn matches_of_one_list_overlap_as_they_do_without_forms() -> TestResult {
 
 #[test]
 fn a_rule_holds_tokens_or_forms_not_both() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let both = "extends: sequence\nmessage: m\ntokens: [{pattern: red}]\nforms:\n  - tokens: [{pattern: green}]\n";
     let message = refusal(both)?;
     assert!(
         message.contains("`tokens` and `forms` are both set"),
         "{message}"
     );
+    // ast-grep-ignore: no-escaped-newline
     let neither = refusal("extends: sequence\nmessage: m\n")?;
     assert!(neither.contains("no `tokens` or `forms`"), "{neither}");
     Ok(())
@@ -179,10 +185,12 @@ fn a_rule_holds_tokens_or_forms_not_both() -> TestResult {
 #[test]
 fn a_fault_in_a_form_names_the_form() -> TestResult {
     let empty = refusal(&forms(
+        // ast-grep-ignore: no-escaped-newline
         "  - tokens: [{pattern: red}]\n  - tokens: [{negate: true, pattern: green}]\n",
     ))?;
     assert!(empty.contains("forms[1].tokens"), "{empty}");
     let bad = refusal(&forms(
+        // ast-grep-ignore: no-escaped-newline
         "  - tokens: [{pattern: red}]\n  - tokens: [{pattern: green}, {pattern: '('}]\n",
     ))?;
     assert!(bad.contains("forms[1].tokens[1].pattern"), "{bad}");

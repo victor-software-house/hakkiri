@@ -474,6 +474,7 @@ mod tests {
 
     #[test]
     fn counts_line_and_paragraph_starts() {
+        // ast-grep-ignore: no-escaped-newline
         let found = tokens("one\ntwo\n\nthree four", &[]);
         let gaps: Vec<_> = found.iter().map(|token| token.gap).collect();
         assert_eq!(

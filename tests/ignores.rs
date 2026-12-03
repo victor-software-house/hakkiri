@@ -194,10 +194,10 @@ fn every_config_gives_the_alerts_vale_gives() -> TestResult {
 }
 
 /// A rule that flags `very`.
-const FILLER: &str = "extends: existence\nmessage: \"Remove '%s'.\"\nlevel: warning\nscope: text\nignorecase: true\ntokens:\n  - very\n";
+const FILLER: &str = "extends: existence\nmessage: \"Remove '%s'.\"\nlevel: warning\nscope: text\nignorecase: true\ntokens:\n  - very\n"; // ast-grep-ignore: no-escaped-newline
 
 /// A rule that flags `good`.
-const PLAIN: &str = "extends: existence\nmessage: \"Drop '%s'.\"\nlevel: warning\nscope: text\nignorecase: true\ntokens:\n  - good\n";
+const PLAIN: &str = "extends: existence\nmessage: \"Drop '%s'.\"\nlevel: warning\nscope: text\nignorecase: true\ntokens:\n  - good\n"; // ast-grep-ignore: no-escaped-newline
 
 /// The alert of `very` and of `good` in `a.md`, the text of the scenarios
 /// below: `very` starts at column 9 and `good` at 14.
@@ -232,6 +232,7 @@ fn an_invalid_pattern_is_an_error_on_its_key() -> TestResult {
     let root = small(
         &suite,
         "invalid",
+        // ast-grep-ignore: no-escaped-newline
         "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Team]\n    token_ignores:\n      - '('\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -251,6 +252,7 @@ fn a_pattern_that_does_not_compile_names_the_line_of_that_pattern() -> TestResul
     let root = small(
         &suite,
         "later-pattern",
+        // ast-grep-ignore: no-escaped-newline
         "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Team]\n    token_ignores:\n      - '(z)'\n      - '('\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -269,6 +271,7 @@ fn a_word_where_a_list_of_patterns_belongs_is_an_error() -> TestResult {
     let root = small(
         &suite,
         "word",
+        // ast-grep-ignore: no-escaped-newline
         "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Team]\n    block_ignores: BEGIN\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -287,6 +290,7 @@ fn a_pattern_that_matches_empty_text_changes_nothing() -> TestResult {
     let root = small(
         &suite,
         "empty",
+        // ast-grep-ignore: no-escaped-newline
         "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Team]\n    block_ignores: ['(z*)']\n    token_ignores: ['(z*)']\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -301,12 +305,14 @@ fn a_packages_ignores_and_the_projects_add_up() -> TestResult {
     let root = small(
         &suite,
         "package",
+        // ast-grep-ignore: no-escaped-newline
         "packages:\n  - path: pkg/styles\nfiles:\n  '*.md':\n    styles: [Team]\n    token_ignores: ['(good)']\n",
     );
     root.file("pkg/styles/Team/Filler.yml", FILLER);
     root.file("pkg/styles/Team/Plain.yml", PLAIN);
     root.file(
         "pkg/.ctl/hakkiri.yaml",
+        // ast-grep-ignore: no-escaped-newline
         "files:\n  '*.md':\n    token_ignores: ['(very)']\n",
     );
     let alone = run(root.path(), &["check"], &[])?;
@@ -321,6 +327,7 @@ fn the_projects_ignores_alone_leave_what_the_package_would_hide() -> TestResult 
     let root = small(
         &suite,
         "project",
+        // ast-grep-ignore: no-escaped-newline
         "packages:\n  - path: pkg/styles\nfiles:\n  '*.md':\n    styles: [Team]\n    token_ignores: ['(good)']\n",
     );
     root.file("pkg/styles/Team/Filler.yml", FILLER);
@@ -333,6 +340,7 @@ fn the_projects_ignores_alone_leave_what_the_package_would_hide() -> TestResult 
 
 /// A rule that flags `very` in a code span.
 const CODE: &str =
+    // ast-grep-ignore: no-escaped-newline
     "extends: existence\nmessage: \"Code '%s'.\"\nlevel: warning\nscope: code\ntokens:\n  - very\n";
 
 #[test]
@@ -342,10 +350,12 @@ fn a_code_span_after_a_block_with_no_group_is_placed_where_it_is() -> TestResult
     root.file("styles/Team/Code.yml", CODE);
     root.file(
         ".ctl/hakkiri.yaml",
+        // ast-grep-ignore: no-escaped-newline
         "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Team]\n    block_ignores: ['(?s)BEGIN.*?END']\n",
     );
     root.file(
         "a.md",
+        // ast-grep-ignore: no-escaped-newline
         "A paragraph line one very\nBEGIN\ninside very\nEND\nline three really.\n\nText with `very` code and more.\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -365,14 +375,17 @@ fn a_source_comment_takes_the_patterns_and_the_code_is_never_read() -> TestResul
     let root = small(
         &suite,
         "source",
+        // ast-grep-ignore: no-escaped-newline
         "packages:\n  - path: styles\nfiles:\n  '*.rs':\n    styles: [Team]\n    token_ignores: ['({{.*?}})']\n",
     );
     root.file(
         "a.rs",
+        // ast-grep-ignore: no-escaped-newline
         "/// Fine {{ very }} and good.\nfn main() {\n    let _s = \"{{ very }}\";\n}\n",
     );
     root.file(
         "b.rs",
+        // ast-grep-ignore: no-escaped-newline
         "/// Fine very and good.\nfn main() {\n    let _s = \"{{ very }}\";\n}\n",
     );
     let result = run(root.path(), &["check", "a.rs", "b.rs"], &[])?;

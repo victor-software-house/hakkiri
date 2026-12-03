@@ -42,18 +42,22 @@ type TestResult = Result<(), Box<dyn Error>>;
 const RULES: [(&str, &str); 4] = [
     (
         "Team.Consistency",
+        // ast-grep-ignore: no-escaped-newline
         "extends: consistency\nmessage: m\neither: {words: terms}\n",
     ),
     (
         "Team.Conditional",
+        // ast-grep-ignore: no-escaped-newline
         "extends: conditional\nmessage: m\nfirst: '\\bSome\\b'\nsecond: 'application programming interface'\n",
     ),
     (
         "Team.Repetition",
+        // ast-grep-ignore: no-escaped-newline
         "extends: repetition\nmessage: m\nignorecase: true\nalpha: true\ntokens: ['[^\\s.!?]+']\n",
     ),
     (
         "Team.Readability",
+        // ast-grep-ignore: no-escaped-newline
         "extends: readability\nmessage: m\nmetrics: [Flesch-Kincaid]\ngrade: -100\n",
     ),
 ];
@@ -92,6 +96,7 @@ fn a_line_of_fifty_thousand_characters() -> TestResult {
 
 #[test]
 fn a_file_of_sixty_thousand_lines() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let source = "Some words are here.\nSome terms are the the there.\n".repeat(30_000);
     let alerts = lint_four(&source)?;
     assert_eq!(per_rule(&alerts), [1, 60_000, 30_000, 1]);
@@ -102,10 +107,12 @@ fn a_file_of_sixty_thousand_lines() -> TestResult {
 const CASE_RULES: [(&str, &str); 2] = [
     (
         "Team.Capitalization",
+        // ast-grep-ignore: no-escaped-newline
         "extends: capitalization\nmessage: m\nmatch: $upper\n",
     ),
     (
         "Team.Sequence",
+        // ast-grep-ignore: no-escaped-newline
         "extends: sequence\nmessage: m\ntokens: [{pattern: the}, {pattern: the}]\n",
     ),
 ];
@@ -145,6 +152,7 @@ fn case_and_sequence_over_a_line_of_fifty_thousand_characters() -> TestResult {
 
 #[test]
 fn case_and_sequence_over_a_file_of_sixty_thousand_lines() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let source = "Some words are here.\nSome terms are the the there.\n".repeat(30_000);
     let (alerts, _) = lint_rules(&CASE_RULES, &source)?;
     assert_eq!(count(&alerts, "Team.Capitalization"), 1);
@@ -158,6 +166,7 @@ fn a_sentence_of_fifty_thousand_characters() -> TestResult {
     let source = format!("{}\n", "go ".repeat(words));
     let rules = [(
         "Team.Sequence",
+        // ast-grep-ignore: no-escaped-newline
         "extends: sequence\nmessage: m\ntokens: [{pattern: go}]\n",
     )];
     let (alerts, took) = lint_rules(&rules, &source)?;
@@ -169,13 +178,16 @@ fn a_sentence_of_fifty_thousand_characters() -> TestResult {
 /// The `spelling` rule, and the `existence` and `substitution` rules that
 /// read `affix`, as a name and a rule file.
 const SPELLING_RULES: [(&str, &str); 3] = [
+    // ast-grep-ignore: no-escaped-newline
     ("Team.Spelling", "extends: spelling\nmessage: m\n"),
     (
         "Team.Existence",
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: m\naffix: en_US-web\ntokens: [utilize/DSG]\n",
     ),
     (
         "Team.Substitution",
+        // ast-grep-ignore: no-escaped-newline
         "extends: substitution\nmessage: m\naffix: en_US-web\nswap: {approve/DSG: okay}\n",
     ),
 ];
@@ -194,6 +206,7 @@ fn spelling_and_affix_over_a_line_of_fifty_thousand_characters() -> TestResult {
 
 #[test]
 fn spelling_and_affix_over_a_file_of_sixty_thousand_lines() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let source = "We utilize it.\nThen blorft the approved one.\n".repeat(30_000);
     let (alerts, _) = lint_rules(&SPELLING_RULES, &source)?;
     for (name, _) in SPELLING_RULES {
@@ -204,7 +217,7 @@ fn spelling_and_affix_over_a_file_of_sixty_thousand_lines() -> TestResult {
 
 /// The `BareURL` rule of `ProseStyle` v0.0.16, which reads the address of each
 /// link and alt text.
-const BARE_URL: &str = "extends: existence\nmessage: \"Bare URL '%s'\"\nlevel: error\nscope:\n  - link\n  - alt\nnonword: true\nraw:\n  - 'https?://[^\\s<>]*[^\\s<>.,;:!?\"'']'\n";
+const BARE_URL: &str = "extends: existence\nmessage: \"Bare URL '%s'\"\nlevel: error\nscope:\n  - link\n  - alt\nnonword: true\nraw:\n  - 'https?://[^\\s<>]*[^\\s<>.,;:!?\"'']'\n"; // ast-grep-ignore: no-escaped-newline
 
 #[test]
 fn a_long_file_with_bare_urls_lints_each_one() -> TestResult {
@@ -214,6 +227,7 @@ fn a_long_file_with_bare_urls_lints_each_one() -> TestResult {
     for at in 0..count {
         write!(
             source,
+            // ast-grep-ignore: no-escaped-newline
             "See https://bare.example/page/{at} and [the docs](https://ok.example/{at}), or <https://auto.example/{at}>.\n\n"
         )?;
     }

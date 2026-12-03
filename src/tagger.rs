@@ -44,7 +44,9 @@ use regex::Regex;
 const CODE_NOUN: &str = "name";
 
 /// The English model, in prose's flat format.
-const ENGLISH: &[u8] = include_bytes!("../data/tagger/en.bin");
+const ENGLISH: &[u8] =
+    // ast-grep-ignore: include-parent-path
+    include_bytes!("../data/tagger/en.bin");
 
 /// The English tagger, read once per process.
 static ENGLISH_TAGGER: LazyLock<Result<Tagger, FormatError>> =

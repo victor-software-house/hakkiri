@@ -1,0 +1,6 @@
+# Nextest profile for CI shards.
+
+[profile.ci]
+fail-fast = false
+status-level = "pass"
+final-status-level = "slow"

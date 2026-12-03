@@ -33,6 +33,7 @@ fn messages(rule: &str, source: &str) -> Result<Vec<String>, Box<dyn Error>> {
 /// A rule that prints the formula's result and holds for any text.
 fn printing(formula: &str, source: &str) -> Result<Vec<String>, Box<dyn Error>> {
     messages(
+        // ast-grep-ignore: no-escaped-newline
         &format!("extends: metric\nmessage: \"%s\"\nformula: {formula}\ncondition: '> -1000000'\n"),
         source,
     )
@@ -40,6 +41,7 @@ fn printing(formula: &str, source: &str) -> Result<Vec<String>, Box<dyn Error>> 
 
 /// A rule that reports the words of each sentence when there are more than two.
 const WORDS_OVER_TWO: &str =
+    // ast-grep-ignore: no-escaped-newline
     "extends: metric\nmessage: \"%s\"\nscope: sentence\nformula: words\ncondition: '> 2'\n";
 
 #[test]
@@ -105,6 +107,7 @@ fn a_link_whose_text_is_its_address_counts_no_word() -> TestResult {
     assert_eq!(printing("words", "See [a.md](a.md) now.\n")?, ["2.00"]);
     assert_eq!(printing("words", "See [a.md](b.md) now.\n")?, ["4.00"]);
     assert_eq!(
+        // ast-grep-ignore: no-escaped-newline
         printing("words", "See [a.md][a] now.\n\n[a]: a.md\n")?,
         ["2.00"]
     );
@@ -121,6 +124,7 @@ fn a_link_is_its_address_only_when_its_text_is_the_href_vale_reads() -> TestResu
     assert_eq!(printing("words", "See [a&b](a&b) now.\n")?, ["2.00"]);
     assert_eq!(printing("words", "See [a|b](a|b) now.\n")?, ["4.00"]);
     assert_eq!(
+        // ast-grep-ignore: no-escaped-newline
         printing("words", "See [ä.md][a] now.\n\n[a]: ä.md\n")?,
         ["4.00"]
     );
@@ -138,6 +142,7 @@ fn a_link_is_its_address_only_when_its_text_is_the_href_vale_reads() -> TestResu
 
 /// A rule that reports the words of every block of one scope.
 fn words_of(scope: &str) -> String {
+    // ast-grep-ignore: no-escaped-newline
     format!("extends: metric\nmessage: \"%s\"\nscope: {scope}\nformula: words\ncondition: '> -1'\n")
 }
 
@@ -146,6 +151,7 @@ fn each_alert_keeps_its_place_where_vale_drops_it() -> TestResult {
     // Each case lists what Vale 66bbb85 gives.
     // That is the same alerts less the ones that share a line and a column with
     // an earlier alert of the rule.
+    // ast-grep-ignore: no-escaped-newline
     let table = "| Head | Other |\n|:--|:--|\n| one | two words |\n";
     // Vale: 1.00.
     assert_eq!(sized(&words_of("table.cell"), table, 0)?, ["1.00", "2.00"]);
@@ -162,6 +168,7 @@ fn each_alert_keeps_its_place_where_vale_drops_it() -> TestResult {
     assert_eq!(
         sized(
             &words_of("paragraph"),
+            // ast-grep-ignore: no-escaped-newline
             "See [`a/b`][r].\n\nTwo words here.\n\nThree words go here.\n\n[r]: a/b\n",
             0
         )?,
@@ -171,6 +178,7 @@ fn each_alert_keeps_its_place_where_vale_drops_it() -> TestResult {
     assert_eq!(
         sized(
             &words_of("paragraph"),
+            // ast-grep-ignore: no-escaped-newline
             "First a paragraph holds `&amp;lt; marker`\n\nSecond paragraph here reads `&lt; marker`\n",
             0
         )?,
@@ -199,6 +207,7 @@ fn an_autolink_counts_the_words_that_vale_counts() -> TestResult {
 
 #[test]
 fn the_size_of_a_code_span_reaches_a_metric_of_the_whole_file() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let whole = "extends: metric\nmessage: \"%s\"\nformula: words\ncondition: '> 2'\n";
     let text = "Run `a`, `b`, `c` and `one two three` today.\n";
     assert_eq!(sized(whole, text, 0)?, ["3.00"]);
@@ -209,6 +218,7 @@ fn the_size_of_a_code_span_reaches_a_metric_of_the_whole_file() -> TestResult {
 
 #[test]
 fn the_size_of_a_code_span_reaches_a_readability_score() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let rule = "extends: readability\nmessage: \"%s\"\ngrade: -100\nmetrics:\n  - Flesch-Kincaid\n";
     let text = "Run `a`, `b`, `c` and `one two three` today.\n";
     let none = sized(rule, text, 0)?;
@@ -247,6 +257,7 @@ fn characters_are_letters_and_digits() -> TestResult {
 #[test]
 fn a_short_sentence() -> TestResult {
     let found = messages(
+        // ast-grep-ignore: no-escaped-newline
         "extends: metric\nmessage: \"%s\"\nformula: flesch_kincaid\ncondition: '< 0'\n",
         "The cat sat on the mat.",
     )?;
@@ -256,8 +267,10 @@ fn a_short_sentence() -> TestResult {
 
 #[test]
 fn second_level_headings() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let source = "## One\n\nA.\n\n## Two\n\nB.\n\n## Three\n\nC.\n";
     let found = messages(
+        // ast-grep-ignore: no-escaped-newline
         "extends: metric\nmessage: \"%s\"\nformula: heading.h2\ncondition: '> 1'\n",
         source,
     )?;
@@ -267,8 +280,10 @@ fn second_level_headings() -> TestResult {
 
 #[test]
 fn a_heading_count_in_a_condition() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let source = "## One\n\nA.\n\n## Two\n\nB.\n";
     let rule = |condition: &str| {
+        // ast-grep-ignore: no-escaped-newline
         format!("extends: metric\nmessage: \"%s\"\nformula: paragraphs\ncondition: '{condition}'\n")
     };
     assert_eq!(messages(&rule(">= heading.h2"), source)?, ["2.00"]);
@@ -284,8 +299,10 @@ fn the_comments_of_a_code_file_are_measured() -> TestResult {
     let rule = Rule::from_text(
         "Team.Rule",
         "Team/Rule.yml",
+        // ast-grep-ignore: no-escaped-newline
         "extends: metric\nmessage: \"%s\"\nformula: words\ncondition: '> 1'\n",
     )?;
+    // ast-grep-ignore: no-escaped-newline
     let source = "// One two three.\n// Four five.\nfn main() {}\n";
     let tree = parse(Language::Rust, source)?;
     let found = lint(&[rule], &tree, source, tree.language.langdex().as_slice())?;
@@ -302,7 +319,9 @@ fn the_comments_of_a_code_file_are_measured() -> TestResult {
 #[test]
 fn an_element_count_is_zero_with_a_scope() -> TestResult {
     let found = messages(
+        // ast-grep-ignore: no-escaped-newline
         "extends: metric\nmessage: \"%s\"\nscope: paragraph\nformula: heading.h2 + paragraphs\ncondition: '>= 0'\n",
+        // ast-grep-ignore: no-escaped-newline
         "## One\n\nA b.\n",
     )?;
     assert_eq!(found, ["0.00"]);
@@ -311,7 +330,9 @@ fn an_element_count_is_zero_with_a_scope() -> TestResult {
 
 #[test]
 fn a_heading_is_not_measured() -> TestResult {
+    // ast-grep-ignore: no-escaped-newline
     let rule = "extends: metric\nmessage: \"%s\"\nformula: words\ncondition: '>= 0'\n";
+    // ast-grep-ignore: no-escaped-newline
     assert_eq!(messages(rule, "# One two three\n\nFour five.\n")?, ["2.00"]);
     assert_eq!(messages(rule, "# One two three\n")?, Vec::<String>::new());
     Ok(())
@@ -335,7 +356,9 @@ fn a_two_sided_condition() -> TestResult {
 #[test]
 fn a_scope_measures_each_block() -> TestResult {
     let found = messages(
+        // ast-grep-ignore: no-escaped-newline
         "extends: metric\nmessage: \"%s\"\nscope: paragraph\nformula: words\ncondition: '> 1'\n",
+        // ast-grep-ignore: no-escaped-newline
         "One two three.\n\nFour.\n\nFive six.\n",
     )?;
     assert_eq!(found, ["3.00", "2.00"]);
@@ -347,6 +370,7 @@ fn a_formula_cut_short() {
     let error = Rule::from_text(
         "Team.Rate",
         "Team/Rate.yml",
+        // ast-grep-ignore: no-escaped-newline
         "extends: metric\nmessage: m\nformula: words /\ncondition: '> 1'\n",
     )
     .err()
@@ -359,6 +383,7 @@ fn an_unknown_variable_is_refused() {
     let error = Rule::from_text(
         "Team.Rate",
         "Team/Rate.yml",
+        // ast-grep-ignore: no-escaped-newline
         "extends: metric\nmessage: m\nformula: wordz\ncondition: '> 1'\n",
     )
     .err()
@@ -426,11 +451,13 @@ fn a_metric_alert_points_at_the_first_byte_of_its_node() -> TestResult {
         Rule::from_text(
             "Team.Paragraph",
             "Team/Paragraph.yml",
+            // ast-grep-ignore: no-escaped-newline
             "extends: metric\nmessage: \"%s\"\nscope: paragraph\nformula: words\ncondition: '> 3'\n",
         )?,
         Rule::from_text(
             "Team.ListItem",
             "Team/ListItem.yml",
+            // ast-grep-ignore: no-escaped-newline
             "extends: metric\nmessage: \"%s\"\nscope: list\nformula: words\ncondition: '> 3'\n",
         )?,
     ];

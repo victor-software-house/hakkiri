@@ -23,7 +23,7 @@ use ctl_core::fixture::{Root, Suite};
 type TestResult = Result<(), Box<dyn Error>>;
 
 /// A rule that prints the words of each sentence.
-const WORDS: &str = "extends: metric\nmessage: \"%s words\"\nlevel: warning\nscope: sentence\nformula: words\ncondition: '> 0'\n";
+const WORDS: &str = "extends: metric\nmessage: \"%s words\"\nlevel: warning\nscope: sentence\nformula: words\ncondition: '> 0'\n"; // ast-grep-ignore: no-escaped-newline
 
 /// The text of every file: a sentence with four code spans.
 const TEXT: &str = "Run `a`, `b`, `c` and `one two three` today.\n";
@@ -43,6 +43,7 @@ fn project<'a>(suite: &'a Suite, name: &str, config: &str, settings: &str) -> Ro
 /// The config that lists the package and runs `Team` on every Markdown file,
 /// with `extra` after it.
 fn config(extra: &str) -> String {
+    // ast-grep-ignore: no-escaped-newline
     format!("packages:\n  - path: pkg/styles\nfiles:\n  '*.md': {{styles: [Team]}}\n{extra}")
 }
 
@@ -133,6 +134,7 @@ fn a_glob_sets_the_size_for_its_files() -> TestResult {
     let root = project(
         &suite,
         "glob",
+        // ast-grep-ignore: no-escaped-newline
         &config("  'a.md': {code_span_size: 0}\ncode_span_size: 2\n"),
         "{}\n",
     );
@@ -153,6 +155,7 @@ fn the_variable_beats_the_config_and_the_flag_beats_the_variable() -> TestResult
     let root = project(
         &suite,
         "env",
+        // ast-grep-ignore: no-escaped-newline
         &config("  'a.md': {code_span_size: 2}\ncode_span_size: 2\n"),
         "{}\n",
     );
@@ -218,6 +221,7 @@ fn a_size_outside_zero_to_255_is_refused_with_its_line() -> TestResult {
 #[test]
 fn a_package_glob_beats_the_projects_top_level_unless_the_project_forces_it() -> TestResult {
     let suite = Suite::new("code-span-size-cascade");
+    // ast-grep-ignore: no-escaped-newline
     let package = "files:\n  '*.md': {code_span_size: 0}\n";
     let ranked = project(&suite, "ranked", &config("code_span_size: 2\n"), package);
     assert_eq!(
@@ -252,6 +256,7 @@ fn the_settings_of_different_keys_merge_across_globs() -> TestResult {
         &suite,
         "merge",
         &config("  'docs/*.md': {code_span_size: 0}\n"),
+        // ast-grep-ignore: no-escaped-newline
         "files:\n  '*.md': {Team.Words: error}\n",
     );
     root.file("docs/a.md", TEXT);

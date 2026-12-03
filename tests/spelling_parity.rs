@@ -121,6 +121,7 @@ fn compare(style: &str, root: &str) -> TestResult {
         .collect();
     assert!(
         found == listed,
+        // ast-grep-ignore: no-escaped-newline
         "the differences from Vale changed; the list now reads:\n{}",
         found.join("\n")
     );

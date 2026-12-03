@@ -13,6 +13,7 @@ use std::borrow::Cow;
 use std::ops::Range;
 use std::sync::LazyLock;
 
+// ast-grep-ignore: include-parent-path
 const TABLE: &str = include_str!("../data/entities/html5.tsv");
 
 /// The longest name of a reference that needs no `;`.

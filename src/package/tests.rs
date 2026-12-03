@@ -34,6 +34,7 @@ fn package() -> Result<Vec<u8>, Box<dyn Error>> {
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
     for index in 0..RULES {
         writer.start_file(format!("Team/styles/Team/Rule{index}.yml"), options)?;
+        // ast-grep-ignore: no-escaped-newline
         writer.write_all(b"extends: existence\nmessage: x\ntokens: [x]\n")?;
     }
     Ok(writer.finish()?.into_inner())

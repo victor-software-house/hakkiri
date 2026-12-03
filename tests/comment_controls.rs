@@ -352,7 +352,7 @@ fn vale_places_a_comment_wrongly_where_hakkiri_places_it_right() -> TestResult {
 }
 
 /// A rule that flags `very`, and one that flags `good`.
-const FILLER: &str = "extends: existence\nmessage: \"Remove '%s'.\"\nlevel: warning\nscope: text\nignorecase: true\ntokens:\n  - very\n";
+const FILLER: &str = "extends: existence\nmessage: \"Remove '%s'.\"\nlevel: warning\nscope: text\nignorecase: true\ntokens:\n  - very\n"; // ast-grep-ignore: no-escaped-newline
 
 /// A project with the style `Team` that has the rule `Filler`, and `a.md`.
 fn small<'a>(suite: &'a Suite, name: &str, text: &str) -> Root<'a> {
@@ -360,6 +360,7 @@ fn small<'a>(suite: &'a Suite, name: &str, text: &str) -> Root<'a> {
     root.file("styles/Team/Filler.yml", FILLER);
     root.file(
         ".ctl/hakkiri.yaml",
+        // ast-grep-ignore: no-escaped-newline
         "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Team]\n  '*.rs':\n    styles: [Team]\n",
     );
     root.file("a.md", text);
@@ -381,6 +382,7 @@ fn a_level_comment_sets_the_level_from_there_until_the_rule_is_named_again() -> 
     let root = small(
         &suite,
         "level",
+        // ast-grep-ignore: no-escaped-newline
         "A very one.\n\n<!-- hakkiri Team.Filler: error -->\n\nA very two.\n\n<!-- hakkiri Team.Filler: suggestion -->\n\nA very three.\n\n<!-- hakkiri Team.Filler: on -->\n\nA very four.\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -405,10 +407,12 @@ fn a_level_comment_wins_over_the_level_the_config_sets() -> TestResult {
     let root = small(
         &suite,
         "config-level",
+        // ast-grep-ignore: no-escaped-newline
         "<!-- hakkiri Team.Filler: error -->\n\nA very one.\n",
     );
     root.file(
         ".ctl/hakkiri.yaml",
+        // ast-grep-ignore: no-escaped-newline
         "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Team]\n    Team.Filler: suggestion\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -423,12 +427,14 @@ fn a_level_comment_wins_over_the_level_the_config_sets() -> TestResult {
 
 /// A rule whose pattern gives up on a long run of `a`: a fault of the rule.
 const SLOW: &str =
+    // ast-grep-ignore: no-escaped-newline
     "extends: existence\nmessage: m\nlevel: warning\nnonword: true\ntokens: ['(a+)+(?=b)c']\n";
 
 #[test]
 fn a_level_leaves_a_rule_failure_an_error() -> TestResult {
     let suite = Suite::new("comment-controls-fault");
     let text = format!(
+        // ast-grep-ignore: no-escaped-newline
         "<!-- hakkiri Team.Slow: suggestion -->\n\n{}\n",
         "a".repeat(50_000)
     );
@@ -436,6 +442,7 @@ fn a_level_leaves_a_rule_failure_an_error() -> TestResult {
     root.file("styles/Team/Slow.yml", SLOW);
     root.file(
         ".ctl/hakkiri.yaml",
+        // ast-grep-ignore: no-escaped-newline
         "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Team]\n    Team.Slow: suggestion\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -458,6 +465,7 @@ fn a_comment_in_a_source_file_turns_nothing_off() -> TestResult {
     let root = small(&suite, "source", "Fine.\n");
     root.file(
         "a.rs",
+        // ast-grep-ignore: no-escaped-newline
         "//! A very one.\n//!\n//! <!-- hakkiri off -->\n//!\n//! A very two.\n\nfn main() {}\n",
     );
     let result = run(root.path(), &["check", "a.rs"], &[])?;

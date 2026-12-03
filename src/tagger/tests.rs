@@ -104,6 +104,7 @@ fn a_sentence_with_no_word_has_no_token() -> TestResult {
 #[test]
 fn the_model_tags_equal_prose_on_its_sentences() -> TestResult {
     let tagger = english()?;
+    // ast-grep-ignore: include-parent-path
     let fixture = include_str!("../../tests/fixtures/tagger/prose.tsv");
     let mut checked = 0;
     for line in fixture.lines() {
@@ -462,6 +463,7 @@ fn a_file_that_is_not_a_model_is_refused() {
 
 #[test]
 fn a_file_cut_short_is_refused() -> TestResult {
+    // ast-grep-ignore: include-parent-path
     let embedded = include_bytes!("../../data/tagger/en.bin");
     let cut = embedded.get(..100).ok_or("the model is under 100 bytes")?;
     assert!(matches!(
@@ -665,6 +667,7 @@ fn the_treebank_words_equal_prose() -> TestResult {
     // `tests/fixtures/tagger/treebank.tsv` contains a text and its words,
     // joined by spaces, from `NewTreebankWordTokenizer` of prose `b33e60d` run
     // in Go. A line break in a text is written `\n` or `\r`.
+    // ast-grep-ignore: include-parent-path
     let fixture = include_str!("../../tests/fixtures/tagger/treebank.tsv");
     let mut wrong = Vec::new();
     let mut checked = 0;

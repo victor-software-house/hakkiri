@@ -20,7 +20,9 @@ use std::{error, fmt};
 const HEADER: &str = "hakkiri-splitter-model\t1";
 
 /// The English model, trained by `examples/train_splitter.rs`.
-const ENGLISH: &str = include_str!("../../data/splitter/en.tsv");
+const ENGLISH: &str =
+    // ast-grep-ignore: include-parent-path
+    include_str!("../../data/splitter/en.tsv");
 
 /// The parsed English model, read once per process.
 static ENGLISH_MODEL: LazyLock<Result<Model, FormatError>> =

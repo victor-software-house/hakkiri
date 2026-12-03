@@ -21,17 +21,17 @@ use ctl_core::fixture::{Root, Suite};
 type TestResult = Result<(), Box<dyn Error>>;
 
 /// A parent that flags three words, as a warning.
-const PARENT: &str = "extends: existence\nmessage: \"Parent: found %s\"\nlevel: warning\nscope: text\nignorecase: true\ntokens:\n  - alpha\n  - beta\n  - gamma\ntests:\n  - name: parent case\n    input: alpha\n    contains: Parent\n";
+const PARENT: &str = "extends: existence\nmessage: \"Parent: found %s\"\nlevel: warning\nscope: text\nignorecase: true\ntokens:\n  - alpha\n  - beta\n  - gamma\ntests:\n  - name: parent case\n    input: alpha\n    contains: Parent\n"; // ast-grep-ignore: no-escaped-newline
 
 /// A parent that swaps two words, as a suggestion.
-const SWAPS: &str = "extends: substitution\nmessage: \"Sub: use %s instead of %s\"\nlevel: suggestion\nswap:\n  swapme: swapped\n  delta: delta2\n";
+const SWAPS: &str = "extends: substitution\nmessage: \"Sub: use %s instead of %s\"\nlevel: suggestion\nswap:\n  swapme: swapped\n  delta: delta2\n"; // ast-grep-ignore: no-escaped-newline
 
 /// A text every rule here flags: the five words start at columns 1, 7, 12, 18
 /// and 24.
 const TEXT: &str = "alpha beta gamma delta swapme\n";
 
 /// The config that runs the style `Kid`, from the package `styles`.
-const KID: &str = "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Kid]}\n";
+const KID: &str = "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Kid]}\n"; // ast-grep-ignore: no-escaped-newline
 
 /// A project with `Base/Parent.yml`, `Base/Sub.yml` and the config `config`,
 /// and `child` as `Kid/Child.yml`.
@@ -56,6 +56,7 @@ fn a_child_takes_the_fields_of_its_parent() -> TestResult {
     let root = project(
         &suite,
         "child",
+        // ast-grep-ignore: no-escaped-newline
         "extends: Base.Parent\nmessage: \"Child: found %s\"\nlevel: error\n",
         KID,
     );
@@ -79,6 +80,7 @@ fn a_plus_key_adds_to_a_list_of_the_parent() -> TestResult {
     let root = project(
         &suite,
         "plus",
+        // ast-grep-ignore: no-escaped-newline
         "extends: Base.Parent\ntokens+:\n  - delta\n",
         KID,
     );
@@ -103,6 +105,7 @@ fn a_minus_key_removes_an_entry_of_a_list_of_the_parent() -> TestResult {
     let root = project(
         &suite,
         "minus",
+        // ast-grep-ignore: no-escaped-newline
         "extends: Base.Parent\ntokens-:\n  - beta\n",
         KID,
     );
@@ -125,6 +128,7 @@ fn plus_and_minus_edit_a_mapping_of_the_parent() -> TestResult {
     let root = project(
         &suite,
         "mapping",
+        // ast-grep-ignore: no-escaped-newline
         "extends: Base.Sub\nswap+:\n  alpha: omega\nswap-:\n  - delta\n",
         KID,
     );
@@ -147,11 +151,14 @@ fn a_chain_of_three_rules_is_resolved() -> TestResult {
     let root = project(
         &suite,
         "chain",
+        // ast-grep-ignore: no-escaped-newline
         "extends: Base.Parent\ntokens+:\n  - delta\n",
+        // ast-grep-ignore: no-escaped-newline
         "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Kid]\n    Kid.Child: off\n",
     );
     root.file(
         "styles/Kid/Grand.yml",
+        // ast-grep-ignore: no-escaped-newline
         "extends: Kid.Child\ntokens-:\n  - alpha\nlevel: error\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -171,11 +178,14 @@ fn a_chain_of_three_rules_is_resolved() -> TestResult {
 #[test]
 fn a_child_reads_the_scope_of_its_parent() -> TestResult {
     let suite = Suite::new("vale-scope");
+    // ast-grep-ignore: no-escaped-newline
     let root = project(&suite, "scope", "extends: Base.Scoped\nlevel: error\n", KID);
     root.file(
         "styles/Base/Scoped.yml",
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: \"Heading: found %s\"\nscope: heading\ntokens: [alpha]\n",
     );
+    // ast-grep-ignore: no-escaped-newline
     root.file("a.md", "# alpha\n\nalpha here.\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 1, "{}", all(&result));
@@ -223,10 +233,12 @@ fn a_parent_may_sit_in_an_underscore_folder() -> TestResult {
 fn a_parent_may_sit_in_another_package() -> TestResult {
     let suite = Suite::new("vale-package");
     let root = suite.scenario("package");
+    // ast-grep-ignore: no-escaped-newline
     root.file("one/Kid/Child.yml", "extends: Base.Parent\nlevel: error\n");
     root.file("two/Base/Parent.yml", PARENT);
     root.file(
         ".ctl/hakkiri.yaml",
+        // ast-grep-ignore: no-escaped-newline
         "packages:\n  - path: one\n  - path: two\nfiles:\n  '*.md': {styles: [Kid]}\n",
     );
     root.file("a.md", TEXT);
@@ -242,6 +254,7 @@ fn a_child_keeps_its_own_cases_and_drops_those_of_its_parent() -> TestResult {
     let root = project(
         &suite,
         "cases",
+        // ast-grep-ignore: no-escaped-newline
         "extends: Base.Parent\ntokens+:\n  - delta\ntests:\n  - name: child case\n    input: delta\n    contains: Kid.Child\n",
         KID,
     );
@@ -256,16 +269,19 @@ fn a_child_keeps_its_own_cases_and_drops_those_of_its_parent() -> TestResult {
 const CHAIN_FAULTS: [(&str, &str, &str); 6] = [
     (
         "both",
+        // ast-grep-ignore: no-escaped-newline
         "extends: Base.Parent\ntokens:\n  - gamma\ntokens+:\n  - delta\n",
         "tokens+: both replaces `tokens` and edits it; pick one",
     ),
     (
         "missing-entry",
+        // ast-grep-ignore: no-escaped-newline
         "extends: Base.Parent\ntokens-:\n  - missing\n",
         "tokens-: the parent has no entry `missing` to remove",
     ),
     (
         "cycle",
+        // ast-grep-ignore: no-escaped-newline
         "extends: Kid.Child\nlevel: error\n",
         "inheritance cycle: `Kid.Child` is already in this chain",
     ),
@@ -281,6 +297,7 @@ const CHAIN_FAULTS: [(&str, &str, &str); 6] = [
     ),
     (
         "no-parent",
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: x\ntokens: [a]\ntokens+:\n  - b\n",
         "tokens+",
     ),
@@ -372,10 +389,11 @@ fn a_chain_over_ten_rules_is_refused() -> TestResult {
 
 /// A rule hakkiri cannot run: a script.
 const SCRIPT: &str =
+    // ast-grep-ignore: no-escaped-newline
     "extends: script\nmessage: Script\nscript: |\n  text := import(\"text\")\n  matches := []\n";
 
 /// A rule hakkiri cannot run: a selector over rendered HTML.
-const DOC: &str = "extends: existence\nmessage: Doc\nscope: doc(h1)\ntokens: [alpha]\n";
+const DOC: &str = "extends: existence\nmessage: Doc\nscope: doc(h1)\ntokens: [alpha]\n"; // ast-grep-ignore: no-escaped-newline
 
 /// A project whose style `Kid` has the rule `Parent`, as a warning, and the
 /// rule `Cannot` from `cannot`, with `config`.
@@ -424,6 +442,7 @@ fn off_leaves_out_a_rule_hakkiri_cannot_run() -> TestResult {
         &suite,
         "off",
         SCRIPT,
+        // ast-grep-ignore: no-escaped-newline
         "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Kid], Kid.Cannot: off}\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -440,10 +459,12 @@ fn a_rule_hakkiri_cannot_run_is_ignored_in_a_style_no_glob_lists() -> TestResult
         &suite,
         "unlisted",
         SCRIPT,
+        // ast-grep-ignore: no-escaped-newline
         "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Other]}\n",
     );
     root.file(
         "styles/Other/Plain.yml",
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: Plain\ntokens: [swapme]\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -464,11 +485,13 @@ fn a_level_or_on_does_not_make_a_rule_hakkiri_cannot_run_run() -> TestResult {
             name,
             SCRIPT,
             &format!(
+                // ast-grep-ignore: no-escaped-newline
                 "packages:\n  - path: styles\nfiles:\n  '*.md': {{styles: [Other], Kid.Cannot: {setting}}}\n"
             ),
         );
         root.file(
             "styles/Other/Plain.yml",
+            // ast-grep-ignore: no-escaped-newline
             "extends: existence\nmessage: Plain\ntokens: [swapme]\n",
         );
         let result = run(root.path(), &["check"], &[])?;
@@ -484,10 +507,11 @@ fn a_level_or_on_does_not_make_a_rule_hakkiri_cannot_run_run() -> TestResult {
 
 /// The config that lists one style and turns on a rule of another.
 const CLASH: &str =
+    // ast-grep-ignore: no-escaped-newline
     "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Other], Kid.Cannot: warning}\n";
 
 /// A runnable rule that flags a word of [`TEXT`].
-const RUNNABLE: &str = "extends: existence\nmessage: Runnable\nlevel: warning\ntokens: [alpha]\n";
+const RUNNABLE: &str = "extends: existence\nmessage: Runnable\nlevel: warning\ntokens: [alpha]\n"; // ast-grep-ignore: no-escaped-newline
 
 /// A project whose rule `Kid.Cannot` has two files, `Cannot.custom.yml` first
 /// and `Cannot.yml` after it.
@@ -497,6 +521,7 @@ fn clash<'a>(suite: &'a Suite, name: &str, custom: &str, later: &str) -> Root<'a
     root.file("styles/Kid/Cannot.yml", later);
     root.file(
         "styles/Other/Plain.yml",
+        // ast-grep-ignore: no-escaped-newline
         "extends: existence\nmessage: Plain\ntokens: [swapme]\n",
     );
     root.file(".ctl/hakkiri.yaml", CLASH);
@@ -536,6 +561,7 @@ fn a_later_runnable_file_replaces_an_earlier_rule_hakkiri_cannot_run() -> TestRe
 #[test]
 fn a_child_of_a_script_rule_is_a_rule_hakkiri_cannot_run() -> TestResult {
     let suite = Suite::new("vale-script-child");
+    // ast-grep-ignore: no-escaped-newline
     let root = cannot(&suite, "child", "extends: Kid.Base\nmessage: Child\n", KID);
     root.file("styles/Kid/Base.yml", SCRIPT);
     let result = run(root.path(), &["check"], &[])?;
@@ -550,6 +576,7 @@ fn the_cases_of_a_rule_hakkiri_cannot_run_are_reported_as_not_run() -> TestResul
     let root = cannot(
         &suite,
         "cases",
+        // ast-grep-ignore: no-escaped-newline
         &format!("{SCRIPT}tests:\n  - name: script case\n    input: alpha\n    contains: Script\n"),
         KID,
     );
@@ -578,6 +605,7 @@ fn a_case_through_a_config_that_lists_a_rule_hakkiri_cannot_run_is_not_run() -> 
     let root = cannot(&suite, "project-case", SCRIPT, KID);
     root.file(
         "through.test.yml",
+        // ast-grep-ignore: no-escaped-newline
         "- name: through the config\n  input: alpha\n  contains: Kid.Parent\n",
     );
     let result = run(root.path(), &["test"], &[])?;
@@ -602,6 +630,7 @@ fn upstream_project<'a>(suite: &'a Suite, name: &str, files: &str) -> Root<'a> {
     root.file(
         ".ctl/hakkiri.yaml",
         format!(
+            // ast-grep-ignore: no-escaped-newline
             "packages:\n  - path: '{}'\n  - path: '{}'\nfiles:\n{files}",
             base.join("voices").display(),
             base.join("upstream").display()
