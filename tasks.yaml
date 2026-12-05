@@ -219,6 +219,20 @@ queue:
       - '2026-12-03, Copier baseline overrides in .copier-answers.yml: rust_no_escaped_quote=false, rust_placeholder_names=false, rust_inline_test_max_lines=70 (default 40), rust_single_integration_binary=false (default true), and extra rust_asset_modules entries src/dictionary.rs, src/entity.rs, src/main.rs, src/readability.rs, src/splitter/model.rs, and src/tagger.rs.'
       - '2026-12-03, deferred template v0.0.166 lints: 5 [lints.rust] denials and 15 [lints.clippy] denials in Cargo.toml, plus max-fn-params-bools = 0 in clippy.toml.'
 
+  - id: HKR-082
+    title: Lint code comments for stray task IDs and validate TODO/FIXME references
+    scope: rules
+    outcome: >-
+      A comment-scoped hakkiri rule rejects repository task IDs outside
+      TODO(ID)/FIXME(ID) annotations and verifies every referenced ID is active through qctl.
+    blocked_by: []
+    acceptance:
+      - Source and doc comments containing task IDs matching the repository tasks.yaml prefix (or configured prefixes) fail unless wrapped in TODO(ID) or FIXME(ID).
+      - Every TODO(ID) and FIXME(ID) reference is checked via qctl so missing or archived task IDs report an error.
+      - Fixtures cover allowed TODO/FIXME active IDs, disallowed narrative task-ID comments, archived IDs, and unknown IDs.
+    notes:
+      - '2026-12-05, operator decision: enforce the comment task-ID policy in hakkiri alongside ast-grep comment rules and verify IDs directly through qctl.'
+
 archive:
   - id: HKR-077
     title: Skip mise task headers as tool directives
