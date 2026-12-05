@@ -223,8 +223,7 @@ queue:
     title: Lint code comments for stray task IDs and validate TODO/FIXME references
     scope: rules
     outcome: >-
-      A comment-scoped hakkiri rule rejects repository task IDs outside
-      TODO(ID)/FIXME(ID) annotations and verifies every referenced ID is active through qctl.
+      A comment-scoped hakkiri rule rejects repository task IDs outside TODO(ID)/FIXME(ID) annotations and verifies through qctl that every referenced ID exists and is not archived.
     blocked_by: []
     acceptance:
       - Source and doc comments containing task IDs matching the repository tasks.yaml prefix (or configured prefixes) fail unless wrapped in TODO(ID) or FIXME(ID).
