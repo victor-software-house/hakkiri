@@ -59,7 +59,7 @@ fn project<'a>(suite: &'a Suite, name: &str, files: &str) -> Root<'a> {
     root.file("styles/Team/Hint.yml", HINT);
     root.file("styles/Other/Bland.yml", BLAND);
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         format!("packages:\n  - path: styles\nfiles:\n{files}"),
     );
@@ -292,7 +292,7 @@ fn a_name_clash_in_a_style_enabled_only_by_rule_is_not_refused() -> TestResult {
     root.file("styles/Team/Terms.custom.yml", FILLER_CUSTOM);
     root.file("styles/Other/Bland.yml", BLAND);
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Other], Team.Terms: warning}\n",
     );

@@ -40,7 +40,7 @@ fn project<'a>(suite: &'a Suite, name: &str, child: &str, config: &str) -> Root<
     root.file("styles/Base/Parent.yml", PARENT);
     root.file("styles/Base/Sub.yml", SWAPS);
     root.file("styles/Kid/Child.yml", child);
-    root.file(".ctl/hakkiri.yaml", config);
+    root.file(".config/hakkiri.yaml", config);
     root.file("a.md", TEXT);
     root
 }
@@ -237,7 +237,7 @@ fn a_parent_may_sit_in_another_package() -> TestResult {
     root.file("one/Kid/Child.yml", "extends: Base.Parent\nlevel: error\n");
     root.file("two/Base/Parent.yml", PARENT);
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: one\n  - path: two\nfiles:\n  '*.md': {styles: [Kid]}\n",
     );
@@ -358,7 +358,7 @@ fn an_extends_that_names_a_file_outside_the_package_does_not_read_it() -> TestRe
     let outside = root.path().join("outside").join("Out");
     let child = format!("extends: '{}.Rule'\n", outside.display());
     root.file("styles/Kid/Child.yml", &child);
-    root.file(".ctl/hakkiri.yaml", KID);
+    root.file(".config/hakkiri.yaml", KID);
     root.file("a.md", TEXT);
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}", all(&result));
@@ -401,7 +401,7 @@ fn cannot<'a>(suite: &'a Suite, name: &str, cannot: &str, config: &str) -> Root<
     let root = suite.scenario(name);
     root.file("styles/Kid/Parent.yml", PARENT);
     root.file("styles/Kid/Cannot.yml", cannot);
-    root.file(".ctl/hakkiri.yaml", config);
+    root.file(".config/hakkiri.yaml", config);
     root.file("a.md", TEXT);
     root
 }
@@ -524,7 +524,7 @@ fn clash<'a>(suite: &'a Suite, name: &str, custom: &str, later: &str) -> Root<'a
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "extends: existence\nmessage: Plain\ntokens: [swapme]\n",
     );
-    root.file(".ctl/hakkiri.yaml", CLASH);
+    root.file(".config/hakkiri.yaml", CLASH);
     root.file("a.md", TEXT);
     root
 }
@@ -628,7 +628,7 @@ fn upstream_project<'a>(suite: &'a Suite, name: &str, files: &str) -> Root<'a> {
     let root = suite.scenario(name);
     let base = upstream();
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         format!(
             // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "packages:\n  - path: '{}'\n  - path: '{}'\nfiles:\n{files}",

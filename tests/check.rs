@@ -45,7 +45,7 @@ fn project<'a>(suite: &'a Suite, name: &str, config: &str) -> Root<'a> {
     root.file("styles/Team/Filler.yml", FILLER);
     root.file("styles/Team/Harsh.yml", HARSH);
     root.file("styles/Team/Hint.yml", HINT);
-    root.file(".ctl/hakkiri.yaml", config);
+    root.file(".config/hakkiri.yaml", config);
     root
 }
 
@@ -107,7 +107,7 @@ fn folders_a_walk_leaves_alone() -> TestResult {
 /// A config that runs `Team` on every file but the config's own.
 const ALL: &str =
     // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
-    "packages:\n  - path: styles\nfiles:\n  '*': {styles: [Team]}\n  '.ctl/*': {styles: []}\n";
+    "packages:\n  - path: styles\nfiles:\n  '*': {styles: [Team]}\n  '.config/*': {styles: []}\n";
 
 #[test]
 fn a_binary_file_is_skipped_with_no_message() -> TestResult {
@@ -758,7 +758,7 @@ fn a_broken_config_stops_the_run() -> TestResult {
     assert!(
         result
             .err
-            .contains("failed .ctl/hakkiri.yaml: line 3: unknown field `MinAlertLevel`"),
+            .contains("failed .config/hakkiri.yaml: line 3: unknown field `MinAlertLevel`"),
         "{}",
         result.err
     );
@@ -772,7 +772,11 @@ fn a_missing_config_stops_the_run() -> TestResult {
     root.file("a.md", "Fine.\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2);
-    assert!(result.err.contains(".ctl/hakkiri.yaml"), "{}", result.err);
+    assert!(
+        result.err.contains(".config/hakkiri.yaml"),
+        "{}",
+        result.err
+    );
     Ok(())
 }
 
@@ -802,12 +806,12 @@ fn a_variable_sets_a_flag_and_the_flag_wins() -> TestResult {
 fn the_variable_names_the_config() -> TestResult {
     let suite = Suite::new("check-config-env");
     let root = project(&suite, "config-env", "files: {}\n");
-    root.file(".ctl/other.yaml", CONFIG);
+    root.file(".config/other.yaml", CONFIG);
     root.file("a.md", "This is very good.\n");
     let result = run(
         root.path(),
         &["check"],
-        &[("HAKKIRI_CONFIG", ".ctl/other.yaml")],
+        &[("HAKKIRI_CONFIG", ".config/other.yaml")],
     )?;
     assert_eq!(result.code, 0, "{}", result.err);
     assert_eq!(result.lines().last(), Some(&"1 alert in 1 file"));
@@ -852,7 +856,7 @@ fn a_parent_argument_matches_the_glob() -> TestResult {
     let result = run(
         &root.path().join("other"),
         &["check", "../docs/a.md"],
-        &[("HAKKIRI_CONFIG", "../.ctl/hakkiri.yaml")],
+        &[("HAKKIRI_CONFIG", "../.config/hakkiri.yaml")],
     )?;
     assert_eq!(result.code, 0, "{}", result.err);
     assert_eq!(result.lines().last(), Some(&"1 alert in 1 file"));
@@ -864,7 +868,7 @@ fn nested<'a>(suite: &'a Suite, name: &str) -> Root<'a> {
     let root = suite.scenario(name);
     root.file("project/styles/Team/Filler.yml", FILLER);
     root.file(
-        "project/.ctl/hakkiri.yaml",
+        "project/.config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '**/*.md': {styles: [Team]}\n",
     );
@@ -930,7 +934,7 @@ fn json_keeps_the_warning_on_standard_error() -> TestResult {
     assert_eq!(none.code, 2);
     assert_eq!(none.err, OUTSIDE_WARNING);
     let json: Value = serde_json::from_str(&none.out)?;
-    assert_eq!(json["failures"][0]["config"], ".ctl/hakkiri.yaml");
+    assert_eq!(json["failures"][0]["config"], ".config/hakkiri.yaml");
     assert!(
         json["failures"][0]["message"]
             .as_str()
@@ -961,7 +965,7 @@ fn a_missing_package_folder_is_a_config_error() -> TestResult {
     let suite = Suite::new("check-no-package");
     let root = suite.scenario("no-package");
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Team]}\n",
     );
@@ -1007,7 +1011,7 @@ fn no_path_under_the_root_exits_2() -> TestResult {
     assert!(
         result
             .out
-            .contains("failed .ctl/hakkiri.yaml: no path given lies under the project root"),
+            .contains("failed .config/hakkiri.yaml: no path given lies under the project root"),
         "{}",
         result.out
     );
@@ -1044,7 +1048,7 @@ fn a_root_reached_through_a_symlink_still_matches() -> TestResult {
     let result = run(
         root.path(),
         &["check", "link/in.md"],
-        &[("HAKKIRI_CONFIG", "link/.ctl/hakkiri.yaml")],
+        &[("HAKKIRI_CONFIG", "link/.config/hakkiri.yaml")],
     )?;
     assert_eq!(result.code, 0, "{}", result.err);
     assert_eq!(result.lines().last(), Some(&"1 alert in 1 file"));
@@ -1059,7 +1063,7 @@ fn a_file_symlink_matches_by_the_name_it_is_reached_by() -> TestResult {
     let root = suite.scenario("file-link");
     root.file("styles/Team/Filler.yml", FILLER);
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  'docs/**': {styles: [Team]}\n",
     );
@@ -1096,7 +1100,7 @@ fn a_walk_from_another_folder_skips_the_package_folders() -> TestResult {
     let result = run(
         &root.path().join("other"),
         &["check", ".."],
-        &[("HAKKIRI_CONFIG", "../.ctl/hakkiri.yaml")],
+        &[("HAKKIRI_CONFIG", "../.config/hakkiri.yaml")],
     )?;
     assert_eq!(result.code, 0, "{}", result.err);
     assert_eq!(
@@ -1118,7 +1122,7 @@ fn a_file_named_two_ways_is_linted_once() -> TestResult {
     let result = run(
         &root.path().join("docs/sub"),
         &["check", "../a.md", "..", "../../docs/a.md"],
-        &[("HAKKIRI_CONFIG", "../../.ctl/hakkiri.yaml")],
+        &[("HAKKIRI_CONFIG", "../../.config/hakkiri.yaml")],
     )?;
     assert_eq!(result.code, 0, "{}", result.err);
     assert_eq!(
@@ -1171,7 +1175,7 @@ fn a_package_path_is_read_from_the_root() -> TestResult {
     let result = run(
         &root.path().join("other"),
         &["check", "../docs"],
-        &[("HAKKIRI_CONFIG", "../.ctl/hakkiri.yaml")],
+        &[("HAKKIRI_CONFIG", "../.config/hakkiri.yaml")],
     )?;
     assert_eq!(result.code, 0, "{}", result.err);
     assert_eq!(result.lines().last(), Some(&"1 alert in 1 file"));
@@ -1293,7 +1297,7 @@ fn a_rule_name_ends_at_the_first_dot_of_its_file_name() -> TestResult {
     let suite = Suite::new("check-first-dot");
     let root = suite.scenario("first-dot");
     root.file("styles/Team/Terms.custom.yml", FILLER);
-    root.file(".ctl/hakkiri.yaml", CONFIG);
+    root.file(".config/hakkiri.yaml", CONFIG);
     root.file("a.md", "This is very good.\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 0, "{}", result.err);
@@ -1320,7 +1324,7 @@ fn a_rule_in_a_folder_under_a_style_is_named_by_every_folder() -> TestResult {
     );
     root.file("styles/Team/_draft/Old.yml", "not: a rule\n");
     root.file("styles/Team/.hidden/Old.yml", "not: a rule\n");
-    root.file(".ctl/hakkiri.yaml", CONFIG);
+    root.file(".config/hakkiri.yaml", CONFIG);
     root.file("a.md", "This is very terrible.\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 1, "{}", result.err);
@@ -1341,7 +1345,7 @@ fn two_files_with_one_rule_name_are_refused() -> TestResult {
     let root = suite.scenario("clash");
     root.file("styles/Team/Terms.yml", FILLER);
     root.file("styles/Team/Terms.custom.yml", HARSH);
-    root.file(".ctl/hakkiri.yaml", CONFIG);
+    root.file(".config/hakkiri.yaml", CONFIG);
     root.file("a.md", "This is very good.\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}", result.out);
@@ -1356,7 +1360,7 @@ fn a_rule_name_with_a_bracket_is_refused() -> TestResult {
     let suite = Suite::new("check-bracket");
     let root = suite.scenario("bracket");
     root.file("styles/Team/Weird[max].yml", FILLER);
-    root.file(".ctl/hakkiri.yaml", CONFIG);
+    root.file(".config/hakkiri.yaml", CONFIG);
     root.file("a.md", "This is very good.\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}", result.out);
@@ -1374,7 +1378,7 @@ fn a_name_clash_in_a_style_no_glob_lists_is_not_refused() -> TestResult {
     root.file("styles/Team/Terms.yml", FILLER);
     root.file("styles/Team/Terms.custom.yml", HARSH);
     root.file("styles/Other/Filler.yml", FILLER);
-    root.file(".ctl/hakkiri.yaml", UNUSED_TEAM);
+    root.file(".config/hakkiri.yaml", UNUSED_TEAM);
     root.file("a.md", "This is very good.\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 0, "{}{}", result.out, result.err);
@@ -1394,7 +1398,7 @@ fn a_bracket_in_a_style_no_glob_lists_is_not_refused() -> TestResult {
     let root = suite.scenario("bracket-unused");
     root.file("styles/Team/Weird[max].yml", FILLER);
     root.file("styles/Other/Filler.yml", FILLER);
-    root.file(".ctl/hakkiri.yaml", UNUSED_TEAM);
+    root.file(".config/hakkiri.yaml", UNUSED_TEAM);
     root.file("a.md", "This is very good.\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 0, "{}{}", result.out, result.err);
@@ -1416,7 +1420,7 @@ fn a_clash_is_refused_when_any_glob_lists_the_style() -> TestResult {
     root.file("styles/Team/Terms.custom.yml", HARSH);
     root.file("styles/Other/Filler.yml", FILLER);
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Other]}\n  '*.txt': {styles: [Team]}\n",
     );
@@ -1477,7 +1481,7 @@ fn one_style_in_two_folders_is_refused() -> TestResult {
     root.file("a/Team/Filler.yml", FILLER);
     root.file("b/Team/Filler.yml", FILLER);
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: a\n  - path: b\nfiles:\n  '*.md': {styles: [Team]}\n",
     );
@@ -1681,7 +1685,7 @@ fn a_config_value_that_is_not_a_boolean_is_refused() -> TestResult {
     assert!(
         result
             .err
-            .contains("failed .ctl/hakkiri.yaml: line 1: invalid boolean"),
+            .contains("failed .config/hakkiri.yaml: line 1: invalid boolean"),
         "{}",
         result.err
     );

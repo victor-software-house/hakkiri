@@ -8,7 +8,7 @@ The operator contract is `hakkiri instructions` (`src/instructions.md`) and `ski
 
 ### 1. Vale rule files, own config
 
-hakkiri reads Vale rule files as they are, and its own `.ctl/hakkiri.yaml`, not `.vale.ini`.
+hakkiri reads Vale rule files as they are, and its own `.config/hakkiri.yaml`, not `.vale.ini`.
 A rule selects text with Vale's `scope`.
 That means its lowercase dotted names, such as `sentence` and `text.comment.doc`, and its operators `~`, `&` and lists.
 Its checks are Vale's check types except `script`.
@@ -75,7 +75,7 @@ So `HKR-007` and `HKR-008` find its files where Vale puts them.
 
 #### Package settings
 
-A package may ship `.ctl/hakkiri.yaml` in its top folder, beside `styles`, in the format of the project config (operator, 2026-11-11).
+A package may ship `.config/hakkiri.yaml` in its top folder, beside `styles`, in the format of the project config (operator, 2026-11-11).
 hakkiri reads the settings of each package under the project's own.
 Vale does the same with a package's `.vale.ini`.
 
@@ -187,7 +187,7 @@ The ignore rewrite leaves the front matter as written.
 
 #### Paths and globs
 
-Every `path` and `files` glob is relative to the project root, the folder that contains `.ctl`.
+Every `path` and `files` glob is relative to the project root, the folder that contains `.config`.
 So a file matches the same glob however it is written on the command line.
 
 `config::standard_glob` reads a glob by the rules of gitignore, for `files` and `formats` alike (operator, 2026-11-14).

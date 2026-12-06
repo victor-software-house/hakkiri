@@ -387,11 +387,11 @@ hakkiri SHALL load or select as each scenario below says, where Vale 3.26.0 does
 
 ### Requirement: Configuration is hakkiri's own, and Vale styles load as they are
 
-hakkiri SHALL read its settings from `.ctl/hakkiri.yaml`, where Vale reads `.vale.ini`, and SHALL load a Vale style folder as it is.
+hakkiri SHALL read its settings from `.config/hakkiri.yaml`, where Vale reads `.vale.ini`, and SHALL load a Vale style folder as it is.
 
 #### Scenario: A Vale configuration
 
-- **WHEN** a project contains a `.vale.ini` and no `.ctl/hakkiri.yaml`
+- **WHEN** a project contains a `.vale.ini` and no `.config/hakkiri.yaml`
 - **THEN** hakkiri reads no setting from it, and Vale reads it ([bootstrap 1][bootstrap-1], row [HKR-035][ledger])
 
 #### Scenario: A rule is turned off
@@ -450,7 +450,7 @@ hakkiri SHALL read a package's settings as each scenario below says, where Vale 
 
 #### Scenario: The file and its place
 
-- **WHEN** a package contains `.ctl/hakkiri.yaml`
+- **WHEN** a package contains `.config/hakkiri.yaml`
 - **THEN** hakkiri reads it from the package's top folder, beside `styles`, and Vale copies the package's `.vale.ini` to `StylesPath/.vale-config/<index>-<Name>.ini` at `vale sync` ([package settings 2][settings-2])
 
 #### Scenario: A scalar in a package

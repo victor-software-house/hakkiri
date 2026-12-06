@@ -3,7 +3,7 @@
 //! `tests/fixtures/yaml-vocabularies` contains one package of rules and
 //! vocabularies (`styles`), two Markdown files (`text`, with `.fixture` after
 //! `.md`), and a config for each tool: `vale/<name>.ini` and
-//! `.ctl/<name>.yaml`.
+//! `.config/<name>.yaml`.
 //!
 //! `vale.tsv` has one row for each alert Vale gave on the files.
 //! The first four configs give these rows.
@@ -68,7 +68,7 @@ fn project<'a>(suite: &'a Suite, name: &str) -> Result<Root<'a>, Box<dyn Error>>
     let root = suite.scenario(name);
     copy_into(&root, &fixture().join("styles"), Path::new("styles"))?;
     copy_into(&root, &fixture().join("text"), Path::new("text"))?;
-    copy_into(&root, &fixture().join(".ctl"), Path::new(".ctl"))?;
+    copy_into(&root, &fixture().join(".config"), Path::new(".config"))?;
     Ok(root)
 }
 
@@ -138,7 +138,7 @@ fn every_config_gives_the_alerts_vale_gives() -> TestResult {
     let suite = Suite::new("yaml-vocabularies-parity");
     let root = project(&suite, "parity")?;
     for name in CONFIGS {
-        let config = format!(".ctl/{name}.yaml");
+        let config = format!(".config/{name}.yaml");
         let result = run(
             root.path(),
             &["check", "--config", &config, "--format", "json", "text"],
@@ -188,7 +188,7 @@ fn every_fault_is_refused_on_the_file_and_line_vale_names() -> TestResult {
     let errors = vale_errors()?;
     assert_eq!(errors.len(), 12, "one row for each fault of the fixture");
     for (case, file, line) in errors {
-        let config = format!(".ctl/{case}.yaml");
+        let config = format!(".config/{case}.yaml");
         let result = run(root.path(), &["check", "--config", &config, "text"], &[])?;
         assert_eq!(result.code, 2, "{case}: {}{}", result.out, result.err);
         // The unfinished list opens on line 3.
@@ -212,7 +212,7 @@ fn small<'a>(suite: &'a Suite, name: &str, body: &str, text: &str) -> Root<'a> {
         "extends: existence\nmessage: \"Found '%s'.\"\nlevel: warning\ntokens: ['foo(?:zz|qq)?', Beta, Gamma]\n",
     );
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nvocab: [Team]\nfiles:\n  'a.md': {styles: [Team]}\n",
     );
@@ -282,7 +282,7 @@ fn the_affix_file_is_looked_up_in_the_holder_first_then_the_other_packages() -> 
     // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let aff = |suffix: &str| format!("SET UTF-8\nSFX X Y 1\nSFX X 0 {suffix} .\n");
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: other\n  - path: styles\nvocab: [Team]\nfiles:\n  'a.md': {styles: [Team]}\n",
     );

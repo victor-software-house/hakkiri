@@ -3,7 +3,7 @@
 //! `tests/fixtures/math` has one package of five rules (`styles`).
 //! It has five Markdown files and three Markdown-with-components (MDX) files
 //! (`text`, with `.fixture` after the extension).
-//! It has one config for each tool: `vale/all.ini` and `.ctl/all.yaml`.
+//! It has one config for each tool: `vale/all.ini` and `.config/all.yaml`.
 //!
 //! `vale.tsv` has one row for each alert Vale gave on the files.
 //! A row lists the config, the file, the line, the first and last column, the
@@ -129,7 +129,7 @@ fn rows_of(out: &str) -> Result<BTreeSet<Row>, Box<dyn Error>> {
 fn every_file_gives_the_alerts_vale_gives() -> TestResult {
     let suite = Suite::new("math-parity");
     let root = suite.scenario("parity");
-    for dir in ["styles", "text", ".ctl"] {
+    for dir in ["styles", "text", ".config"] {
         copy_into(&root, &fixture().join(dir), Path::new(dir))?;
     }
     let result = run(
@@ -137,7 +137,7 @@ fn every_file_gives_the_alerts_vale_gives() -> TestResult {
         &[
             "check",
             "--config",
-            ".ctl/all.yaml",
+            ".config/all.yaml",
             "--format",
             "json",
             "text",

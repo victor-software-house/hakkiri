@@ -6,7 +6,7 @@
 //!   that has parameters;
 //! - two Markdown files (`text`, with `.fixture` after the extension);
 //! - one config for each tool and scenario: `vale/<name>.ini` and
-//!   `.ctl/<name>.yaml`.
+//!   `.config/<name>.yaml`.
 //!
 //! `vale.tsv` has one row for each alert Vale gave on the files under each
 //! config.
@@ -69,7 +69,7 @@ fn copy_into(root: &Root<'_>, from: &Path, to: &Path) -> TestResult {
 /// The names of the configs of the fixture, in order.
 fn configs() -> Result<Vec<String>, Box<dyn Error>> {
     let mut names = Vec::new();
-    for entry in fs::read_dir(fixture().join(".ctl"))? {
+    for entry in fs::read_dir(fixture().join(".config"))? {
         let name = entry?.file_name().to_string_lossy().into_owned();
         let name = name.trim_end_matches(".yaml");
         if !name.starts_with("fault-") {
@@ -153,7 +153,7 @@ fn project<'a>(suite: &'a Suite, name: &str) -> Result<Root<'a>, Box<dyn Error>>
     let root = suite.scenario(name);
     copy_into(&root, &fixture().join("styles"), Path::new("styles"))?;
     copy_into(&root, &fixture().join("text"), Path::new("text"))?;
-    copy_into(&root, &fixture().join(".ctl"), Path::new(".ctl"))?;
+    copy_into(&root, &fixture().join(".config"), Path::new(".config"))?;
     Ok(root)
 }
 
@@ -167,11 +167,11 @@ fn every_config_gives_the_alerts_vale_gives() -> TestResult {
     assert_eq!(
         recorded,
         names.iter().map(String::as_str).collect::<BTreeSet<_>>(),
-        "vale.tsv and .ctl hold different configs"
+        "vale.tsv and .config hold different configs"
     );
     let mut failed = Vec::new();
     for name in &names {
-        let config = format!(".ctl/{name}.yaml");
+        let config = format!(".config/{name}.yaml");
         let result = run(
             root.path(),
             &["check", "--config", &config, "--format", "json", "text"],
@@ -224,7 +224,7 @@ fn every_fault_is_refused_on_the_line_of_the_config_that_holds_it() -> TestResul
     assert_eq!(rows.len(), 16, "one row for each fault of the fixture");
     for [name, line, ours, vale] in rows {
         assert!(!vale.is_empty(), "{name}: the row holds what Vale says");
-        let config = format!(".ctl/fault-{name}.yaml");
+        let config = format!(".config/fault-{name}.yaml");
         let result = run(root.path(), &["check", "--config", &config, "text"], &[])?;
         assert_eq!(result.code, 2, "{name}: {}{}", result.out, result.err);
         assert!(result.lines().is_empty(), "{name}: {}", result.out);
@@ -244,7 +244,7 @@ fn every_fault_is_refused_on_the_line_of_the_config_that_holds_it() -> TestResul
 /// `config`.
 fn repeated<'a>(suite: &'a Suite, name: &str, config: &str) -> Root<'a> {
     let root = suite.scenario(name);
-    root.file(".ctl/hakkiri.yaml", config);
+    root.file(".config/hakkiri.yaml", config);
     root.file("a.md", "the the the\n");
     root.file("b.md", "the the the\n");
     root
@@ -311,7 +311,7 @@ fn a_rule_written_twice_under_params_is_refused() -> TestResult {
     assert!(
         result
             .err
-            .contains("failed .ctl/hakkiri.yaml: line 6: duplicate mapping key"),
+            .contains("failed .config/hakkiri.yaml: line 6: duplicate mapping key"),
         "{}",
         result.err
     );
@@ -352,7 +352,7 @@ fn the_project_overrides_the_parameter_of_a_package() -> TestResult {
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: pkg/styles\nfiles:\n  'b.md':\n    params:\n      Vale.Repetition: {max: 1}\n",
     );
-    root.file("pkg/.ctl/hakkiri.yaml", settings);
+    root.file("pkg/.config/hakkiri.yaml", settings);
     root.file(
         "pkg/styles/Team/Filler.yml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
@@ -373,7 +373,7 @@ fn a_rule_built_from_a_vocabulary_takes_no_parameter() -> TestResult {
     let root = suite.scenario("vocabulary");
     root.file("styles/config/vocabularies/Team/accept.txt", "Foo\n");
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nvocab: [Team]\nfiles:\n  'a.md':\n    styles: [Vale]\n    params:\n      Vale.Terms: {ignorecase: false}\n",
     );
@@ -382,7 +382,7 @@ fn a_rule_built_from_a_vocabulary_takes_no_parameter() -> TestResult {
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
     assert!(
         result.err.contains(
-            "failed .ctl/hakkiri.yaml: line 8: ignorecase: rule `Vale.Terms`: is not a parameter: this rule is built from a vocabulary and takes none"
+            "failed .config/hakkiri.yaml: line 8: ignorecase: rule `Vale.Terms`: is not a parameter: this rule is built from a vocabulary and takes none"
         ),
         "{}",
         result.err
@@ -395,16 +395,20 @@ fn a_parameter_of_a_rule_no_glob_runs_is_still_checked() -> TestResult {
     let suite = Suite::new("rule-parameters-unused");
     let root = project(&suite, "unused")?;
     root.file(
-        ".ctl/unused.yaml",
+        ".config/unused.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  'text/*.md':\n    styles: [Vale]\n    params:\n      Team.Exist: {max: 1}\n",
     );
-    let result = run(root.path(), &["check", "--config", ".ctl/unused.yaml"], &[])?;
+    let result = run(
+        root.path(),
+        &["check", "--config", ".config/unused.yaml"],
+        &[],
+    )?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
     assert!(
         result
             .err
-            .contains("failed .ctl/unused.yaml: line 7: rule `Team.Exist`: unknown field `max`"),
+            .contains("failed .config/unused.yaml: line 7: rule `Team.Exist`: unknown field `max`"),
         "{}",
         result.err
     );
@@ -426,7 +430,7 @@ fn every_fault_of_a_config_is_reported_at_once() -> TestResult {
         assert!(
             result
                 .err
-                .contains(&format!("failed .ctl/hakkiri.yaml: line {line}: ")),
+                .contains(&format!("failed .config/hakkiri.yaml: line {line}: ")),
             "line {line}: {}",
             result.err
         );
@@ -445,7 +449,7 @@ fn forms_are_not_adjustable_as_a_parameter() -> TestResult {
         "extends: sequence\nmessage: \"found '%s'\"\ntokens:\n  - pattern: marker\n",
     );
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  'a.md':\n    styles: [Team]\n    params:\n      Team.Seq: {forms: x}\n",
     );
@@ -454,7 +458,7 @@ fn forms_are_not_adjustable_as_a_parameter() -> TestResult {
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
     assert!(
         result.err.contains(
-            "failed .ctl/hakkiri.yaml: line 7: forms: rule `Team.Seq`: is not adjustable as a parameter: extend `Team.Seq` in a style instead"
+            "failed .config/hakkiri.yaml: line 7: forms: rule `Team.Seq`: is not adjustable as a parameter: extend `Team.Seq` in a style instead"
         ),
         "{}",
         result.err

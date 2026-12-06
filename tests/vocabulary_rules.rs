@@ -2,7 +2,7 @@
 //!
 //! `tests/fixtures/vocabulary-rules` contains one package of vocabularies
 //! (`styles`), seven Markdown files (`text`, with `.fixture` after `.md`), and
-//! nine configs for each tool: `vale/<name>.ini` and `.ctl/<name>.yaml`.
+//! nine configs for each tool: `vale/<name>.ini` and `.config/<name>.yaml`.
 //!
 //! `vale.tsv` has one row for each alert Vale gave on the files under each
 //! config.
@@ -149,9 +149,9 @@ fn rows_of(out: &str) -> Result<BTreeSet<Row>, Box<dyn Error>> {
 fn every_config_gives_the_alerts_vale_gives() -> TestResult {
     let suite = Suite::new("vocabulary-rules-parity");
     let root = project(&suite, "parity")?;
-    copy_into(&root, &fixture().join(".ctl"), Path::new(".ctl"))?;
+    copy_into(&root, &fixture().join(".config"), Path::new(".config"))?;
     for name in CONFIGS {
-        let config = format!(".ctl/{name}.yaml");
+        let config = format!(".config/{name}.yaml");
         let result = run(
             root.path(),
             &["check", "--config", &config, "--format", "json", "text"],
@@ -205,13 +205,13 @@ fn leave_out_the_escape_difference(vale: &mut BTreeSet<Row>, ours: &mut BTreeSet
 fn a_match_across_lines_ends_at_its_last_character() -> TestResult {
     let suite = Suite::new("vocabulary-rules-end");
     let root = project(&suite, "end")?;
-    copy_into(&root, &fixture().join(".ctl"), Path::new(".ctl"))?;
+    copy_into(&root, &fixture().join(".config"), Path::new(".config"))?;
     let result = run(
         root.path(),
         &[
             "check",
             "--config",
-            ".ctl/rules.yaml",
+            ".config/rules.yaml",
             "--format",
             "json",
             "text/t5.md",
@@ -249,7 +249,7 @@ fn small<'a>(
     for (path, body) in files {
         root.file(format!("styles/{path}"), body);
     }
-    root.file(".ctl/hakkiri.yaml", config);
+    root.file(".config/hakkiri.yaml", config);
     root.file("a.md", text);
     root
 }

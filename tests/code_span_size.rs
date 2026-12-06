@@ -33,8 +33,8 @@ const TEXT: &str = "Run `a`, `b`, `c` and `one two three` today.\n";
 fn project<'a>(suite: &'a Suite, name: &str, config: &str, settings: &str) -> Root<'a> {
     let root = suite.scenario(name);
     root.file("pkg/styles/Team/Words.yml", WORDS);
-    root.file("pkg/.ctl/hakkiri.yaml", settings);
-    root.file(".ctl/hakkiri.yaml", config);
+    root.file("pkg/.config/hakkiri.yaml", settings);
+    root.file(".config/hakkiri.yaml", config);
     root.file("a.md", TEXT);
     root.file("b.md", TEXT);
     root
@@ -210,7 +210,7 @@ fn a_size_outside_zero_to_255_is_refused_with_its_line() -> TestResult {
         assert_eq!(result.code, 2, "{name}: {}", result.out);
         let text = format!("{}{}", result.out, result.err);
         assert!(
-            text.contains(&format!(".ctl/hakkiri.yaml: line {line}")),
+            text.contains(&format!(".config/hakkiri.yaml: line {line}")),
             "{name}: {text}"
         );
         assert!(text.contains(said), "{name}: {text}");

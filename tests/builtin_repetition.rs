@@ -5,7 +5,7 @@
 //! vocabulary `Rep`), three Markdown files and one Rust file (`text`, with
 //! `.fixture` after the extension).
 //! It also has five configs for each tool: `vale/<name>.ini` and
-//! `.ctl/<name>.yaml`.
+//! `.config/<name>.yaml`.
 //!
 //! `vale.tsv` has one row for each alert Vale gave on the files under each
 //! config.
@@ -74,7 +74,7 @@ fn project<'a>(suite: &'a Suite, name: &str) -> Result<Root<'a>, Box<dyn Error>>
     let root = suite.scenario(name);
     copy_into(&root, &fixture().join("styles"), Path::new("styles"))?;
     copy_into(&root, &fixture().join("text"), Path::new("text"))?;
-    copy_into(&root, &fixture().join(".ctl"), Path::new(".ctl"))?;
+    copy_into(&root, &fixture().join(".config"), Path::new(".config"))?;
     Ok(root)
 }
 
@@ -173,7 +173,7 @@ fn every_config_gives_the_alerts_vale_gives() -> TestResult {
     let suite = Suite::new("builtin-repetition-parity");
     let root = project(&suite, "parity")?;
     for name in CONFIGS {
-        let config = format!(".ctl/{name}.yaml");
+        let config = format!(".config/{name}.yaml");
         let result = run(
             root.path(),
             &["check", "--config", &config, "--format", "json", "text"],
@@ -202,7 +202,10 @@ fn the_style_vale_runs_the_rule_with_no_vocabulary() -> TestResult {
     let suite = Suite::new("builtin-repetition-bare");
     let root = suite.scenario("bare");
     // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
-    root.file(".ctl/hakkiri.yaml", "files:\n  '*.md': {styles: [Vale]}\n");
+    root.file(
+        ".config/hakkiri.yaml",
+        "files:\n  '*.md': {styles: [Vale]}\n",
+    );
     root.file("a.md", "This is is a test.\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 1, "{}{}", result.out, result.err);

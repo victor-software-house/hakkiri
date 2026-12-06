@@ -2,19 +2,19 @@
 
 ## Purpose
 
-`.ctl/hakkiri.yaml` contains the rule packages a project pins, the lowest level it reports, and the styles and rule levels for each set of files.
+`.config/hakkiri.yaml` contains the rule packages a project pins, the lowest level it reports, and the styles and rule levels for each set of files.
 It contains the settings a `.vale.ini` contains, in lowercase keys.
 
 ## Requirements
 
-### Requirement: hakkiri reads .ctl/hakkiri.yaml
+### Requirement: hakkiri reads .config/hakkiri.yaml
 
-hakkiri SHALL read its project config from `.ctl/hakkiri.yaml` in the current directory, or from the file that `--config` or `HAKKIRI_CONFIG` points to, the flag winning over the variable.
+hakkiri SHALL read its project config from `.config/hakkiri.yaml` in the current directory, or from the file that `--config` or `HAKKIRI_CONFIG` points to, the flag winning over the variable.
 
 #### Scenario: The variable points to another file
 
 - **WHEN** `HAKKIRI_CONFIG` is `docs/hakkiri.yaml` and no `--config` flag is given
-- **THEN** hakkiri reads `docs/hakkiri.yaml` and not `.ctl/hakkiri.yaml`
+- **THEN** hakkiri reads `docs/hakkiri.yaml` and not `.config/hakkiri.yaml`
 
 ### Requirement: An unknown key is rejected
 
@@ -22,7 +22,7 @@ hakkiri SHALL reject a project config that contains a key it does not define, an
 
 #### Scenario: A key in Vale's spelling
 
-- **WHEN** `.ctl/hakkiri.yaml` contains `MinAlertLevel: warning` on line 4
+- **WHEN** `.config/hakkiri.yaml` contains `MinAlertLevel: warning` on line 4
 - **THEN** hakkiri reports an error that shows `MinAlertLevel` and line 4, and exits with a failure status
 
 ### Requirement: A package is a folder or a download
@@ -134,7 +134,7 @@ A rule name SHALL match case-sensitively.
 
 ### Requirement: Paths in the config are relative to the project root
 
-The project root SHALL be the folder that contains the `.ctl` folder of the config file.
+The project root SHALL be the folder that contains the `.config` folder of the config file.
 Otherwise the root SHALL be the folder of the config file.
 Symlinks SHALL be resolved in both.
 
@@ -150,8 +150,8 @@ A missing `packages` `path` SHALL be an error that shows its line, and hakkiri S
 
 #### Scenario: A config given from another folder
 
-- **WHEN** `HAKKIRI_CONFIG=../.ctl/hakkiri.yaml` is set in `other/` and `packages` contains `{path: styles}`
-- **THEN** hakkiri loads the styles from `styles/` beside `.ctl`, not from `other/styles`
+- **WHEN** `HAKKIRI_CONFIG=../.config/hakkiri.yaml` is set in `other/` and `packages` contains `{path: styles}`
+- **THEN** hakkiri loads the styles from `styles/` beside `.config`, not from `other/styles`
 
 ### Requirement: A level or `on` runs a rule whichever style contains it
 
@@ -359,7 +359,7 @@ hakkiri SHALL read each from a loaded package before it builds any rule.
 
 ### Requirement: A package may ship a settings file
 
-hakkiri SHALL read `.ctl/hakkiri.yaml` in the top folder of each loaded package, when it exists, in the format of the project config.
+hakkiri SHALL read `.config/hakkiri.yaml` in the top folder of each loaded package, when it exists, in the format of the project config.
 
 It SHALL apply the settings of each package before the project's own, in the order of `packages`.
 They SHALL apply as if they were written ahead of the project's `files` entries.
@@ -367,12 +367,12 @@ A package with no such file SHALL change nothing.
 
 #### Scenario: A package turns a style on
 
-- **WHEN** the package `pkg` contains `styles/Team/Filler.yml` flagging `very` and `.ctl/hakkiri.yaml` with `files: {'*.md': {styles: [Team]}}`, the project config is `packages: [{path: pkg/styles}]` with no `files`, and `a.md` contains `This is very good.`
+- **WHEN** the package `pkg` contains `styles/Team/Filler.yml` flagging `very` and `.config/hakkiri.yaml` with `files: {'*.md': {styles: [Team]}}`, the project config is `packages: [{path: pkg/styles}]` with no `files`, and `a.md` contains `This is very good.`
 - **THEN** hakkiri reports one warning from `Team.Filler` in `a.md`
 
 #### Scenario: A package with no settings file
 
-- **WHEN** the same package contains no `.ctl/hakkiri.yaml`
+- **WHEN** the same package contains no `.config/hakkiri.yaml`
 - **THEN** hakkiri lints no file, as it does with a project that has no `files`
 
 ### Requirement: The project overrides a package
@@ -436,7 +436,7 @@ Like in the project's config, a rule setting for no loaded rule SHALL be an erro
 
 #### Scenario: A key in Vale's spelling
 
-- **WHEN** a package's `.ctl/hakkiri.yaml` contains `MinAlertLevel: warning` on line 3
+- **WHEN** a package's `.config/hakkiri.yaml` contains `MinAlertLevel: warning` on line 3
 - **THEN** hakkiri reports an error that shows `MinAlertLevel`, line 3 and the package, and exits 2
 
 #### Scenario: A rule the package does not contain
