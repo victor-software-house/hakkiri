@@ -81,7 +81,7 @@ fn starts(rows: &[(&str, &[(usize, usize)])]) -> Starts {
 fn vale_and_hakkiri_split_these_sentences_otherwise() -> TestResult {
     let suite = Suite::new("sentence-differences");
     let root = suite.scenario("all");
-    for dir in ["styles/Team", "text", ".ctl"] {
+    for dir in ["styles/Team", "text", ".config"] {
         for entry in fs::read_dir(fixture().join(dir))? {
             let entry = entry?;
             let name = entry.file_name().to_string_lossy().into_owned();
@@ -96,7 +96,7 @@ fn vale_and_hakkiri_split_these_sentences_otherwise() -> TestResult {
         &[
             "check",
             "--config",
-            ".ctl/all.yaml",
+            ".config/all.yaml",
             "--format",
             "json",
             "text",

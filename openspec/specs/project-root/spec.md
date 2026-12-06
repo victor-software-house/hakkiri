@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The project root is the folder that contains the `.ctl` folder of the config.
+The project root is the folder that contains the `.config` folder of the config.
 Globs and package paths are read from it, so a file matches the same glob however it is reached.
 A path outside it draws a warning.
 
@@ -26,12 +26,12 @@ So a symlink to a file matches by the name it is reached by, as in Vale.
 
 #### Scenario: A parent argument
 
-- **WHEN** `files` contains `'docs/**'` and `HAKKIRI_CONFIG=../.ctl/hakkiri.yaml hakkiri check ../docs/a.md` runs in `other/`
+- **WHEN** `files` contains `'docs/**'` and `HAKKIRI_CONFIG=../.config/hakkiri.yaml hakkiri check ../docs/a.md` runs in `other/`
 - **THEN** hakkiri lints `docs/a.md` with the styles of that glob
 
 #### Scenario: A root reached through a symlink
 
-- **WHEN** `link` is a symlink to the project folder and `hakkiri check link/in.md` runs with the config `link/.ctl/hakkiri.yaml`
+- **WHEN** `link` is a symlink to the project folder and `hakkiri check link/in.md` runs with the config `link/.config/hakkiri.yaml`
 - **THEN** hakkiri lints `in.md` with the styles of its glob and prints no warning
 
 #### Scenario: A symlink to a file

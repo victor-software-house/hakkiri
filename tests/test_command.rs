@@ -251,7 +251,7 @@ fn a_case_that_cannot_run_is_reported_with_the_others() -> TestResult {
 fn an_isolated_case_ignores_the_config_and_another_follows_it() -> TestResult {
     let suite = Suite::new("test-config");
     let root = styled(&suite, "config");
-    root.file(".ctl/hakkiri.yaml", CONFIG_OFF);
+    root.file(".config/hakkiri.yaml", CONFIG_OFF);
     root.file(
         "through.test.yml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
@@ -274,7 +274,7 @@ fn an_isolated_case_ignores_the_config_and_another_follows_it() -> TestResult {
 fn a_case_through_the_config_lints_with_its_styles() -> TestResult {
     let suite = Suite::new("test-through");
     let root = styled(&suite, "through");
-    root.file(".ctl/hakkiri.yaml", CONFIG);
+    root.file(".config/hakkiri.yaml", CONFIG);
     root.file(
         "through.test.yml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
@@ -293,7 +293,7 @@ const BROKEN_INPUT: &str = "\"---\\ntitle: [open\\n---\\n\\nA very day.\\n\"";
 fn a_case_whose_front_matter_no_parser_reads_cannot_run() -> TestResult {
     let suite = Suite::new("test-front-matter");
     let root = styled(&suite, "front-matter");
-    root.file(".ctl/hakkiri.yaml", CONFIG);
+    root.file(".config/hakkiri.yaml", CONFIG);
     root.file(
         "styles/Team/Embedded.yml",
         format!(
@@ -326,7 +326,7 @@ fn a_case_whose_front_matter_no_parser_reads_cannot_run() -> TestResult {
 fn a_case_through_the_config_reads_the_text_the_config_ignores() -> TestResult {
     let suite = Suite::new("test-ignoring");
     let root = styled(&suite, "ignoring");
-    root.file(".ctl/hakkiri.yaml", CONFIG_IGNORING);
+    root.file(".config/hakkiri.yaml", CONFIG_IGNORING);
     root.file(
         "through.test.yml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
@@ -385,7 +385,7 @@ fn a_rule_file_with_a_dotted_name_is_named_as_the_style_loader_names_it() -> Tes
     let suite = Suite::new("test-dotted");
     let root = suite.scenario("dotted");
     root.file("styles/Team/Foo.v2.yml", HEDGE);
-    root.file(".ctl/hakkiri.yaml", CONFIG);
+    root.file(".config/hakkiri.yaml", CONFIG);
     root.file(
         "through.test.yml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
@@ -402,7 +402,7 @@ fn a_nested_rule_file_is_named_by_every_folder_under_its_style() -> TestResult {
     let suite = Suite::new("test-nested");
     let root = suite.scenario("nested");
     root.file("styles/Team/Sub/Deep/Bar.yml", HEDGE);
-    root.file(".ctl/hakkiri.yaml", CONFIG);
+    root.file(".config/hakkiri.yaml", CONFIG);
     root.file(
         "through.test.yml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
@@ -458,7 +458,7 @@ fn a_symlinked_style_folder_is_named_by_its_link() -> TestResult {
     let suite = Suite::new("test-symlink");
     let root = suite.scenario("symlink");
     root.file("shared/TeamStyle/Foo.yml", HEDGE);
-    root.file(".ctl/hakkiri.yaml", CONFIG);
+    root.file(".config/hakkiri.yaml", CONFIG);
     fs::create_dir_all(root.path().join("styles"))?;
     symlink("../shared/TeamStyle", root.path().join("styles/Team"))?;
     root.file(
@@ -594,7 +594,7 @@ fn check_loads_the_cases_and_runs_none() -> TestResult {
         "styles/Team/Filler.yml",
         FILLER.replace("want: ''", "want: this-would-fail"),
     );
-    root.file(".ctl/hakkiri.yaml", CONFIG);
+    root.file(".config/hakkiri.yaml", CONFIG);
     root.file("a.md", "This is very good.\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 0, "{}{}", result.out, result.err);
@@ -610,7 +610,7 @@ fn a_malformed_case_in_a_rule_is_refused_at_load() -> TestResult {
         "styles/Team/Filler.yml",
         FILLER.replace("    input: It works.", "    inputs: It works."),
     );
-    root.file(".ctl/hakkiri.yaml", CONFIG);
+    root.file(".config/hakkiri.yaml", CONFIG);
     root.file("a.md", "This is very good.\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2);
@@ -688,7 +688,7 @@ fn a_project_reached_through_a_link_names_a_nested_rule_as_check_does() -> TestR
     let suite = Suite::new("test-link-root");
     let base = suite.scenario("link-root");
     base.file("real/shared/Team/Sub/Bar.yml", HEDGE);
-    base.file("real/.ctl/hakkiri.yaml", CONFIG);
+    base.file("real/.config/hakkiri.yaml", CONFIG);
     base.file(
         "real/through.test.yml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
@@ -811,7 +811,7 @@ fn a_case_in_a_format_no_extension_names_reads_as_plain_text() -> TestResult {
     let root = suite.scenario("plain");
     root.file("styles/Team/Filler.yml", FILLER_TEXT);
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '*.cfg': {styles: [Team]}\n",
     );
@@ -832,7 +832,7 @@ fn a_formats_entry_picks_the_reader_of_a_case() -> TestResult {
     let root = suite.scenario("formats");
     root.file("styles/Team/Filler.yml", FILLER);
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "formats:\n  cfg: md\npackages:\n  - path: styles\nfiles:\n  '*.cfg': {styles: [Team]}\n",
     );
@@ -857,7 +857,7 @@ fn a_case_has_the_extension_of_the_reader_a_formats_entry_picks() -> TestResult 
         "extends: existence\nmessage: \"Found '%s'.\"\nlevel: warning\nscope: text.md\ntokens: [alpha]\n",
     );
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "formats:\n  cfg: md\npackages:\n  - path: styles\nfiles:\n  '*.cfg': {styles: [Team]}\n",
     );
@@ -877,7 +877,7 @@ fn unknown_project<'a>(suite: &'a Suite, name: &str, word: &str) -> Root<'a> {
     let root = suite.scenario(name);
     root.file("styles/Team/Filler.yml", FILLER);
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         format!(
             // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "on_unknown: {word}\npackages:\n  - path: styles\nfiles:\n  '*.cfg': {{styles: [Team]}}\n"

@@ -1,5 +1,5 @@
-//! The project config, `.ctl/hakkiri.yaml`: the packages a project loads, the
-//! lowest level it reports, and the styles and rule settings of each set of
+//! The project config, `.config/hakkiri.yaml`: the packages a project loads,
+//! the lowest level it reports, and the styles and rule settings of each set of
 //! files.
 //!
 //! [`load`] reads the file once, loads every style folder of every package, and
@@ -36,7 +36,7 @@ use crate::package;
 use crate::vocabulary::{self, SETTINGS_FOLDER, Vocabulary};
 
 /// Where the config is when no flag or variable names another file.
-pub(crate) const DEFAULT: &str = ".ctl/hakkiri.yaml";
+pub(crate) const DEFAULT: &str = ".config/hakkiri.yaml";
 
 /// The most packages one chain may hold: a package the project lists, the
 /// packages it lists, and so on.
@@ -586,7 +586,7 @@ pub(crate) struct Project {
     /// What the load skipped, such as a package style folder named for a
     /// built-in style.
     pub(crate) warnings: Vec<String>,
-    /// The project root: the folder that has the `.ctl` folder of the
+    /// The project root: the folder that has the `.config` folder of the
     /// config, with symlinks resolved.
     root: PathBuf,
 }
@@ -1118,8 +1118,8 @@ struct Held {
     rule: Unrunnable,
 }
 
-/// The folder that has the `.ctl` folder of the config file `config`, or the
-/// folder of `config` when it is not in a `.ctl` folder, with symlinks
+/// The folder that has the `.config` folder of the config file `config`, or the
+/// folder of `config` when it is not in a `.config` folder, with symlinks
 /// resolved.
 fn project_root(config: &Path) -> io::Result<PathBuf> {
     let real = fs::canonicalize(config)?;
@@ -1127,7 +1127,7 @@ fn project_root(config: &Path) -> io::Result<PathBuf> {
         .parent()
         .ok_or_else(|| io::Error::other("the config file has no folder"))?;
     let root = match folder.file_name() {
-        Some(name) if name == ".ctl" => folder.parent().unwrap_or(folder),
+        Some(name) if name == ".config" => folder.parent().unwrap_or(folder),
         _ => folder,
     };
     Ok(root.to_path_buf())
@@ -1258,7 +1258,7 @@ impl<'a> Walk<'a> {
     /// parent, when `styles` is named `styles`.
     ///
     /// The project's own config is not a package's.
-    /// Its `.ctl` folder sits in the project root.
+    /// Its `.config` folder sits in the project root.
     /// So a parent that is the project root, or contains it, is no package top.
     fn top_of(&self, styles: &Path) -> Option<PathBuf> {
         let top = styles.parent()?;
@@ -1329,7 +1329,7 @@ impl<'a> Walk<'a> {
 /// package pinned by `url` is fetched into `cache_dir`, or into the per-user
 /// cache folder when there is none, unless that folder already contains it.
 ///
-/// A package whose top folder has `.ctl/hakkiri.yaml` ships settings in the
+/// A package whose top folder has `.config/hakkiri.yaml` ships settings in the
 /// format of the config.
 /// They rank below the project's at equal specificity.
 /// The packages that file lists are fetched as the project's are.

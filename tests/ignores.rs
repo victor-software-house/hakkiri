@@ -2,7 +2,7 @@
 //!
 //! `tests/fixtures/ignores` contains one package of seven rules (`styles`),
 //! nine text files (`text`, with `.fixture` after the extension), and ten
-//! configs for each tool: `vale/<name>.ini` and `.ctl/<name>.yaml`.
+//! configs for each tool: `vale/<name>.ini` and `.config/<name>.yaml`.
 //!
 //! `vale.tsv` has one row for each alert Vale gave on the files under each
 //! config.
@@ -164,9 +164,9 @@ fn every_config_gives_the_alerts_vale_gives() -> TestResult {
     let root = suite.scenario("parity");
     copy_into(&root, &fixture().join("styles"), Path::new("styles"))?;
     copy_into(&root, &fixture().join("text"), Path::new("text"))?;
-    copy_into(&root, &fixture().join(".ctl"), Path::new(".ctl"))?;
+    copy_into(&root, &fixture().join(".config"), Path::new(".config"))?;
     for name in CONFIGS {
-        let config = format!(".ctl/{name}.yaml");
+        let config = format!(".config/{name}.yaml");
         let result = run(
             root.path(),
             &["check", "--config", &config, "--format", "json", "text"],
@@ -212,7 +212,7 @@ fn small<'a>(suite: &'a Suite, name: &str, config: &str) -> Root<'a> {
     let root = suite.scenario(name);
     root.file("styles/Team/Filler.yml", FILLER);
     root.file("styles/Team/Plain.yml", PLAIN);
-    root.file(".ctl/hakkiri.yaml", config);
+    root.file(".config/hakkiri.yaml", config);
     root.file("a.md", "This is very good.\n");
     root
 }
@@ -311,7 +311,7 @@ fn a_packages_ignores_and_the_projects_add_up() -> TestResult {
     root.file("pkg/styles/Team/Filler.yml", FILLER);
     root.file("pkg/styles/Team/Plain.yml", PLAIN);
     root.file(
-        "pkg/.ctl/hakkiri.yaml",
+        "pkg/.config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "files:\n  '*.md':\n    token_ignores: ['(very)']\n",
     );
@@ -349,7 +349,7 @@ fn a_code_span_after_a_block_with_no_group_is_placed_where_it_is() -> TestResult
     let root = suite.scenario("no-group");
     root.file("styles/Team/Code.yml", CODE);
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Team]\n    block_ignores: ['(?s)BEGIN.*?END']\n",
     );

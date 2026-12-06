@@ -2,7 +2,7 @@
 //!
 //! `tests/fixtures/vocabularies` contains one package of rules and vocabularies
 //! (`styles`), eight Markdown files (`text`, with `.fixture` after `.md`), and
-//! five configs for each tool: `vale/<name>.ini` and `.ctl/<name>.yaml`.
+//! five configs for each tool: `vale/<name>.ini` and `.config/<name>.yaml`.
 //!
 //! `vale.tsv` has one row for each alert Vale gave on the files under each
 //! config.
@@ -130,9 +130,9 @@ fn rows_of(out: &str) -> Result<BTreeSet<Row>, Box<dyn Error>> {
 fn every_config_gives_the_alerts_vale_gives() -> TestResult {
     let suite = Suite::new("vocabularies-parity");
     let root = project(&suite, "parity")?;
-    copy_into(&root, &fixture().join(".ctl"), Path::new(".ctl"))?;
+    copy_into(&root, &fixture().join(".config"), Path::new(".config"))?;
     for name in CONFIGS {
-        let config = format!(".ctl/{name}.yaml");
+        let config = format!(".config/{name}.yaml");
         let result = run(
             root.path(),
             &["check", "--config", &config, "--format", "json", "text"],
@@ -166,7 +166,7 @@ fn small<'a>(
 ) -> Result<Root<'a>, Box<dyn Error>> {
     let root = project(suite, name)?;
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         format!("packages:\n  - path: styles\n{top}files:\n  'text/*.md': {{styles: [Team]}}\n"),
     );
@@ -201,7 +201,7 @@ fn two_packages_that_hold_one_vocabulary_are_refused() -> TestResult {
         );
     }
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: one\n  - path: two\nvocab: [Team]\n",
     );
@@ -227,7 +227,7 @@ fn a_term_that_is_not_a_pattern_names_its_file_and_line() -> TestResult {
         "GitHub\n\nC(\n",
     );
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nvocab: [Team]\n",
     );
@@ -260,7 +260,7 @@ fn the_lists_of_a_vocabulary_are_read_as_vale_reads_them() -> TestResult {
         "extends: existence\nmessage: \"Remove '%s'.\"\nlevel: warning\ntokens: [Alpha, Beta, Gamma, padded]\n",
     );
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nvocab: [Team]\nfiles:\n  '*.md': {styles: [Team]}\n",
     );
@@ -285,7 +285,7 @@ fn a_vocab_that_is_not_a_list_is_an_error() -> TestResult {
     );
     let glob = project(&suite, "glob")?;
     glob.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  'text/*.md':\n    styles: [Team]\n    vocab: Team\n",
     );
@@ -360,7 +360,7 @@ fn a_bad_top_level_vocab_is_placed_on_its_own_line() -> TestResult {
     let suite = Suite::new("vocabularies-line");
     let root = project(&suite, "line")?;
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  'text/*.md':\n    styles: [Team]\n    vocab: [Team]\nvocab: [Team, Nope]\n",
     );
@@ -391,7 +391,7 @@ fn unaccepted(
         "extends: spelling\nmessage: \"Did you really mean '%s'?\"\nlevel: error\n",
     );
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nvocab: [Team]\nfiles:\n  '*.md': {styles: [Team]}\n",
     );
@@ -426,7 +426,7 @@ fn an_unknown_vocabulary_of_a_glob_names_the_line_of_that_name() -> TestResult {
     let suite = Suite::new("vocabularies-later-name");
     let root = project(&suite, "later-name")?;
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  'text/*.md':\n    styles: [Team]\n    vocab:\n      - Team\n      - Nope\n",
     );

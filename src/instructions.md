@@ -2,7 +2,7 @@
 
 `hakkiri check` lints Markdown, MDX and source comments.
 It reads the comments of Rust, TypeScript, JavaScript, Go, Swift, YAML, TOML and Shell files.
-The project config, `.ctl/hakkiri.yaml`, sets which rules run on which files, and `hakkiri test` runs the test cases of rule files.
+The project config, `.config/hakkiri.yaml`, sets which rules run on which files, and `hakkiri test` runs the test cases of rule files.
 `hakkiri instructions` and `--help` are the contract of the installed version.
 
 ## Commands
@@ -233,8 +233,8 @@ files:
 
 ### Config file and root
 
-The config is `.ctl/hakkiri.yaml` in the current directory, or the file given by `--config`.
-Every `path` and glob is relative to the project root, the folder that contains `.ctl`.
+The config is `.config/hakkiri.yaml` in the current directory, or the file given by `--config`.
+Every `path` and glob is relative to the project root, the folder that contains `.config`.
 
 A file outside the root matches no glob, and a path given outside the root draws a warning on standard error.
 When no path lies under the root, the run exits 2.
@@ -410,7 +410,7 @@ A dictionary that cannot load fails no run of a config that does none of these.
 
 ### Package settings
 
-A package may ship `.ctl/hakkiri.yaml` in its top folder, in the format of the config.
+A package may ship `.config/hakkiri.yaml` in its top folder, in the format of the config.
 The top folder is the folder that contains `styles`.
 
 For a `path` entry that points to a folder called `styles`, the top is the parent of that folder.

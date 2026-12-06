@@ -3,8 +3,8 @@ name: hakkiri
 description: >-
   Run the hakkiri prose linter on Markdown, MDX
   and source comments: hakkiri check, hakkiri test, the project config
-  .ctl/hakkiri.yaml, rule packages, rule test cases, alert levels and exit
-  codes; use it when a repository has .ctl/hakkiri.yaml, when a lint:prose
+  .config/hakkiri.yaml, rule packages, rule test cases, alert levels and exit
+  codes; use it when a repository has .config/hakkiri.yaml, when a lint:prose
   task or a pre-commit hook runs hakkiri, or when the user mentions hakkiri,
   prose lint alerts or ProseStyle.
 license: AGPL-3.0-or-later
@@ -14,7 +14,7 @@ compatibility: Requires a hakkiri binary on the path.
 
 # hakkiri
 
-`hakkiri check` lints Markdown, MDX and source comments under `.ctl/hakkiri.yaml`.
+`hakkiri check` lints Markdown, MDX and source comments under `.config/hakkiri.yaml`.
 It reads the comments of Rust, TypeScript, JavaScript, Go, Swift, YAML, TOML and Shell files.
 `hakkiri test` runs the test cases of rule files.
 `hakkiri instructions` and `--help` are the contract of the installed version, and this skill is the workflow, without the whole grammar.
@@ -151,7 +151,7 @@ The project may force it with `!override`.
 | Flag | Variable | Meaning |
 |:--|:--|:--|
 | `--cache-dir` | `HAKKIRI_CACHE_DIR` | The folder that keeps fetched packages, the per-user cache folder `hakkiri` by default |
-| `--config` | `HAKKIRI_CONFIG` | The config file, `.ctl/hakkiri.yaml` by default |
+| `--config` | `HAKKIRI_CONFIG` | The config file, `.config/hakkiri.yaml` by default |
 | `--coverage` | `HAKKIRI_COVERAGE` | With `test`, fail when a rule flags nothing in any case |
 | `--fail-level` | `HAKKIRI_FAIL_LEVEL` | The lowest level that exits 1: `suggestion`, `warning` or `error` |
 | `--gitignore` | `HAKKIRI_GITIGNORE` | `true`, the default, or `false` to read what git ignores; `--no-gitignore` is the same as `--gitignore=false` and has no variable |
@@ -182,7 +182,7 @@ Fix the config first, because no file was linted.
 - A message about a line under `params` means a rule's parameter is wrong.
   The field is not one a parameter sets, or the rule's check does not define it.
   Or its value is of the wrong kind, a flag is not `true` or `false`, or the rule does not exist.
-- A message about `<package>/.ctl/hakkiri.yaml` means a package ships settings with that fault.
+- A message about `<package>/.config/hakkiri.yaml` means a package ships settings with that fault.
   Ask the package's owner, or pin another version of it.
 - A message about `!override` or another tag means the tag is in a package's file, or is not `!override`.
   Only the project's config forces a value.

@@ -38,7 +38,7 @@ It SHALL lint a file once, however many of the paths it is given reach that file
 
 #### Scenario: A walk from another folder
 
-- **WHEN** `HAKKIRI_CONFIG=../.ctl/hakkiri.yaml hakkiri check ..` runs in `other/` and the package folder `styles/` contains `Team/notes.md`
+- **WHEN** `HAKKIRI_CONFIG=../.config/hakkiri.yaml hakkiri check ..` runs in `other/` and the package folder `styles/` contains `Team/notes.md`
 - **THEN** hakkiri lints `docs/a.md` and not `styles/Team/notes.md`
 
 ### Requirement: A file that fails does not stop the run
@@ -110,7 +110,7 @@ It SHALL see only the alerts that the config's `level` leaves in.
 
 #### Scenario: A broken config
 
-- **WHEN** `.ctl/hakkiri.yaml` contains an unknown key
+- **WHEN** `.config/hakkiri.yaml` contains an unknown key
 - **THEN** hakkiri lints no file, prints the error with its line to stderr, and exits 2
 
 ### Requirement: Every flag has a variable

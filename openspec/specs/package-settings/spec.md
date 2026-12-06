@@ -19,22 +19,22 @@ A package with no top folder, and the project's own config, SHALL be no package'
 
 #### Scenario: A fetched package
 
-- **WHEN** a package pinned by `url` and `sha256` contains `Pkg/.ctl/hakkiri.yaml` beside `Pkg/styles`
+- **WHEN** a package pinned by `url` and `sha256` contains `Pkg/.config/hakkiri.yaml` beside `Pkg/styles`
 - **THEN** hakkiri reads it from the cache folder of the hash, with no further download
 
 #### Scenario: Styles in the project root
 
-- **WHEN** the project config at `.ctl/hakkiri.yaml` lists `path: styles`, a folder in the project root
-- **THEN** hakkiri reads no settings from the root's `.ctl/hakkiri.yaml`, which is the project's own
+- **WHEN** the project config at `.config/hakkiri.yaml` lists `path: styles`, a folder in the project root
+- **THEN** hakkiri reads no settings from the root's `.config/hakkiri.yaml`, which is the project's own
 
 #### Scenario: Another config in the root
 
-- **WHEN** `--config cfg.yaml` points to a config in the project root that lists `path: styles`, and the root contains a `.ctl/hakkiri.yaml` with an unknown key
-- **THEN** hakkiri reads that `.ctl/hakkiri.yaml` as nothing, and reports no error for it
+- **WHEN** `--config cfg.yaml` points to a config in the project root that lists `path: styles`, and the root contains a `.config/hakkiri.yaml` with an unknown key
+- **THEN** hakkiri reads that `.config/hakkiri.yaml` as nothing, and reports no error for it
 
 #### Scenario: A folder not called styles
 
-- **WHEN** a config lists `path: pkg/rules` and `pkg` contains a `.ctl/hakkiri.yaml`
+- **WHEN** a config lists `path: pkg/rules` and `pkg` contains a `.config/hakkiri.yaml`
 - **THEN** hakkiri reads no settings from it
 
 ### Requirement: A package may list packages
@@ -48,7 +48,7 @@ The packages a package lists SHALL come before it, in the order written.
 
 #### Scenario: A nested package
 
-- **WHEN** a package's `.ctl/hakkiri.yaml` contains `packages: [{url: https://x.example/base.zip, sha256: <hash>}]` and the zip contains `styles/Base/Filler.yml`
+- **WHEN** a package's `.config/hakkiri.yaml` contains `packages: [{url: https://x.example/base.zip, sha256: <hash>}]` and the zip contains `styles/Base/Filler.yml`
 - **THEN** hakkiri fetches and caches `base.zip` as for a project entry, and a glob that lists `Base` runs `Base.Filler`
 
 #### Scenario: A nested path
@@ -112,7 +112,7 @@ A name that no package or two packages contain SHALL be an error on its line in 
 
 #### Scenario: A name no package contains
 
-- **WHEN** a package's `.ctl/hakkiri.yaml` contains `vocab: [Nope]` on line 1 and no loaded package contains `config/vocabularies/Nope`
+- **WHEN** a package's `.config/hakkiri.yaml` contains `vocab: [Nope]` on line 1 and no loaded package contains `config/vocabularies/Nope`
 - **THEN** hakkiri reports an error that shows `Nope`, line 1 and the package, and exits 2
 
 ### Requirement: A package's settings do not set the run options
@@ -122,8 +122,8 @@ A file that does SHALL be an error that gives the key, its line and the package.
 
 #### Scenario: A package sets all three
 
-- **WHEN** a package's `.ctl/hakkiri.yaml` contains `gitignore: false` on line 2, `fail_level: warning` on line 3 and `on_unmatched: error` on line 4
-- **THEN** hakkiri reports an error for each, such as `pkg/.ctl/hakkiri.yaml: line 2: gitignore: belongs to the project's config`, and exits 2
+- **WHEN** a package's `.config/hakkiri.yaml` contains `gitignore: false` on line 2, `fail_level: warning` on line 3 and `on_unmatched: error` on line 4
+- **THEN** hakkiri reports an error for each, such as `pkg/.config/hakkiri.yaml: line 2: gitignore: belongs to the project's config`, and exits 2
 
 ### Requirement: A package's settings contain formats and not on_unknown
 
@@ -139,4 +139,4 @@ It SHALL NOT contain `on_unknown`, and a file that does SHALL be an error that s
 #### Scenario: A package sets on_unknown
 
 - **WHEN** a package's file contains `on_unknown: warn` on line 5
-- **THEN** hakkiri reports `pkg/.ctl/hakkiri.yaml: line 5: on_unknown: belongs to the project's config` and exits 2
+- **THEN** hakkiri reports `pkg/.config/hakkiri.yaml: line 5: on_unknown: belongs to the project's config` and exits 2

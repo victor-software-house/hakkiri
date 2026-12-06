@@ -1,7 +1,7 @@
 //! A package's settings file: the scenarios of the package-settings change.
 //!
-//! A package folder that has `.ctl/hakkiri.yaml` ships settings in the format
-//! of the project config.
+//! A package folder that has `.config/hakkiri.yaml` ships settings in the
+//! format of the project config.
 //! Each test writes a project in a temporary directory and runs the binary
 //! there.
 //!
@@ -48,12 +48,12 @@ fn very(file: &str, level: &str) -> String {
 
 /// A project of one text file, `a.md`, whose config is `config`.
 /// It has the style `Team` in the package `pkg` and the style `Other` in `own`.
-/// Each is a `styles` folder beside the `.ctl` folder of its settings.
+/// Each is a `styles` folder beside the `.config` folder of its settings.
 fn project<'a>(suite: &'a Suite, name: &str, config: &str) -> Root<'a> {
     let root = suite.scenario(name);
     root.file("pkg/styles/Team/Filler.yml", FILLER);
     root.file("own/styles/Other/Plain.yml", PLAIN);
-    root.file(".ctl/hakkiri.yaml", config);
+    root.file(".config/hakkiri.yaml", config);
     root.file("a.md", TEXT);
     root
 }
@@ -84,7 +84,7 @@ fn a_package_turns_a_style_on() -> TestResult {
     // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let root = project(&suite, "on", "packages:\n  - path: pkg/styles\n");
     root.file(
-        "pkg/.ctl/hakkiri.yaml",
+        "pkg/.config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "files:\n  '*.md': {styles: [Team]}\n",
     );
@@ -118,7 +118,7 @@ fn the_project_turns_off_a_rule_a_package_runs() -> TestResult {
         "packages:\n  - path: pkg/styles\nfiles:\n  'a.md': {Team.Filler: off}\n",
     );
     root.file(
-        "pkg/.ctl/hakkiri.yaml",
+        "pkg/.config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "files:\n  '*.md': {styles: [Team], Team.Filler: warning}\n",
     );
@@ -140,7 +140,7 @@ fn a_rule_a_package_ships_off_stays_off_until_the_project_turns_it_on() -> TestR
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: pkg/styles\nfiles:\n  '*.md': {styles: [Team]}\n",
     );
-    root.file("pkg/.ctl/hakkiri.yaml", settings);
+    root.file("pkg/.config/hakkiri.yaml", settings);
     let (code, lines, err) = check(&root)?;
     assert_eq!(code, 0, "{err}");
     assert!(
@@ -154,7 +154,7 @@ fn a_rule_a_package_ships_off_stays_off_until_the_project_turns_it_on() -> TestR
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: pkg/styles\nfiles:\n  '*.md': {styles: [Team], Team.Filler: on}\n",
     );
-    root.file("pkg/.ctl/hakkiri.yaml", settings);
+    root.file("pkg/.config/hakkiri.yaml", settings);
     let (code, lines, err) = check(&root)?;
     assert_eq!(code, 0, "{err}");
     assert_eq!(lines, [very("a.md", "warning"), "1 alert in 1 file".into()]);
@@ -169,7 +169,7 @@ fn the_projects_level_wins_and_the_packages_applies_when_the_project_has_none() 
 
     // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let root = project(&suite, "package", "packages:\n  - path: pkg/styles\n");
-    root.file("pkg/.ctl/hakkiri.yaml", settings);
+    root.file("pkg/.config/hakkiri.yaml", settings);
     let (code, lines, err) = check(&root)?;
     assert_eq!(code, 0, "{err}");
     assert!(
@@ -183,7 +183,7 @@ fn the_projects_level_wins_and_the_packages_applies_when_the_project_has_none() 
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "level: suggestion\npackages:\n  - path: pkg/styles\n",
     );
-    root.file("pkg/.ctl/hakkiri.yaml", settings);
+    root.file("pkg/.config/hakkiri.yaml", settings);
     let (_, lines, err) = check(&root)?;
     assert_eq!(
         lines,
@@ -211,12 +211,12 @@ fn a_later_package_wins_over_an_earlier_one() -> TestResult {
         root.file("a/styles/.keep", "");
         root.file("b/styles/.keep", "");
         root.file(
-            "a/.ctl/hakkiri.yaml",
+            "a/.config/hakkiri.yaml",
             // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "files:\n  '*.md': {Team.Filler: error}\n",
         );
         root.file(
-            "b/.ctl/hakkiri.yaml",
+            "b/.config/hakkiri.yaml",
             // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "files:\n  '*.md': {Team.Filler: suggestion}\n",
         );
@@ -248,7 +248,7 @@ fn styles_add_up_under_the_same_glob_and_replace_under_another() -> TestResult {
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: pkg/styles\n  - path: own/styles\nfiles:\n  '*.md': {styles: [Other]}\n",
     );
-    root.file("pkg/.ctl/hakkiri.yaml", settings);
+    root.file("pkg/.config/hakkiri.yaml", settings);
     let (_, lines, err) = check(&root)?;
     assert_eq!(lines, both, "{err}");
 
@@ -259,7 +259,7 @@ fn styles_add_up_under_the_same_glob_and_replace_under_another() -> TestResult {
         "packages:\n  - path: pkg/styles\n  - path: own/styles\nfiles:\n  'docs/*.md': {styles: [Other]}\n",
     );
     root.file(
-        "pkg/.ctl/hakkiri.yaml",
+        "pkg/.config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "files:\n  '*.md': {styles: [Team], Team.Filler: error}\n",
     );
@@ -282,7 +282,7 @@ fn styles_add_up_under_the_same_glob_and_replace_under_another() -> TestResult {
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: pkg/styles\n  - path: own/styles\nfiles:\n  '*.md': {styles: []}\n",
     );
-    root.file("pkg/.ctl/hakkiri.yaml", settings);
+    root.file("pkg/.config/hakkiri.yaml", settings);
     let (_, lines, err) = check(&root)?;
     assert!(
         lines.iter().all(|line| !line.contains("Team.")),
@@ -301,7 +301,7 @@ fn at_equal_specificity_the_project_beats_a_package() -> TestResult {
         "packages:\n  - path: pkg/styles\nfiles:\n  '*.md': {Team.Filler: warning}\n",
     );
     root.file(
-        "pkg/.ctl/hakkiri.yaml",
+        "pkg/.config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "files:\n  '*.md': {Team.Filler: error}\n",
     );
@@ -321,7 +321,7 @@ fn a_skip_list_with_alternatives_ranks_as_the_alternative_that_matches() -> Test
         "packages:\n  - path: pkg/styles\nfiles:\n  '{CHANGELOG.md,notes/**}': {styles: []}\n",
     );
     root.file(
-        "pkg/.ctl/hakkiri.yaml",
+        "pkg/.config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "files:\n  '*.{md,mdx,rs}': {styles: [Team]}\n",
     );
@@ -343,7 +343,7 @@ fn a_forced_level_beats_a_more_specific_off() -> TestResult {
         "packages:\n  - path: pkg/styles\nfiles:\n  '*.md': {Team.Filler: !override error}\n",
     );
     root.file(
-        "pkg/.ctl/hakkiri.yaml",
+        "pkg/.config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "files:\n  'docs/**/*.md': {Team.Filler: off}\n",
     );
@@ -367,15 +367,15 @@ fn a_package_that_forces_a_value_is_an_error_naming_its_line() -> TestResult {
     // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let root = project(&suite, "forces", "packages:\n  - path: pkg/styles\n");
     root.file(
-        "pkg/.ctl/hakkiri.yaml",
+        "pkg/.config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "code_span_size: !override 0\nfiles:\n  '*.md':\n    Team.Filler: !override off\n",
     );
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
     for expected in [
-        "failed pkg/.ctl/hakkiri.yaml: line 1: code_span_size: `!override` is not allowed in a package's settings",
-        "failed pkg/.ctl/hakkiri.yaml: line 4: Team.Filler: `!override` is not allowed in a package's settings",
+        "failed pkg/.config/hakkiri.yaml: line 1: code_span_size: `!override` is not allowed in a package's settings",
+        "failed pkg/.config/hakkiri.yaml: line 4: Team.Filler: `!override` is not allowed in a package's settings",
     ] {
         assert!(result.err.contains(expected), "{expected}: {}", result.err);
     }
@@ -394,8 +394,8 @@ fn a_tag_other_than_override_is_an_error_naming_its_line() -> TestResult {
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
     for expected in [
-        "failed .ctl/hakkiri.yaml: line 3: code_span_size: `!important` is not a tag hakkiri reads",
-        "failed .ctl/hakkiri.yaml: line 6: Team.Filler: `!important` is not a tag hakkiri reads",
+        "failed .config/hakkiri.yaml: line 3: code_span_size: `!important` is not a tag hakkiri reads",
+        "failed .config/hakkiri.yaml: line 6: Team.Filler: `!important` is not a tag hakkiri reads",
     ] {
         assert!(result.err.contains(expected), "{expected}: {}", result.err);
     }
@@ -412,7 +412,7 @@ fn ignoring<'a>(suite: &'a Suite, name: &str, files: &str) -> Root<'a> {
         &format!("packages:\n  - path: pkg/styles\n  - path: own/styles\nfiles:\n{files}"),
     );
     root.file(
-        "pkg/.ctl/hakkiri.yaml",
+        "pkg/.config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "files:\n  '*.md':\n    styles: [Team, Other]\n    token_ignores: ['(very)']\n",
     );
@@ -473,7 +473,7 @@ fn the_vocabularies_of_a_package_and_the_project_add_up() -> TestResult {
         root.file("pkg/styles/Team/Filler.yml", TERMS);
         root.file("pkg/styles/config/vocabularies/Docs/accept.txt", "GitHub\n");
         root.file(
-            "pkg/.ctl/hakkiri.yaml",
+            "pkg/.config/hakkiri.yaml",
             // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "vocab: [Docs]\nfiles:\n  '*.md': {styles: [Team]}\n",
         );
@@ -534,7 +534,7 @@ fn an_empty_vocab_list_drops_the_names_of_the_packages() -> TestResult {
         root.file("pkg/styles/Team/Filler.yml", TERMS);
         root.file("pkg/styles/config/vocabularies/Docs/accept.txt", "GitHub\n");
         root.file(
-            "pkg/.ctl/hakkiri.yaml",
+            "pkg/.config/hakkiri.yaml",
             // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "vocab: [Docs]\nfiles:\n  '*.md': {styles: [Team]}\n",
         );
@@ -562,12 +562,12 @@ fn a_later_package_can_clear_the_vocabularies_of_an_earlier_one() -> TestResult 
     root.file("pkg/styles/Team/Filler.yml", TERMS);
     root.file("pkg/styles/config/vocabularies/Docs/accept.txt", "GitHub\n");
     root.file(
-        "pkg/.ctl/hakkiri.yaml",
+        "pkg/.config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "vocab: [Docs]\nfiles:\n  '*.md': {styles: [Team]}\n",
     );
     root.file("later/styles/.keep", "");
-    root.file("later/.ctl/hakkiri.yaml", "vocab: []\n");
+    root.file("later/.config/hakkiri.yaml", "vocab: []\n");
     root.file("a.md", "Use GitHub here.\n");
     let (code, lines, err) = check(&root)?;
     assert_eq!(code, 0, "{err}");
@@ -592,7 +592,7 @@ fn an_empty_vocab_in_a_glob_clears_only_the_lists_of_the_same_glob_text() -> Tes
             "Kubernetes\n",
         );
         root.file(
-            "pkg/.ctl/hakkiri.yaml",
+            "pkg/.config/hakkiri.yaml",
             // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "files:\n  '*.md':\n    styles: [Team]\n    vocab: [Docs]\n  'a.md':\n    vocab: [Own]\n",
         );
@@ -647,12 +647,12 @@ fn a_vocabulary_a_package_names_that_no_package_holds_is_an_error() -> TestResul
     let suite = Suite::new("package-settings-vocab-unknown");
     // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let root = project(&suite, "unknown", "packages:\n  - path: pkg/styles\n");
-    root.file("pkg/.ctl/hakkiri.yaml", "vocab: [Nope]\n");
+    root.file("pkg/.config/hakkiri.yaml", "vocab: [Nope]\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
     assert!(
         result.err.contains(
-            "failed pkg/.ctl/hakkiri.yaml: line 1: vocab[0]: `Nope` is not a vocabulary in any package"
+            "failed pkg/.config/hakkiri.yaml: line 1: vocab[0]: `Nope` is not a vocabulary in any package"
         ),
         "{}",
         result.err
@@ -666,7 +666,7 @@ fn a_key_hakkiri_does_not_define_in_a_package_file_names_the_line_and_the_packag
     // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let root = project(&suite, "unknown", "packages:\n  - path: pkg/styles\n");
     root.file(
-        "pkg/.ctl/hakkiri.yaml",
+        "pkg/.config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "level: warning\nMinAlertLevel: warning\n",
     );
@@ -675,7 +675,7 @@ fn a_key_hakkiri_does_not_define_in_a_package_file_names_the_line_and_the_packag
     assert!(
         result
             .err
-            .contains("failed pkg/.ctl/hakkiri.yaml: line 2: unknown field `MinAlertLevel`"),
+            .contains("failed pkg/.config/hakkiri.yaml: line 2: unknown field `MinAlertLevel`"),
         "{}",
         result.err
     );
@@ -688,7 +688,7 @@ fn a_rule_setting_in_a_package_file_that_names_no_rule_is_an_error() -> TestResu
     // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let root = project(&suite, "norule", "packages:\n  - path: pkg/styles\n");
     root.file(
-        "pkg/.ctl/hakkiri.yaml",
+        "pkg/.config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "files:\n  '*.md':\n    styles: [Team]\n    Team.Nope: warning\n",
     );
@@ -697,7 +697,7 @@ fn a_rule_setting_in_a_package_file_that_names_no_rule_is_an_error() -> TestResu
     assert!(
         result
             .err
-            .contains("failed pkg/.ctl/hakkiri.yaml: line 4: Team.Nope: is not a rule in any style the config loads"),
+            .contains("failed pkg/.config/hakkiri.yaml: line 4: Team.Nope: is not a rule in any style the config loads"),
         "{}",
         result.err
     );
@@ -710,12 +710,12 @@ fn a_package_that_lists_a_path_is_an_error() -> TestResult {
     // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let root = project(&suite, "nested", "packages:\n  - path: pkg/styles\n");
     // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
-    root.file("pkg/.ctl/hakkiri.yaml", "packages:\n  - path: ../own\n");
+    root.file("pkg/.config/hakkiri.yaml", "packages:\n  - path: ../own\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
     assert!(
         result.err.contains(
-            "failed pkg/.ctl/hakkiri.yaml: line 2: path: is not allowed in a package's settings"
+            "failed pkg/.config/hakkiri.yaml: line 2: path: is not allowed in a package's settings"
         ),
         "{}",
         result.err
@@ -729,7 +729,7 @@ fn the_project_config_is_not_a_package_top_when_the_styles_sit_in_the_root() -> 
     let root = suite.scenario("self");
     root.file("styles/Team/Filler.yml", FILLER);
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Team]}\n",
     );
@@ -750,7 +750,7 @@ fn another_config_in_the_root_is_not_a_package_top_either() -> TestResult {
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Team]}\n",
     );
-    root.file(".ctl/hakkiri.yaml", "NotAKey: 1\n");
+    root.file(".config/hakkiri.yaml", "NotAKey: 1\n");
     root.file("a.md", TEXT);
     let result = run(root.path(), &["check", "--config", "cfg.yaml"], &[])?;
     assert_eq!(result.code, 0, "{}{}", result.out, result.err);
@@ -766,9 +766,9 @@ fn a_styles_folder_with_another_name_has_no_top() -> TestResult {
     let suite = Suite::new("package-settings-name");
     let root = suite.scenario("name");
     root.file("pkg/rules/Team/Filler.yml", FILLER);
-    root.file("pkg/.ctl/hakkiri.yaml", "NotAKey: 1\n");
+    root.file("pkg/.config/hakkiri.yaml", "NotAKey: 1\n");
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: pkg/rules\nfiles:\n  '*.md': {styles: [Team]}\n",
     );
@@ -922,7 +922,7 @@ fn check_cached(suite: &Suite, root: &Root<'_>, name: &str) -> Result<common::Ru
 fn listing<'a>(suite: &'a Suite, name: &str, entries: &[&str]) -> Root<'a> {
     let root = suite.scenario(name);
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         format!("packages:\n{}", indented(entries)),
     );
@@ -937,7 +937,7 @@ fn a_package_a_package_lists_is_fetched_and_its_styles_run() -> TestResult {
     let base = serve(&server, "/base.zip", &[("styles/Team/Filler.yml", FILLER)])?;
     // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let settings = format!("packages:\n  {base}\nfiles:\n  '*.md': {{styles: [Team]}}\n");
-    let top = serve(&server, "/top.zip", &[(".ctl/hakkiri.yaml", &settings)])?;
+    let top = serve(&server, "/top.zip", &[(".config/hakkiri.yaml", &settings)])?;
     let root = listing(&suite, "project", &[&top]);
     let result = check_cached(&suite, &root, "cache")?;
     assert_eq!(result.code, 0, "{}{}", result.out, result.err);
@@ -958,7 +958,7 @@ fn the_settings_of_a_package_override_those_of_the_packages_it_lists() -> TestRe
         &[
             ("styles/Team/Filler.yml", FILLER),
             (
-                ".ctl/hakkiri.yaml",
+                ".config/hakkiri.yaml",
                 // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
                 "files:\n  '*.md': {styles: [Team], Team.Filler: error}\n",
             ),
@@ -966,7 +966,7 @@ fn the_settings_of_a_package_override_those_of_the_packages_it_lists() -> TestRe
     )?;
     // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let settings = format!("packages:\n  {base}\nfiles:\n  '*.md': {{Team.Filler: suggestion}}\n");
-    let top = serve(&server, "/top.zip", &[(".ctl/hakkiri.yaml", &settings)])?;
+    let top = serve(&server, "/top.zip", &[(".config/hakkiri.yaml", &settings)])?;
     let root = listing(&suite, "project", &[&top]);
     let result = check_cached(&suite, &root, "cache")?;
     assert_eq!(result.code, 0, "{}{}", result.out, result.err);
@@ -986,13 +986,16 @@ fn a_package_named_twice_loads_once() -> TestResult {
         "/base.zip",
         &[
             ("styles/Team/Filler.yml", FILLER),
-            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
-            (".ctl/hakkiri.yaml", "files:\n  '*.md': {styles: [Team]}\n"),
+            (
+                ".config/hakkiri.yaml",
+                // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+                "files:\n  '*.md': {styles: [Team]}\n",
+            ),
         ],
     )?;
     // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let settings = format!("packages:\n  {base}\n");
-    let top = serve(&server, "/top.zip", &[(".ctl/hakkiri.yaml", &settings)])?;
+    let top = serve(&server, "/top.zip", &[(".config/hakkiri.yaml", &settings)])?;
     let root = listing(&suite, "project", &[&base, &top]);
     let result = check_cached(&suite, &root, "cache")?;
     assert_eq!(result.code, 0, "{}{}", result.out, result.err);
@@ -1017,8 +1020,11 @@ fn chain<'a>(
         &format!("/p{length}.zip"),
         &[
             ("styles/Team/Filler.yml", FILLER),
-            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
-            (".ctl/hakkiri.yaml", "files:\n  '*.md': {styles: [Team]}\n"),
+            (
+                ".config/hakkiri.yaml",
+                // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+                "files:\n  '*.md': {styles: [Team]}\n",
+            ),
         ],
     )?;
     for index in (1..length).rev() {
@@ -1027,7 +1033,7 @@ fn chain<'a>(
         next = serve(
             server,
             &format!("/p{index}.zip"),
-            &[(".ctl/hakkiri.yaml", &settings)],
+            &[(".config/hakkiri.yaml", &settings)],
         )?;
     }
     Ok(listing(suite, name, &[&next]))
@@ -1070,7 +1076,7 @@ fn a_package_that_sets_a_run_option_is_an_error() -> TestResult {
     // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let root = project(&suite, "run-options", "packages:\n  - path: pkg/styles\n");
     root.file(
-        "pkg/.ctl/hakkiri.yaml",
+        "pkg/.config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "files: {}\ngitignore: false\nfail_level: warning\non_unmatched: error\non_unknown: warn\n",
     );
@@ -1083,7 +1089,7 @@ fn a_package_that_sets_a_run_option_is_an_error() -> TestResult {
         (5, "on_unknown"),
     ] {
         let want = format!(
-            "failed pkg/.ctl/hakkiri.yaml: line {line}: {key}: belongs to the project's config"
+            "failed pkg/.config/hakkiri.yaml: line {line}: {key}: belongs to the project's config"
         );
         assert!(result.err.contains(&want), "{}", result.err);
     }
@@ -1096,7 +1102,7 @@ fn a_package_maps_extensions_and_the_project_overrides_it() -> TestResult {
     // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let root = project(&suite, "formats", "packages:\n  - path: pkg/styles\n");
     root.file(
-        "pkg/.ctl/hakkiri.yaml",
+        "pkg/.config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "formats:\n  txt: md\nfiles:\n  '*': {styles: [Team]}\n",
     );
@@ -1109,7 +1115,7 @@ fn a_package_maps_extensions_and_the_project_overrides_it() -> TestResult {
         "the package reads a.txt as md: {lines:?}"
     );
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "formats:\n  txt: text\npackages:\n  - path: pkg/styles\n",
     );
@@ -1128,7 +1134,7 @@ fn a_refused_key_of_a_package_file_names_its_own_line_whatever_its_value_spans()
     // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     let root = project(&suite, "refused", "packages:\n  - path: pkg/styles\n");
     root.file(
-        "pkg/.ctl/hakkiri.yaml",
+        "pkg/.config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "level: warning\nfail_level:\n  error\npackages:\n  - path:\n      ../own\n",
     );

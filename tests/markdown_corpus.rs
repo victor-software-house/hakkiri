@@ -72,7 +72,7 @@ fn copy_into(root: &Root<'_>, from: &Path, to: &Path) -> TestResult {
 /// A scenario folder that has the fixture's package, inputs and config.
 fn project<'a>(suite: &'a Suite, name: &str) -> Result<Root<'a>, Box<dyn Error>> {
     let root = suite.scenario(name);
-    for folder in ["styles", "text", "panics", ".ctl"] {
+    for folder in ["styles", "text", "panics", ".config"] {
         copy_into(&root, &fixture().join(folder), Path::new(folder))?;
     }
     Ok(root)
@@ -158,7 +158,7 @@ fn every_input_gives_the_alerts_vale_gives() -> TestResult {
         &[
             "check",
             "--config",
-            ".ctl/probe.yaml",
+            ".config/probe.yaml",
             "--format",
             "json",
             "text",
@@ -204,7 +204,7 @@ fn a_run_finishes_where_vale_panics() -> TestResult {
         &[
             "check",
             "--config",
-            ".ctl/probe.yaml",
+            ".config/probe.yaml",
             "--format",
             "json",
             "panics",

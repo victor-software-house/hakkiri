@@ -6,7 +6,7 @@
 //! - 23 Markdown files and one MDX file (`text`, with `.fixture` after the
 //!   extension)
 //! - two Markdown files where Vale places a comment wrongly (`differences`)
-//! - one config for each tool: `vale/all.ini` and `.ctl/all.yaml`
+//! - one config for each tool: `vale/all.ini` and `.config/all.yaml`
 //!
 //! Each paragraph of a file has `very`, `really` and `good`.
 //! The rules flag them by scope (text, sentence, paragraph, heading, table,
@@ -138,7 +138,7 @@ fn rows_of(out: &str) -> Result<BTreeSet<Row>, Box<dyn Error>> {
 fn project<'a>(suite: &'a Suite, name: &str, hakkiri: bool) -> Result<Root<'a>, Box<dyn Error>> {
     let root = suite.scenario(name);
     copy_into(&root, &fixture().join("styles"), Path::new("styles"))?;
-    copy_into(&root, &fixture().join(".ctl"), Path::new(".ctl"))?;
+    copy_into(&root, &fixture().join(".config"), Path::new(".config"))?;
     copy_into(
         &root,
         &fixture().join("differences"),
@@ -209,7 +209,7 @@ fn every_file_gives_the_alerts_vale_gives() -> TestResult {
         &[
             "check",
             "--config",
-            ".ctl/all.yaml",
+            ".config/all.yaml",
             "--format",
             "json",
             "text",
@@ -267,7 +267,7 @@ fn hakkiri_comments_reach_as_vale_comments_do() -> TestResult {
         &[
             "check",
             "--config",
-            ".ctl/all.yaml",
+            ".config/all.yaml",
             "--format",
             "json",
             "text",
@@ -304,7 +304,7 @@ fn vale_places_a_comment_wrongly_where_hakkiri_places_it_right() -> TestResult {
         &[
             "check",
             "--config",
-            ".ctl/all.yaml",
+            ".config/all.yaml",
             "--format",
             "json",
             "differences",
@@ -359,7 +359,7 @@ fn small<'a>(suite: &'a Suite, name: &str, text: &str) -> Root<'a> {
     let root = suite.scenario(name);
     root.file("styles/Team/Filler.yml", FILLER);
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Team]\n  '*.rs':\n    styles: [Team]\n",
     );
@@ -411,7 +411,7 @@ fn a_level_comment_wins_over_the_level_the_config_sets() -> TestResult {
         "<!-- hakkiri Team.Filler: error -->\n\nA very one.\n",
     );
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Team]\n    Team.Filler: suggestion\n",
     );
@@ -441,7 +441,7 @@ fn a_level_leaves_a_rule_failure_an_error() -> TestResult {
     let root = small(&suite, "fault", &text);
     root.file("styles/Team/Slow.yml", SLOW);
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Team]\n    Team.Slow: suggestion\n",
     );

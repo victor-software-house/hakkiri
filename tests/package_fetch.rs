@@ -172,7 +172,7 @@ fn answer(
 fn project<'a>(suite: &'a Suite, name: &str, packages: &str) -> Root<'a> {
     let root = suite.scenario(name);
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         format!("packages:\n{packages}files:\n  '*.md': {{styles: [Team]}}\n"),
     );
@@ -412,7 +412,7 @@ fn a_style_only_package_loads_its_top_folder_as_a_style() -> TestResult {
 fn vocabulary_project<'a>(suite: &'a Suite, name: &str, packages: &str, styles: &str) -> Root<'a> {
     let root = suite.scenario(name);
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         format!("packages:\n{packages}files:\n  '*.md': {{styles: [{styles}]}}\n"),
     );
@@ -483,7 +483,7 @@ fn a_vocabulary_of_a_fetched_package_is_found() -> TestResult {
     let cache = cache_folder(&suite, "vocabulary-found-cache");
     for (name, code) in [("Alpha", 0), ("Nope", 2)] {
         root.file(
-            ".ctl/hakkiri.yaml",
+            ".config/hakkiri.yaml",
             format!(
                 // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
                 "packages:\n{}vocab: [{name}]\nfiles:\n  '*.md': {{styles: [Alpha]}}\n",
@@ -648,7 +648,7 @@ fn the_cache_dir_option_moves_the_cache() -> TestResult {
 fn prose_style_project<'a>(suite: &'a Suite, name: &str, url: &str, files: &str) -> Root<'a> {
     let root = suite.scenario(name);
     root.file(
-        ".ctl/hakkiri.yaml",
+        ".config/hakkiri.yaml",
         format!(
             // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             "packages:\n{}files:\n{files}",

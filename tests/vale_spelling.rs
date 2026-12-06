@@ -10,7 +10,7 @@
 //! - `dicts`, with a dictionary under `config/dictionaries`
 //!
 //! The files are in `text`, with `.fixture` after the extension.
-//! The configs are `vale/<name>.ini` and `.ctl/<name>.yaml`.
+//! The configs are `vale/<name>.ini` and `.config/<name>.yaml`.
 //!
 //! `vale.tsv` has one row for each alert Vale gave on the files under each
 //! config.
@@ -76,7 +76,7 @@ fn copy_into(root: &Root<'_>, from: &Path, to: &Path) -> TestResult {
 /// A scenario folder that has the fixture's packages, text and configs.
 fn project<'a>(suite: &'a Suite, name: &str) -> Result<Root<'a>, Box<dyn Error>> {
     let root = suite.scenario(name);
-    for folder in ["plain", "lists", "dicts", "text", ".ctl"] {
+    for folder in ["plain", "lists", "dicts", "text", ".config"] {
         copy_into(&root, &fixture().join(folder), Path::new(folder))?;
     }
     Ok(root)
@@ -85,7 +85,7 @@ fn project<'a>(suite: &'a Suite, name: &str) -> Result<Root<'a>, Box<dyn Error>>
 /// The names of the configs of the fixture, in order.
 fn configs() -> Result<Vec<String>, Box<dyn Error>> {
     let mut names = Vec::new();
-    for entry in fs::read_dir(fixture().join(".ctl"))? {
+    for entry in fs::read_dir(fixture().join(".config"))? {
         let name = entry?.file_name().to_string_lossy().into_owned();
         names.push(name.trim_end_matches(".yaml").to_owned());
     }
@@ -163,11 +163,11 @@ fn every_config_gives_the_alerts_vale_gives() -> TestResult {
     let known: BTreeSet<&str> = names.iter().map(String::as_str).collect();
     assert!(
         recorded.is_subset(&known),
-        "vale.tsv holds a config that .ctl does not: {recorded:?}"
+        "vale.tsv holds a config that .config does not: {recorded:?}"
     );
     let mut failed = Vec::new();
     for name in &names {
-        let config = format!(".ctl/{name}.yaml");
+        let config = format!(".config/{name}.yaml");
         let result = run(
             root.path(),
             &["check", "--config", &config, "--format", "json", "text"],
@@ -212,7 +212,7 @@ fn the_pretty_output_names_the_rule_and_its_message() -> TestResult {
     let root = project(&suite, "pretty")?;
     let result = run(
         root.path(),
-        &["check", "--config", ".ctl/default.yaml", "text/prose.md"],
+        &["check", "--config", ".config/default.yaml", "text/prose.md"],
         &[],
     )?;
     assert_eq!(result.code, 1, "{}{}", result.out, result.err);
@@ -257,11 +257,11 @@ fn each_package_adds_its_dictionaries_and_word_lists() -> TestResult {
     let suite = Suite::new("vale-spelling-packages");
     let root = project(&suite, "packages")?;
     root.file(
-        ".ctl/both.yaml",
+        ".config/both.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: lists\n  - path: dicts\nfiles:\n  \"text/*.md\":\n    styles: [Vale]\n    Vale.Repetition: off\n",
     );
-    let words = misspelt(&root, ".ctl/both.yaml", "text/prose.md")?;
+    let words = misspelt(&root, ".config/both.yaml", "text/prose.md")?;
     for held in ["blorft", "xyz", "foxs", "hakkiri", "Hakkiri"] {
         assert!(!words.contains(held), "{held} was reported: {words:?}");
     }
@@ -274,11 +274,11 @@ fn a_project_with_no_package_uses_the_built_in_dictionary_alone() -> TestResult 
     let suite = Suite::new("vale-spelling-none");
     let root = project(&suite, "none")?;
     root.file(
-        ".ctl/none.yaml",
+        ".config/none.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "files:\n  \"text/*.md\":\n    styles: [Vale]\n    Vale.Repetition: off\n",
     );
-    let words = misspelt(&root, ".ctl/none.yaml", "text/prose.md")?;
+    let words = misspelt(&root, ".config/none.yaml", "text/prose.md")?;
     for reported in ["blorft", "vSphere", "foxs", "hakkiri", "xyz"] {
         assert!(
             words.contains(reported) || reported == "GitHub",
@@ -294,19 +294,19 @@ fn a_dictionary_no_package_holds_is_an_error_on_the_line_of_the_parameter() -> T
     let suite = Suite::new("vale-spelling-fault");
     let root = project(&suite, "fault")?;
     root.file(
-        ".ctl/fault.yaml",
+        ".config/fault.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: dicts\nfiles:\n  \"text/*.md\":\n    styles: [Vale]\n    params:\n      Vale.Spelling:\n        dictionaries: nope\n",
     );
     let result = run(
         root.path(),
-        &["check", "--config", ".ctl/fault.yaml", "text/prose.md"],
+        &["check", "--config", ".config/fault.yaml", "text/prose.md"],
         &[],
     )?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
     let shown = format!("{}{}", result.out, result.err);
     assert!(
-        shown.contains(".ctl/fault.yaml: line 8: dictionaries: rule `Vale.Spelling`: dictionary `nope`: `nope.aff` is not in `config/dictionaries`"),
+        shown.contains(".config/fault.yaml: line 8: dictionaries: rule `Vale.Spelling`: dictionary `nope`: `nope.aff` is not in `config/dictionaries`"),
         "{shown}"
     );
     Ok(())
@@ -325,7 +325,7 @@ fn stray_dictionary<'a>(suite: &'a Suite, name: &str, styles: &str) -> Root<'a> 
     root.file("pack/config/dictionaries/stray.dic", "1\nblorft\n");
     root.file("text/plain.md", "A short plain line.\n");
     root.file(
-        ".ctl/stray.yaml",
+        ".config/stray.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         format!("packages:\n  - path: pack\nfiles:\n  \"text/*.md\":\n    styles: [{styles}]\n"),
     );
@@ -338,7 +338,7 @@ fn a_dictionary_with_no_affix_file_fails_no_run_that_does_not_spell() -> TestRes
     let root = stray_dictionary(&suite, "unused", "Team");
     let result = run(
         root.path(),
-        &["check", "--config", ".ctl/stray.yaml", "text/plain.md"],
+        &["check", "--config", ".config/stray.yaml", "text/plain.md"],
         &[],
     )?;
     assert_eq!(result.code, 0, "{}{}", result.out, result.err);
@@ -351,7 +351,7 @@ fn a_dictionary_with_no_affix_file_fails_a_run_that_lists_the_style_vale() -> Te
     let root = stray_dictionary(&suite, "used", "Vale");
     let result = run(
         root.path(),
-        &["check", "--config", ".ctl/stray.yaml", "text/plain.md"],
+        &["check", "--config", ".config/stray.yaml", "text/plain.md"],
         &[],
     )?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
@@ -377,7 +377,7 @@ fn a_word_list_link_that_reaches_outside_the_package_is_refused() -> TestResult 
     root.file("pack/config/ignore/own.txt", "foxs\n");
     root.file("text/plain.md", "A short plain line.\n");
     root.file(
-        ".ctl/link.yaml",
+        ".config/link.yaml",
         // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "packages:\n  - path: pack\nfiles:\n  \"text/*.md\":\n    styles: [Vale]\n",
     );
@@ -387,7 +387,7 @@ fn a_word_list_link_that_reaches_outside_the_package_is_refused() -> TestResult 
     )?;
     let result = run(
         root.path(),
-        &["check", "--config", ".ctl/link.yaml", "text/plain.md"],
+        &["check", "--config", ".config/link.yaml", "text/plain.md"],
         &[],
     )?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);

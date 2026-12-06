@@ -4,7 +4,7 @@
 //! (`styles`).
 //! It also has six Markdown files, one MDX file
 //! and one probe of YAML scalars (`text`, with `.fixture` after the extension).
-//! There is one config for each tool: `vale/all.ini` and `.ctl/all.yaml`.
+//! There is one config for each tool: `vale/all.ini` and `.config/all.yaml`.
 //!
 //! `vale.tsv` has one row for each alert Vale gave on the files.
 //! A row has the config, the file, the line, the first and last column, the
@@ -241,11 +241,11 @@ const CONFIGS: [&str; 3] = ["all", "nogroup", "group"];
 fn every_config_gives_the_alerts_vale_gives() -> TestResult {
     let suite = Suite::new("front-matter-parity");
     let root = suite.scenario("parity");
-    for dir in ["styles", "text", ".ctl"] {
+    for dir in ["styles", "text", ".config"] {
         copy_into(&root, &fixture().join(dir), Path::new(dir))?;
     }
     for name in CONFIGS {
-        let config = format!(".ctl/{name}.yaml");
+        let config = format!(".config/{name}.yaml");
         let result = run(
             root.path(),
             &["check", "--config", &config, "--format", "json", "text"],
@@ -284,7 +284,7 @@ fn every_config_gives_the_alerts_vale_gives() -> TestResult {
 fn front_matter_no_parser_reads_fails_the_file_and_leaves_the_rest_linted() -> TestResult {
     let suite = Suite::new("front-matter-broken");
     let root = suite.scenario("broken");
-    for dir in ["styles", ".ctl"] {
+    for dir in ["styles", ".config"] {
         copy_into(&root, &fixture().join(dir), Path::new(dir))?;
     }
     copy_into(&root, &fixture().join("broken"), Path::new("text"))?;
@@ -293,7 +293,7 @@ fn front_matter_no_parser_reads_fails_the_file_and_leaves_the_rest_linted() -> T
         &[
             "check",
             "--config",
-            ".ctl/all.yaml",
+            ".config/all.yaml",
             "--format",
             "json",
             "text",
@@ -371,7 +371,7 @@ fn front_matter_no_parser_reads_fails_the_file_and_leaves_the_rest_linted() -> T
 fn every_form_of_block_is_front_matter_and_no_body_text() -> TestResult {
     let suite = Suite::new("front-matter-forms");
     let root = suite.scenario("forms");
-    for dir in ["styles", ".ctl"] {
+    for dir in ["styles", ".config"] {
         copy_into(&root, &fixture().join(dir), Path::new(dir))?;
     }
     let cases = fixture().join("cases");
@@ -388,7 +388,7 @@ fn every_form_of_block_is_front_matter_and_no_body_text() -> TestResult {
         &[
             "check",
             "--config",
-            ".ctl/all.yaml",
+            ".config/all.yaml",
             "--format",
             "json",
             "text",

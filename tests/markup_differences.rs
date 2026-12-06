@@ -75,7 +75,7 @@ fn vale_and_hakkiri_read_the_sentences_of_a_comment_otherwise() -> TestResult {
     for (from, to) in [
         ("styles/Team", "styles/Team"),
         ("text", "text"),
-        (".ctl", ".ctl"),
+        (".config", ".config"),
     ] {
         for entry in fs::read_dir(fixture().join(from))? {
             let entry = entry?;
@@ -91,7 +91,7 @@ fn vale_and_hakkiri_read_the_sentences_of_a_comment_otherwise() -> TestResult {
         &[
             "check",
             "--config",
-            ".ctl/all.yaml",
+            ".config/all.yaml",
             "--format",
             "json",
             "text",
