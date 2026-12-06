@@ -201,9 +201,9 @@ fn every_config_gives_the_alerts_vale_gives() -> TestResult {
 fn the_style_vale_runs_the_rule_with_no_vocabulary() -> TestResult {
     let suite = Suite::new("builtin-repetition-bare");
     let root = suite.scenario("bare");
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
     root.file(
         ".config/hakkiri.yaml",
+        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
         "files:\n  '*.md': {styles: [Vale]}\n",
     );
     root.file("a.md", "This is is a test.\n");

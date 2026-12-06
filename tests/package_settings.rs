@@ -986,9 +986,9 @@ fn a_package_named_twice_loads_once() -> TestResult {
         "/base.zip",
         &[
             ("styles/Team/Filler.yml", FILLER),
-            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             (
                 ".config/hakkiri.yaml",
+                // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
                 "files:\n  '*.md': {styles: [Team]}\n",
             ),
         ],
@@ -1020,9 +1020,9 @@ fn chain<'a>(
         &format!("/p{length}.zip"),
         &[
             ("styles/Team/Filler.yml", FILLER),
-            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
             (
                 ".config/hakkiri.yaml",
+                // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
                 "files:\n  '*.md': {styles: [Team]}\n",
             ),
         ],
