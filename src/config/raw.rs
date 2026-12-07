@@ -71,10 +71,6 @@ impl<'de> Deserialize<'de> for Setting {
                 Ok(Setting::Word(v.to_owned()))
             }
 
-            fn visit_string<E: de::Error>(self, v: String) -> Result<Setting, E> {
-                Ok(Setting::Word(v))
-            }
-
             fn visit_u64<E: de::Error>(self, v: u64) -> Result<Setting, E> {
                 Ok(Setting::Number(v))
             }
@@ -137,10 +133,6 @@ impl<'de> Deserialize<'de> for Value {
                 Ok(Value::Null(()))
             }
 
-            fn visit_none<E: de::Error>(self) -> Result<Value, E> {
-                Ok(Value::Null(()))
-            }
-
             fn visit_bool<E: de::Error>(self, v: bool) -> Result<Value, E> {
                 Ok(Value::Bool(v))
             }
@@ -163,10 +155,6 @@ impl<'de> Deserialize<'de> for Value {
                 Ok(Value::Text(v.to_owned()))
             }
 
-            fn visit_string<E: de::Error>(self, v: String) -> Result<Value, E> {
-                Ok(Value::Text(v))
-            }
-
             fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Value, A::Error> {
                 let mut items = Vec::new();
                 while let Some(item) = seq.next_element::<Value>()? {
@@ -185,5 +173,30 @@ impl<'de> Deserialize<'de> for Value {
         }
 
         deserializer.deserialize_any(ValueVisitor)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ctl_core::input::Input;
+
+    use super::{Ordered, Setting, Value};
+
+    #[test]
+    fn raw_visitors_handle_edge_scalars_and_errors() {
+        let neg_setting = Input::new("a.yaml", "-1\n").yaml::<Setting>().unwrap_err();
+        assert!(!neg_setting.to_string().is_empty());
+        let bad_setting = Input::new("a.yaml", "true\n")
+            .yaml::<Setting>()
+            .unwrap_err();
+        assert!(!bad_setting.to_string().is_empty());
+        let bad_map = Input::new("a.yaml", "1\n")
+            .yaml::<Ordered<Value>>()
+            .unwrap_err();
+        assert!(!bad_map.to_string().is_empty());
+        let big = Input::new("a.yaml", "18446744073709551615\n")
+            .yaml::<Value>()
+            .unwrap_err();
+        assert!(!big.to_string().is_empty());
     }
 }

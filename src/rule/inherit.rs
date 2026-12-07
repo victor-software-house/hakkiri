@@ -63,10 +63,6 @@ impl<'de> Deserialize<'de> for Node {
                 Ok(Node::Null(()))
             }
 
-            fn visit_none<E: de::Error>(self) -> Result<Node, E> {
-                Ok(Node::Null(()))
-            }
-
             fn visit_bool<E: de::Error>(self, v: bool) -> Result<Node, E> {
                 Ok(Node::Bool(v))
             }
@@ -87,10 +83,6 @@ impl<'de> Deserialize<'de> for Node {
 
             fn visit_str<E: de::Error>(self, v: &str) -> Result<Node, E> {
                 Ok(Node::Text(v.to_owned()))
-            }
-
-            fn visit_string<E: de::Error>(self, v: String) -> Result<Node, E> {
-                Ok(Node::Text(v))
             }
 
             fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Node, A::Error> {
