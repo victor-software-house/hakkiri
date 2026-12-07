@@ -1,5 +1,10 @@
 # Changelog
 
+## hakkiri 0.2.0
+
+- Read `.config/hakkiri.yaml` in place of `.ctl/hakkiri.yaml` for project configs and package settings.
+  Resolve the project root from `.config` instead of `.ctl` ([`423be59`](https://github.com/victor-software-house/hakkiri/commit/423be591961ba1afda11f6d6c656736c2343b0ef)).
+
 ## hakkiri 0.1.3
 
 - A release now ships a `linux-arm64` tarball with a static binary.
