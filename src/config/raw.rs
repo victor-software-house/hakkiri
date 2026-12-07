@@ -178,25 +178,19 @@ impl<'de> Deserialize<'de> for Value {
 
 #[cfg(test)]
 mod tests {
-    use ctl_core::input::Input;
-
     use super::{Ordered, Setting, Value};
 
     #[test]
     fn raw_visitors_handle_edge_scalars_and_errors() {
-        let neg_setting = Input::new("a.yaml", "-1\n").load::<Setting>().unwrap_err();
+        let neg_setting = serde_json::from_str::<Setting>("-1").unwrap_err();
         assert!(!neg_setting.to_string().is_empty());
-        let bad_setting = Input::new("a.yaml", "true\n")
-            .load::<Setting>()
-            .unwrap_err();
+        let bad_setting = serde_json::from_str::<Setting>("true").unwrap_err();
         assert!(!bad_setting.to_string().is_empty());
-        let bad_map = Input::new("a.yaml", "1\n")
-            .load::<Ordered<Value>>()
-            .unwrap_err();
+        let bad_map = serde_json::from_str::<Ordered<Value>>("1").unwrap_err();
         assert!(!bad_map.to_string().is_empty());
-        let big = Input::new("a.yaml", "18446744073709551615\n")
-            .load::<Value>()
-            .unwrap_err();
+        let big = serde_json::from_str::<Value>("18446744073709551615").unwrap_err();
         assert!(!big.to_string().is_empty());
+        let valid = serde_json::from_str::<Value>(r#"{"a": [null, true, -1, 1.5, "x"]}"#).unwrap();
+        assert!(matches!(valid, Value::Map(_)));
     }
 }
