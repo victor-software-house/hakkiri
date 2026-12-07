@@ -11,8 +11,9 @@
 use std::error::Error;
 
 use ctl_core::fixture::Suite;
-use ctl_core::indoc;
+use ctl_core::{formatdoc, indoc};
 use hakkiri::rule::{Check, Level, LoadError, Rule, load_style};
+use rstest::rstest;
 
 type TestResult = Result<(), Box<dyn Error>>;
 
@@ -416,5 +417,74 @@ fn a_scope_hakkiri_does_not_define() -> TestResult {
     .err()
     .ok_or("the rule loaded")?;
     insta::assert_snapshot!(error.to_string(), @"Team/Rule.yml: scope: rule `Team.Rule`: `chapter` is not a scope hakkiri defines");
+    Ok(())
+}
+
+#[rstest]
+#[case::bool_message("true", "[a]", "true")]
+#[case::neg_int_message("-3", "[a]", "-3")]
+#[case::pos_int_message("42", "[a]", "42")]
+#[case::float_message("1.5", "[a]", "1.5")]
+#[case::bool_tokens("m", "true", "m")]
+#[case::neg_int_tokens("m", "-3", "m")]
+#[case::pos_int_tokens("m", "42", "m")]
+#[case::float_tokens("m", "1.5", "m")]
+fn scalar_values_coerce_into_text_and_texts_fields(
+    #[case] message: &str,
+    #[case] tokens: &str,
+    #[case] expected_message: &str,
+) -> TestResult {
+    let source = formatdoc! {"
+        extends: existence
+        message: {message}
+        tokens: {tokens}
+    "};
+    let rule = load(&source)?;
+    assert_eq!(rule.message, expected_message);
+    Ok(())
+}
+
+#[rstest]
+#[case::readability_int("8")]
+#[case::readability_neg("-1")]
+#[case::readability_float("8.5")]
+fn numeric_scalars_load_in_number_fields(#[case] grade: &str) -> TestResult {
+    let source = formatdoc! {"
+        extends: readability
+        message: m
+        metrics: [SMOG]
+        grade: {grade}
+    "};
+    let rule = load(&source)?;
+    assert_eq!(rule.name, "Team.Rule");
+    Ok(())
+}
+
+#[rstest]
+#[case::count_bool("occurrence", "token: a", "min", "true")]
+#[case::count_float("occurrence", "token: a", "min", "1.5")]
+#[case::count_neg("occurrence", "token: a", "min", "-1")]
+#[case::number_bool("readability", "metrics: [SMOG]", "grade", "true")]
+#[case::flag_pos("existence", "tokens: [a]", "ignorecase", "1")]
+#[case::flag_neg("existence", "tokens: [a]", "ignorecase", "-1")]
+#[case::flag_float("existence", "tokens: [a]", "ignorecase", "1.5")]
+#[case::pairs_bool("substitution", "scope: text", "swap", "true")]
+#[case::pairs_pos("substitution", "scope: text", "swap", "1")]
+#[case::pairs_neg("substitution", "scope: text", "swap", "-1")]
+#[case::pairs_float("substitution", "scope: text", "swap", "1.5")]
+fn non_matching_scalar_types_are_refused(
+    #[case] extends: &str,
+    #[case] extra: &str,
+    #[case] field: &str,
+    #[case] value: &str,
+) -> TestResult {
+    let source = formatdoc! {"
+        extends: {extends}
+        message: m
+        {extra}
+        {field}: {value}
+    "};
+    let (actual_field, _, _) = refused(&source)?;
+    assert_eq!(actual_field, field);
     Ok(())
 }
