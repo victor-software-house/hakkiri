@@ -237,11 +237,7 @@ impl<'a> Tokenizer<'a> {
                 }
                 if c.is_ascii_alphabetic() {
                     let tag = self.read_tag(false);
-                    return if self.eof {
-                        Token::Eof
-                    } else {
-                        Token::End(tag)
-                    };
+                    return if self.eof { Token::Eof } else { Token::End(tag) };
                 }
                 self.back();
                 self.read_until_close_angle();
@@ -426,11 +422,7 @@ impl<'a> Tokenizer<'a> {
             .map(|attribute| attribute.value.end.wrapping_sub(1));
         let self_closing =
             self.bytes.get(before_close) == Some(&b'/') && last_value_end != Some(before_close);
-        if self_closing {
-            Token::SelfClosing(tag)
-        } else {
-            Token::Start(tag)
-        }
+        if self_closing { Token::SelfClosing(tag) } else { Token::Start(tag) }
     }
 
     /// Reads the name and attributes of a tag whose `<` and first letter are
@@ -1359,11 +1351,7 @@ impl Walker {
         let code = mem::take(&mut self.code_next);
         self.walk.resets = true;
         self.nonblank |= reading.masked || body.chars().any(|c| !c.is_whitespace());
-        self.last = if reading.masked {
-            Some('*')
-        } else {
-            body.chars().next_back()
-        };
+        self.last = if reading.masked { Some('*') } else { body.chars().next_back() };
         let kept = trim_blank(raw);
         self.pieces.push(Piece {
             range: range.start + kept.start..range.start + kept.end,
@@ -1489,9 +1477,5 @@ pub(crate) fn inline_reads(
         kept.push(range);
         reads.push(reading);
     }
-    if tagged {
-        (kept, reads)
-    } else {
-        (segments, Vec::new())
-    }
+    if tagged { (kept, reads) } else { (segments, Vec::new()) }
 }

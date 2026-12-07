@@ -163,13 +163,13 @@ struct Word {
 impl Word {
     /// The bytes in the text of the bytes `part` of the word.
     fn span(&self, part: &Range<usize>) -> Range<usize> {
-        match &self.origin {
-            Some(origin) => {
+        self.origin.as_ref().map_or_else(
+            || self.range.start + part.start..self.range.start + part.end,
+            |origin| {
                 let at = |offset: usize| origin.get(offset).copied().unwrap_or(self.range.end);
                 at(part.start)..at(part.end)
-            }
-            None => self.range.start + part.start..self.range.start + part.end,
-        }
+            },
+        )
     }
 }
 

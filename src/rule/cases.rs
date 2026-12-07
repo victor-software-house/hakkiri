@@ -91,16 +91,15 @@ fn asserts(case: &CaseFields, _: &()) -> garde::Result {
 )]
 pub(super) fn unique(cases: &[CaseFields], _: &()) -> garde::Result {
     let mut seen = HashSet::new();
-    match cases
+    cases
         .iter()
         .map(|case| case.name.value())
         .find(|name| !seen.insert(*name))
-    {
-        Some(name) => Err(garde::Error::new(format!(
-            "the name `{name}` is used by two cases: give each case its own name"
-        ))),
-        None => Ok(()),
-    }
+        .map_or(Ok(()), |name| {
+            Err(garde::Error::new(format!(
+                "the name `{name}` is used by two cases: give each case its own name"
+            )))
+        })
 }
 
 /// The cases of a `*.test.yml` file: a list at the top.
@@ -186,11 +185,7 @@ pub fn alert_lines(alerts: &[Alert]) -> String {
             )
         })
         .collect();
-    if lines.is_empty() {
-        String::new()
-    } else {
-        format!("{}\n", lines.join("\n"))
-    }
+    if lines.is_empty() { String::new() } else { format!("{}\n", lines.join("\n")) }
 }
 
 /// Reads the cases of the `*.test.yml` file `file`, whose text is `text`.

@@ -106,9 +106,9 @@ enum Op {
 enum Expr {
     Number(Value),
     Variable(String),
-    Unary(Op, Box<Expr>),
-    Binary(Op, Box<Expr>, Box<Expr>),
-    Call(Function, Vec<Expr>),
+    Unary(Op, Box<Self>),
+    Binary(Op, Box<Self>, Box<Self>),
+    Call(Function, Vec<Self>),
 }
 
 /// A function a formula can call.
@@ -427,11 +427,7 @@ impl Parser<'_> {
     fn unary(&mut self) -> Result<Expr, FormulaError> {
         if let Some(op) = self.operator(&[Op::Sub, Op::Add, Op::Not]) {
             let operand = self.unary()?;
-            return Ok(if op == Op::Add {
-                operand
-            } else {
-                Expr::Unary(op, Box::new(operand))
-            });
+            return Ok(if op == Op::Add { operand } else { Expr::Unary(op, Box::new(operand)) });
         }
         self.primary()
     }
@@ -580,19 +576,11 @@ fn eval(expr: &Expr, variable: &dyn Fn(&str) -> Option<f64>) -> Result<Value, Ev
         },
         Expr::Binary(Op::And, left, right) => {
             let first = eval(left, variable)?;
-            if first.falsy() {
-                Ok(first)
-            } else {
-                eval(right, variable)
-            }
+            if first.falsy() { Ok(first) } else { eval(right, variable) }
         }
         Expr::Binary(Op::Or, left, right) => {
             let first = eval(left, variable)?;
-            if first.falsy() {
-                eval(right, variable)
-            } else {
-                Ok(first)
-            }
+            if first.falsy() { eval(right, variable) } else { Ok(first) }
         }
         Expr::Binary(op, left, right) => apply(*op, eval(left, variable)?, eval(right, variable)?),
         Expr::Call(function, arguments) => {

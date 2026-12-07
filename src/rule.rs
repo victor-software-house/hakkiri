@@ -39,6 +39,7 @@ use self::schema::{
     OccurrenceFields, Probe, ReadabilityFields, RepetitionFields, ScopeProbe, SequenceFields,
     SpellingFields, SubstitutionFields,
 };
+use crate::assets::{VALE_REPETITION, VALE_SPELLING};
 use crate::dictionary::Speller;
 use crate::formula::Formula;
 use crate::pattern::{Pattern, PatternError};
@@ -1231,24 +1232,8 @@ pub fn load_style(folder: &Path) -> Result<Vec<Rule>, LoadError> {
         message: rule.message,
         unrunnable: true,
     }));
-    if problems.is_empty() {
-        Ok(style.rules)
-    } else {
-        Err(LoadError { problems })
-    }
+    if problems.is_empty() { Ok(style.rules) } else { Err(LoadError { problems }) }
 }
-
-/// The rule file of `Vale.Repetition`: Vale's own definition, with the level
-/// `error`, the scope `text`, the tokens `[^\s.!?]+`, `ignorecase` and `alpha`.
-/// Its `vocab` is on, as in any rule that reads accepted terms by default.
-const VALE_REPETITION: &str = r#"extends: repetition
-message: "'%s' is repeated!"
-level: error
-scope: text
-ignorecase: true
-alpha: true
-tokens: ['[^\s.!?]+']
-"#;
 
 /// The rule `Vale.Repetition`, which Vale builds into its style `Vale`.
 /// It reports a word that repeats, such as `the the`, at the level `error`.
@@ -1269,16 +1254,6 @@ pub fn vale_repetition(project_accepted: &[String]) -> Result<Rule, LoadError> {
         &[],
     )
 }
-
-/// The rule file of `Vale.Spelling`: Vale's own definition, with the level
-/// `error` and the scope `text`. The built-in dictionary, the dictionaries of
-/// the packages' `config/dictionaries` folders, and the word lists of their
-/// `config/ignore` folders come from [`vale_spelling`].
-const VALE_SPELLING: &str = r#"extends: spelling
-message: "Did you really mean '%s'?"
-level: error
-scope: text
-"#;
 
 /// The rule `Vale.Spelling`, which Vale builds into its style `Vale`.
 /// It reports a word the built-in dictionary does not contain, at the level

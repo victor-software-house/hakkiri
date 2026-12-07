@@ -43,7 +43,8 @@ fn integers_divide_as_integers() -> TestResult {
 
 #[test]
 fn an_integer_cannot_divide_by_zero() {
-    assert!(value("1 / 0").is_err());
+    let error = value("1 / 0").unwrap_err();
+    insta::assert_snapshot!(error.to_string(), @"an integer overflows or divides by zero");
 }
 
 #[test]

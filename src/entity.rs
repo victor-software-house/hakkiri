@@ -13,7 +13,7 @@ use std::borrow::Cow;
 use std::ops::Range;
 use std::sync::LazyLock;
 
-// ast-grep-ignore: include-parent-path (TODO(`HKR-081`))
+// ast-grep-ignore: include-parent-path (TODO(HKR-081))
 const TABLE: &str = include_str!("../data/entities/html5.tsv");
 
 /// The longest name of a reference that needs no `;`.
@@ -84,11 +84,7 @@ fn numeric(text: &[u8]) -> Option<Reference> {
     let mut at = digits;
     let mut value: u32 = 0;
     while let Some(&byte) = text.get(at) {
-        let digit = if hex {
-            char::from(byte).to_digit(16)
-        } else {
-            char::from(byte).to_digit(10)
-        };
+        let digit = if hex { char::from(byte).to_digit(16) } else { char::from(byte).to_digit(10) };
         let Some(digit) = digit else { break };
         if value <= 0x0010_ffff {
             value = value * if hex { 16 } else { 10 } + digit;

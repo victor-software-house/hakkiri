@@ -158,17 +158,17 @@ fn is_go_integer(text: &str) -> bool {
         text.strip_prefix(lower)
             .or_else(|| text.strip_prefix(upper))
     };
-    let (radix, digits) = if let Some(digits) = prefixed("0x", "0X") {
-        (16, digits)
-    } else if let Some(digits) = prefixed("0o", "0O") {
-        (8, digits)
-    } else if let Some(digits) = prefixed("0b", "0B") {
-        (2, digits)
-    } else if text.len() > 1 && text.starts_with('0') {
-        (8, text.get(1..).unwrap_or_default())
-    } else {
-        (10, text)
-    };
+    let (radix, digits) = prefixed("0x", "0X")
+        .map(|digits| (16, digits))
+        .or_else(|| prefixed("0o", "0O").map(|digits| (8, digits)))
+        .or_else(|| prefixed("0b", "0B").map(|digits| (2, digits)))
+        .unwrap_or_else(|| {
+            if text.len() > 1 && text.starts_with('0') {
+                (8, text.get(1..).unwrap_or_default())
+            } else {
+                (10, text)
+            }
+        });
     !digits.is_empty() && digits.chars().all(|digit| digit.is_digit(radix))
 }
 

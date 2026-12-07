@@ -162,9 +162,5 @@ pub(crate) fn is_condition_variable(name: &str, counted: bool) -> bool {
 
 /// A formula, for the code that refuses a rule to describe.
 pub(crate) fn describe(formula: &Formula) -> &'static str {
-    if formula.is_truth() {
-        "a truth value"
-    } else {
-        "a number"
-    }
+    if formula.is_truth() { "a truth value" } else { "a number" }
 }

@@ -38,15 +38,15 @@ pub(super) fn is_rule_ref(extends: &str) -> bool {
 /// before it is read as one.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(untagged)]
-// ast-grep-ignore: serde-buffered-input (TODO(`HKR-081`))
+// ast-grep-ignore: serde-buffered-input (TODO(HKR-081))
 enum Node {
     Null(()),
     Bool(bool),
     Int(i64),
     Float(f64),
     Text(String),
-    List(Vec<Node>),
-    Map(BTreeMap<String, Node>),
+    List(Vec<Self>),
+    Map(BTreeMap<String, Self>),
 }
 
 /// The fields of one rule file.

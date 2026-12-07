@@ -31,6 +31,8 @@
 )]
 
 mod common;
+#[path = "common/fixture.rs"]
+mod fixture;
 
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -51,7 +53,7 @@ const CONFIGS: [&str; 5] = ["plain", "top", "glob", "warning", "off"];
 type Row = (String, usize, usize, usize, String, String, String, String);
 
 fn fixture() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/builtin-repetition")
+    fixture::path("tests/fixtures/builtin-repetition")
 }
 
 /// Copies `from` into `root` at `to`, dropping `.fixture` from each name.
@@ -145,7 +147,7 @@ fn rows_of(out: &str) -> Result<BTreeSet<Row>, Box<dyn Error>> {
         let last = if number("end_line") == line {
             number("end_column")
         } else {
-            let file = fixture().join(format!("{path}.fixture"));
+            let file = fixture().join(&path);
             let source = fs::read_to_string(file)?;
             vale_last(
                 &source,
@@ -203,7 +205,7 @@ fn the_style_vale_runs_the_rule_with_no_vocabulary() -> TestResult {
     let root = suite.scenario("bare");
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "files:\n  '*.md': {styles: [Vale]}\n",
     );
     root.file("a.md", "This is is a test.\n");

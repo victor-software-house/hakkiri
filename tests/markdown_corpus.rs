@@ -35,6 +35,8 @@
 )]
 
 mod common;
+#[path = "common/fixture.rs"]
+mod fixture;
 
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -51,7 +53,7 @@ type TestResult = Result<(), Box<dyn Error>>;
 type Row = (String, usize, usize, String, String);
 
 fn fixture() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/markdown-corpus")
+    fixture::path("tests/fixtures/markdown-corpus")
 }
 
 /// Copies `from` into `root` at `to`, dropping `.fixture` from each name.
@@ -185,7 +187,7 @@ fn every_input_gives_the_alerts_vale_gives() -> TestResult {
     let got_ours: BTreeSet<Row> = ours.difference(&theirs).cloned().collect();
     assert!(
         got_vale == only_vale && got_ours == only_ours,
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "the differences from Vale changed.\nonly Vale gave, not listed: {:#?}\nlisted, but Vale gave it with hakkiri: {:#?}\nonly hakkiri gave, not listed: {:#?}\nlisted, but hakkiri gave it with Vale: {:#?}",
         got_vale.difference(&only_vale).collect::<Vec<_>>(),
         only_vale.difference(&got_vale).collect::<Vec<_>>(),

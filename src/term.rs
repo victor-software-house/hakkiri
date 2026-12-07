@@ -130,11 +130,7 @@ fn spellings(term: &str) -> Vec<String> {
         return found;
     }
     let skeleton = skeleton(term);
-    if skeleton.is_empty() {
-        Vec::new()
-    } else {
-        vec![skeleton]
-    }
+    if skeleton.is_empty() { Vec::new() } else { vec![skeleton] }
 }
 
 /// Every spelling a pattern can match, such as `OAuth2?` giving `OAuth2` and

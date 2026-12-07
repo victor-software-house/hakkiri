@@ -1,0 +1,5 @@
+---
+source: tests/vale_styles.rs
+---
+failed <ROOT>/styles/Kid/Child.yml: line 4: unknown field `tokens+`, expected one of extends, message, level, scope, link, description, limit, action, matchcase, tests, raw, tokens, affix, exceptions, append, ignorecase, nonword, vocab
+failed .config/hakkiri.yaml: line 4: styles: `Kid` is not a style in any package

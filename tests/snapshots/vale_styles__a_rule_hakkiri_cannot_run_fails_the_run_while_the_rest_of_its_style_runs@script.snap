@@ -1,0 +1,8 @@
+---
+source: tests/vale_styles.rs
+---
+a.md:1:1: warning Kid.Parent: Parent: found alpha
+a.md:1:7: warning Kid.Parent: Parent: found beta
+a.md:1:12: warning Kid.Parent: Parent: found gamma
+failed <ROOT>/styles/Kid/Cannot.yml: Kid.Cannot: extends: `script` rules run a Tengo program, and hakkiri runs none: set `Kid.Cannot: off` under `files` to leave it out
+3 alerts in 1 file

@@ -19,6 +19,9 @@
     reason = "A test loads its fixture with `?` and fails through an assertion."
 )]
 
+#[path = "common/fixture.rs"]
+mod fixture;
+
 use std::collections::HashSet;
 use std::error::Error;
 use std::fs;
@@ -82,17 +85,15 @@ impl Tally {
 }
 
 fn fixture_path(name: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/splitter")
-        .join(name)
+    fixture::path("tests/fixtures/splitter").join(name)
 }
 
-/// Reads `tests/fixtures/splitter/<set>.fixture`.
+/// Reads `tests/fixtures/splitter/<set>.txt`.
 ///
 /// A record starts with a `# <source>` line, has one sentence per line, and
 /// ends at a blank line.
 fn records(set: &str) -> Result<Vec<Record>, Box<dyn Error>> {
-    let text = fs::read_to_string(fixture_path(&format!("{set}.fixture")))?;
+    let text = fs::read_to_string(fixture_path(&format!("{set}.txt")))?;
     let mut records: Vec<Record> = Vec::new();
     let mut open = false;
     for line in text.lines() {

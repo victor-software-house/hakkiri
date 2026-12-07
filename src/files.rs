@@ -141,11 +141,7 @@ fn display(path: &Path, current: Option<&Path>) -> String {
         .map(|part| part.as_os_str().to_string_lossy())
         .collect::<Vec<_>>()
         .join("/");
-    if shown.is_empty() {
-        ".".to_owned()
-    } else {
-        shown
-    }
+    if shown.is_empty() { ".".to_owned() } else { shown }
 }
 
 impl Finder<'_> {
@@ -309,11 +305,7 @@ pub(crate) fn find<'a>(project: &'a Project, paths: &[PathBuf], options: Options
         jobs: Vec::new(),
         failures: Vec::new(),
     };
-    let roots = if paths.is_empty() {
-        vec![PathBuf::from(".")]
-    } else {
-        paths.to_vec()
-    };
+    let roots = if paths.is_empty() { vec![PathBuf::from(".")] } else { paths.to_vec() };
     let mut reached = false;
     for root in roots {
         match fs::metadata(&root) {

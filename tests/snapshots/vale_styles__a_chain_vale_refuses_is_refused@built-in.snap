@@ -1,0 +1,5 @@
+---
+source: tests/vale_styles.rs
+---
+failed <ROOT>/styles/Kid/Child.yml: extends: `Vale.Terms` is a built-in rule generated at runtime; it has no file to extend
+failed .config/hakkiri.yaml: line 4: styles: `Kid` is not a style in any package

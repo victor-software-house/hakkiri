@@ -200,11 +200,7 @@ pub(super) fn speller(source: &Source<'_>, fields: &SpellingFields) -> Result<Sp
     };
     let mut books = Vec::new();
     if aff.is_empty() != dic.is_empty() {
-        let (field, other) = if aff.is_empty() {
-            ("aff", "dic")
-        } else {
-            ("dic", "aff")
-        };
+        let (field, other) = if aff.is_empty() { ("aff", "dic") } else { ("dic", "aff") };
         return Err(source.problem(
             field,
             format!(

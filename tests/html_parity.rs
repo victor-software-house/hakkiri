@@ -30,6 +30,9 @@
     reason = "A test returns Result for `?` and fails through an assertion."
 )]
 
+#[path = "common/fixture.rs"]
+mod fixture;
+
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::path::{Path, PathBuf};
@@ -46,11 +49,7 @@ type Row = (String, String, usize, usize, usize, String);
 
 /// The row for an alert, with the place of a `dump-` alert left out.
 fn alert_row(rule: &str, file: &str, place: (usize, usize, usize), matched: &str) -> Row {
-    let (line, first, last) = if rule.starts_with("Scope.dump-") {
-        (0, 0, 0)
-    } else {
-        place
-    };
+    let (line, first, last) = if rule.starts_with("Scope.dump-") { (0, 0, 0) } else { place };
     (
         rule.to_owned(),
         file.to_owned(),
@@ -99,7 +98,7 @@ fn name_of(path: &Path) -> Result<&str, Box<dyn Error>> {
 
 #[test]
 fn html_block_text_reads_as_vale_does_but_where_decided() -> TestResult {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/html-block");
+    let root = fixture::path("tests/fixtures/html-block");
     let mut vale: BTreeSet<Row> = BTreeSet::new();
     for line in fs::read_to_string(root.join("vale.tsv"))?.lines() {
         vale.insert(row(&line.split('\t').collect::<Vec<&str>>())?);
@@ -145,7 +144,7 @@ fn html_block_text_reads_as_vale_does_but_where_decided() -> TestResult {
         .collect();
     assert!(
         found == listed,
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "the differences from Vale changed; the list now reads:\n{}",
         found.join("\n")
     );

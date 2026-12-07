@@ -21,7 +21,7 @@ const HEADER: &str = "hakkiri-splitter-model\t1";
 
 /// The English model, trained by `examples/train_splitter.rs`.
 const ENGLISH: &str =
-    // ast-grep-ignore: include-parent-path (TODO(`HKR-081`))
+    // ast-grep-ignore: include-parent-path (TODO(HKR-081))
     include_str!("../../data/splitter/en.tsv");
 
 /// The parsed English model, read once per process.

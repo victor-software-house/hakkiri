@@ -25,6 +25,8 @@
 )]
 
 mod common;
+#[path = "common/fixture.rs"]
+mod fixture;
 
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -42,7 +44,7 @@ type TestResult = Result<(), Box<dyn Error>>;
 type Row = (String, usize, usize, usize, String, String, String, String);
 
 fn fixture() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/comment-controls")
+    fixture::path("tests/fixtures/comment-controls")
 }
 
 /// Copies `from` into `root` at `to`, dropping `.fixture` from each name.
@@ -81,11 +83,7 @@ fn vale_rows(folder: &str) -> Result<BTreeSet<Row>, Box<dyn Error>> {
         };
         if config == "all" && file.starts_with(folder) {
             let matched = matched.replace("\\n", "\n");
-            let last = if matched.contains('\n') {
-                0
-            } else {
-                last.parse()?
-            };
+            let last = if matched.contains('\n') { 0 } else { last.parse()? };
             rows.insert((
                 file.to_owned(),
                 line.parse()?,
@@ -114,11 +112,7 @@ fn rows_of(out: &str) -> Result<BTreeSet<Row>, Box<dyn Error>> {
                 .unwrap_or_default()
         };
         let matched = text("match");
-        let last = if matched.contains('\n') {
-            0
-        } else {
-            number("end_column")
-        };
+        let last = if matched.contains('\n') { 0 } else { number("end_column") };
         rows.insert((
             text("path"),
             number("line"),
@@ -320,7 +314,7 @@ fn vale_places_a_comment_wrongly_where_hakkiri_places_it_right() -> TestResult {
     let ours = rows_of(&result.out)?;
     let vale = vale_rows("differences/")?;
     let only_vale: Vec<_> = vale.difference(&ours).cloned().collect();
-    let only_ours: Vec<_> = ours.difference(&vale).cloned().collect();
+    let only_ours: BTreeSet<Row> = ours.difference(&vale).cloned().collect();
     // Vale takes the place of a real `vale off` comment from the text of a
     // multi-line code span.
     // That span has the same words.
@@ -343,16 +337,12 @@ fn vale_places_a_comment_wrongly_where_hakkiri_places_it_right() -> TestResult {
     ]
     .into_iter()
     .collect();
-    assert_eq!(
-        only_ours.into_iter().collect::<BTreeSet<Row>>(),
-        expected,
-        "only hakkiri gave"
-    );
+    assert_eq!(only_ours, expected, "only hakkiri gave");
     Ok(())
 }
 
 /// A rule that flags `very`, and one that flags `good`.
-const FILLER: &str = "extends: existence\nmessage: \"Remove '%s'.\"\nlevel: warning\nscope: text\nignorecase: true\ntokens:\n  - very\n"; // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+const FILLER: &str = "extends: existence\nmessage: \"Remove '%s'.\"\nlevel: warning\nscope: text\nignorecase: true\ntokens:\n  - very\n"; // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
 
 /// A project with the style `Team` that has the rule `Filler`, and `a.md`.
 fn small<'a>(suite: &'a Suite, name: &str, text: &str) -> Root<'a> {
@@ -360,7 +350,7 @@ fn small<'a>(suite: &'a Suite, name: &str, text: &str) -> Root<'a> {
     root.file("styles/Team/Filler.yml", FILLER);
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Team]\n  '*.rs':\n    styles: [Team]\n",
     );
     root.file("a.md", text);
@@ -382,7 +372,7 @@ fn a_level_comment_sets_the_level_from_there_until_the_rule_is_named_again() -> 
     let root = small(
         &suite,
         "level",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "A very one.\n\n<!-- hakkiri Team.Filler: error -->\n\nA very two.\n\n<!-- hakkiri Team.Filler: suggestion -->\n\nA very three.\n\n<!-- hakkiri Team.Filler: on -->\n\nA very four.\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -407,12 +397,12 @@ fn a_level_comment_wins_over_the_level_the_config_sets() -> TestResult {
     let root = small(
         &suite,
         "config-level",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "<!-- hakkiri Team.Filler: error -->\n\nA very one.\n",
     );
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Team]\n    Team.Filler: suggestion\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -427,14 +417,14 @@ fn a_level_comment_wins_over_the_level_the_config_sets() -> TestResult {
 
 /// A rule whose pattern gives up on a long run of `a`: a fault of the rule.
 const SLOW: &str =
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     "extends: existence\nmessage: m\nlevel: warning\nnonword: true\ntokens: ['(a+)+(?=b)c']\n";
 
 #[test]
 fn a_level_leaves_a_rule_failure_an_error() -> TestResult {
     let suite = Suite::new("comment-controls-fault");
     let text = format!(
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "<!-- hakkiri Team.Slow: suggestion -->\n\n{}\n",
         "a".repeat(50_000)
     );
@@ -442,7 +432,7 @@ fn a_level_leaves_a_rule_failure_an_error() -> TestResult {
     root.file("styles/Team/Slow.yml", SLOW);
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Team]\n    Team.Slow: suggestion\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -465,7 +455,7 @@ fn a_comment_in_a_source_file_turns_nothing_off() -> TestResult {
     let root = small(&suite, "source", "Fine.\n");
     root.file(
         "a.rs",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "//! A very one.\n//!\n//! <!-- hakkiri off -->\n//!\n//! A very two.\n\nfn main() {}\n",
     );
     let result = run(root.path(), &["check", "a.rs"], &[])?;

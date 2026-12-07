@@ -94,7 +94,7 @@ impl<'de, V: Deserialize<'de>> Deserialize<'de> for Ordered<V> {
 /// `code_span_size`.
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
-// ast-grep-ignore: serde-buffered-input (TODO(`HKR-081`))
+// ast-grep-ignore: serde-buffered-input (TODO(HKR-081))
 enum Setting {
     /// A list of style names.
     List(Vec<String>),
@@ -109,7 +109,7 @@ enum Setting {
 /// A value under `params`, read as written so a fault names its place.
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
-// ast-grep-ignore: serde-buffered-input (TODO(`HKR-081`))
+// ast-grep-ignore: serde-buffered-input (TODO(HKR-081))
 enum Value {
     Null(()),
     Bool(bool),
@@ -120,8 +120,8 @@ enum Value {
         dead_code,
         reason = "A list is read only to be refused, with its place."
     )]
-    List(Vec<Value>),
-    Map(Ordered<Value>),
+    List(Vec<Self>),
+    Map(Ordered<Self>),
 }
 
 /// A parameter of a rule as a glob sets it, and where the config writes it.
@@ -1013,16 +1013,12 @@ impl Project {
         set: &HashMap<&str, BTreeMap<&str, &Written>>,
     ) -> Option<&Rule> {
         let rule = self.rules.get(index)?;
-        match set
-            .get(rule.name.as_str())
+        set.get(rule.name.as_str())
             .filter(|params| !params.is_empty())
-        {
-            Some(params) => {
+            .map_or(Some(rule), |params| {
                 let key = variant_key(params.iter().map(|(name, w)| (*name, &w.param)));
                 self.variants.get(&(index, key))
-            }
-            None => Some(rule),
-        }
+            })
     }
 }
 
@@ -2024,11 +2020,7 @@ fn build_variants(
                     } else {
                         Vec::new()
                     };
-                    let problems = if alone.is_empty() {
-                        error.problems
-                    } else {
-                        alone
-                    };
+                    let problems = if alone.is_empty() { error.problems } else { alone };
                     for problem in problems {
                         let at = set.get(&problem.field).or_else(|| set.values().next());
                         let message = if problem.message.starts_with("rule `") {

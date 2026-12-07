@@ -6,6 +6,11 @@
 //! its children. Rules select text by scope, and alerts point back into the
 //! file through the spans.
 
+mod assets;
+#[cfg(test)]
+#[path = "../tests/common/fixture.rs"]
+mod fixture;
+
 pub mod alert;
 mod capitalization;
 mod case;

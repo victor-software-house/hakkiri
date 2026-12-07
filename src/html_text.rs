@@ -112,11 +112,7 @@ impl Lines {
             for (line, range) in self.map(&piece.range).into_iter().enumerate() {
                 run.segments.push(range);
                 run.reads.push(Reading {
-                    before: if line == 0 {
-                        piece.reading.before
-                    } else {
-                        Join::Gap
-                    },
+                    before: if line == 0 { piece.reading.before } else { Join::Gap },
                     ..piece.reading
                 });
             }
@@ -155,11 +151,8 @@ impl Lines {
                     first: true,
                     ..leaf(Scope::Paragraph, children)?
                 };
-                let container = if block.place == Place::List {
-                    Scope::List
-                } else {
-                    Scope::Blockquote
-                };
+                let container =
+                    if block.place == Place::List { Scope::List } else { Scope::Blockquote };
                 Node::from_segments(container, whole.segments.clone(), vec![inner])
                     .map(|node| node.with_reads(whole.reads.clone()))
             }

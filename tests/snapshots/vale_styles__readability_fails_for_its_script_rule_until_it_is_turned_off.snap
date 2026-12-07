@@ -1,0 +1,13 @@
+---
+source: tests/vale_styles.rs
+expression: "all(&result).replace(manifest_str.as_ref(), \"<MANIFEST>\").trim()"
+---
+a.md:1:1: warning Readability.AutomatedReadability: Try to keep the Automated Readability Index (41.97) below 8.
+a.md:1:1: warning Readability.ColemanLiau: Try to keep the Coleman–Liau Index grade (54.15) below 9.
+a.md:1:1: warning Readability.FleschKincaid: Try to keep the Flesch–Kincaid grade level (43.77) below 8.
+a.md:1:1: warning Readability.FleschReadingEase: Try to keep the Flesch reading ease score (-200.94) above 70.
+a.md:1:1: warning Readability.GunningFog: Try to keep the Gunning-Fog index (36.00) below 10.
+a.md:1:1: warning Readability.LIX: Try to keep the LIX score (100.00) below 35.
+a.md:1:1: warning Readability.SMOG: Try to keep the SMOG grade (20.27) below 10.
+failed <MANIFEST>tests/fixtures/vale-styles/upstream/Readability/Polysyllables.yml: Readability.Polysyllables: extends: `script` rules run a Tengo program, and hakkiri runs none: set `Readability.Polysyllables: off` under `files` to leave it out
+7 alerts in 1 file

@@ -265,11 +265,7 @@ fn indent_in(line: &str, containers: &[Container]) -> usize {
                 .get(*at)
                 .is_some_and(|byte| matches!(byte, b' ' | b'\t'))
         {
-            *column += if bytes.get(*at) == Some(&b'\t') {
-                4 - *column % 4
-            } else {
-                1
-            };
+            *column += if bytes.get(*at) == Some(&b'\t') { 4 - *column % 4 } else { 1 };
             *at += 1;
         }
     };
@@ -320,11 +316,7 @@ fn display_blocks(
         let body = written.get(start..).unwrap_or_default();
         // The text of the paragraph starts at its first character, so only a
         // later line can be indented.
-        let indent = if index == 0 {
-            0
-        } else {
-            indent_in(written, containers)
-        };
+        let indent = if index == 0 { 0 } else { indent_in(written, containers) };
         let run = body.bytes().take_while(|byte| *byte == b'$').count();
         if indent > 3 || run < 2 {
             index += 1;

@@ -21,7 +21,13 @@ missing_docs = "deny"
 missing_debug_implementations = "deny"
 unreachable_pub = "deny"
 rust_2018_idioms = { level = "deny", priority = -1 }
-# TODO(`HKR-081`): enable the deferred `v0.0.166` Rust lint denials.
+ambiguous_negative_literals = "deny"
+redundant_imports = "deny"
+redundant_lifetimes = "deny"
+trivial_numeric_casts = "deny"
+unused_import_braces = "deny"
+unused_lifetimes = "deny"
+unused_qualifications = "deny"
 
 [lints.rustdoc]
 broken_intra_doc_links = "deny"
@@ -61,6 +67,25 @@ allow_attributes = "deny"
 allow_attributes_without_reason = "deny"
 # A function that returns Result reports failure through it instead of a panic.
 panic_in_result_fn = "deny"
+# Every assertion outside tests states why the invariant holds.
+missing_assert_message = "deny"
+assertions_on_result_states = "deny"
+unused_result_ok = "deny"
+empty_drop = "deny"
+renamed_function_params = "deny"
+# Use bool::then or bool::then_some instead of `if cond { Some(x) } else { None }`.
+if_then_some_else_none = "deny"
+# Use Option::map_or or map_or_else instead of if let / else.
+option_if_let_else = "deny"
+# Pull shared statements out of if/else and match arms.
+branches_sharing_code = "deny"
+# Use Self inside impl blocks instead of repeating the concrete type name.
+use_self = "deny"
+# Fallible conversions belong in TryFrom, never panicking From impls.
+fallible_impl_from = "deny"
+# Catch clones whose source is unused and collections built only to iterate or count.
+redundant_clone = "deny"
+needless_collect = "deny"
 # map_err(|_| ...) drops the cause; wrap it as a source instead. A site whose
 # error has no cause to keep adds #[expect(clippy::map_err_ignore, reason = "...")].
 map_err_ignore = "deny"
@@ -88,7 +113,7 @@ absolute_paths = "deny"
 # Duplicate versions come from transitive dependencies the crate does not
 # control; cargo-deny fails on them (`bans.multiple-versions`).
 multiple_crate_versions = "allow"
-# TODO(`HKR-081`): enable the deferred `v0.0.166` Clippy lint denials.
+# TODO(HKR-081): enable the deferred `v0.0.166` Clippy lint denials.
 
 [dependencies]
 anyhow = "1.0.104"
@@ -152,8 +177,20 @@ mimalloc = { version = "0.1.52", default-features = false }
 ctl-core = { version = "0.7.5", default-features = false, features = [
   "fixture",
 ] }
-insta = { version = "1.49.0", features = ["glob"] }
+insta = { version = "=1.49.0", default-features = false, features = [
+  "filters",
+  "glob",
+] }
+rstest = { version = "0.29.1", default-features = false }
 serde_json = "1.0.154"
+
+# Compile insta and its diff engine with optimizations in debug tests so
+# snapshot diffs stay fast. Cargo ignores dependency profiles for consumers.
+[profile.dev.package.insta]
+opt-level = 3
+
+[profile.dev.package.similar]
+opt-level = 3
 
 # The smallest binary that keeps its speed. Against opt-level 3 with thin
 # link-time optimization (LTO), a ctl CLI came out 35% smaller and 4% slower.

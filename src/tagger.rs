@@ -45,7 +45,7 @@ const CODE_NOUN: &str = "name";
 
 /// The English model, in prose's flat format.
 const ENGLISH: &[u8] =
-    // ast-grep-ignore: include-parent-path (TODO(`HKR-081`))
+    // ast-grep-ignore: include-parent-path (TODO(HKR-081))
     include_bytes!("../data/tagger/en.bin");
 
 /// The English tagger, read once per process.
@@ -143,17 +143,14 @@ impl Tagger {
     ) -> Vec<Tagged<'a>> {
         let ranges = tokens::with_link_brackets(sentence, &tokens::tokens(sentence), &is_code);
         let code: Vec<bool> = ranges.iter().map(&is_code).collect();
-        let words: Vec<&str> = ranges
-            .iter()
-            .zip(&code)
-            .map(|(range, code)| {
-                if *code {
-                    CODE_NOUN
-                } else {
-                    sentence.get(range.clone()).unwrap_or_default()
-                }
-            })
-            .collect();
+        let words: Vec<&str> =
+            ranges
+                .iter()
+                .zip(&code)
+                .map(|(range, code)| {
+                    if *code { CODE_NOUN } else { sentence.get(range.clone()).unwrap_or_default() }
+                })
+                .collect();
         let mut tags = self.model_tags(&words);
         for (tag, code) in tags.iter_mut().zip(&code) {
             if *code {

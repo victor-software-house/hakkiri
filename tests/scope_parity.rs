@@ -22,6 +22,9 @@
     reason = "A test returns Result for `?` and fails through an assertion."
 )]
 
+#[path = "common/fixture.rs"]
+mod fixture;
+
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::path::{Path, PathBuf};
@@ -68,7 +71,7 @@ fn name_of(path: &Path) -> Result<&str, Box<dyn Error>> {
 
 #[test]
 fn scopes_select_as_vale_does_but_where_decided() -> TestResult {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/scope");
+    let root = fixture::path("tests/fixtures/scope");
     let mut vale: BTreeSet<Row> = BTreeSet::new();
     for line in fs::read_to_string(root.join("vale.tsv"))?.lines() {
         vale.insert(row(&line.split('\t').collect::<Vec<&str>>())?);
@@ -116,7 +119,7 @@ fn scopes_select_as_vale_does_but_where_decided() -> TestResult {
         .collect();
     assert!(
         found == listed,
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "the differences from Vale changed; the list now reads:\n{}",
         found.join("\n")
     );

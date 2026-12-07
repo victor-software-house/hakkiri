@@ -1,0 +1,5 @@
+---
+source: tests/vale_styles.rs
+---
+failed <ROOT>/styles/Kid/Child.yml: tokens-: the parent has no entry `missing` to remove
+failed .config/hakkiri.yaml: line 4: styles: `Kid` is not a style in any package

@@ -391,11 +391,7 @@ fn reading_of_ask(words: &[&str], tags: &[&str], index: usize) -> Option<&'stati
     let tag = *tags.get(index)?;
     let before = *tags.get(index.checked_sub(1)?)?;
     let plural = word.to_ascii_lowercase().ends_with('s');
-    let (noun, verb) = if plural {
-        ("NNS", "VBZ")
-    } else {
-        ("NN", "VBP")
-    };
+    let (noun, verb) = if plural { ("NNS", "VBZ") } else { ("NN", "VBP") };
     let is_noun = matches!(tag, "NN" | "NNS");
     let is_verb = matches!(tag, "VB" | "VBP" | "VBZ");
     if !is_noun && !is_verb {

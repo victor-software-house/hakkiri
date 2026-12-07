@@ -21,6 +21,8 @@
     reason = "This test reads the JSON report whole and never its lines."
 )]
 mod common;
+#[path = "common/fixture.rs"]
+mod fixture;
 
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -37,7 +39,7 @@ type TestResult = Result<(), Box<dyn Error>>;
 type Starts = BTreeMap<String, Vec<(usize, usize)>>;
 
 fn fixture() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sentence-differences")
+    fixture::path("tests/fixtures/sentence-differences")
 }
 
 fn vale() -> Result<Starts, Box<dyn Error>> {

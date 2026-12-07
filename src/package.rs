@@ -271,11 +271,7 @@ fn package_folder(folder: &Path) -> io::Result<PathBuf> {
         .find(|path| path.is_dir())
         .ok_or_else(|| io::Error::other("the package contains no folder"))?;
     let styles = top.join("styles");
-    Ok(if styles.is_dir() {
-        styles
-    } else {
-        folder.to_path_buf()
-    })
+    Ok(if styles.is_dir() { styles } else { folder.to_path_buf() })
 }
 
 #[cfg(test)]
