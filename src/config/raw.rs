@@ -183,13 +183,13 @@ mod tests {
     #[test]
     fn raw_visitors_handle_edge_scalars_and_errors() {
         let neg_setting = serde_json::from_str::<Setting>("-1").unwrap_err();
-        assert!(!neg_setting.to_string().is_empty());
+        assert_ne!(neg_setting.to_string(), "");
         let bad_setting = serde_json::from_str::<Setting>("true").unwrap_err();
-        assert!(!bad_setting.to_string().is_empty());
+        assert_ne!(bad_setting.to_string(), "");
         let bad_map = serde_json::from_str::<Ordered<Value>>("1").unwrap_err();
-        assert!(!bad_map.to_string().is_empty());
+        assert_ne!(bad_map.to_string(), "");
         let big = serde_json::from_str::<Value>("18446744073709551615").unwrap_err();
-        assert!(!big.to_string().is_empty());
+        assert_ne!(big.to_string(), "");
         let valid = serde_json::from_str::<Value>(r#"{"a": [null, true, -1, 1.5, "x"]}"#).unwrap();
         assert!(matches!(valid, Value::Map(_)));
     }
