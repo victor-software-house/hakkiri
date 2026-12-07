@@ -184,18 +184,18 @@ mod tests {
 
     #[test]
     fn raw_visitors_handle_edge_scalars_and_errors() {
-        let neg_setting = Input::new("a.yaml", "-1\n").yaml::<Setting>().unwrap_err();
+        let neg_setting = Input::new("a.yaml", "-1\n").load::<Setting>().unwrap_err();
         assert!(!neg_setting.to_string().is_empty());
         let bad_setting = Input::new("a.yaml", "true\n")
-            .yaml::<Setting>()
+            .load::<Setting>()
             .unwrap_err();
         assert!(!bad_setting.to_string().is_empty());
         let bad_map = Input::new("a.yaml", "1\n")
-            .yaml::<Ordered<Value>>()
+            .load::<Ordered<Value>>()
             .unwrap_err();
         assert!(!bad_map.to_string().is_empty());
         let big = Input::new("a.yaml", "18446744073709551615\n")
-            .yaml::<Value>()
+            .load::<Value>()
             .unwrap_err();
         assert!(!big.to_string().is_empty());
     }
