@@ -17,11 +17,12 @@
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
-use std::fs;
 use std::path::PathBuf;
+use std::{fmt, fs};
 
 use ctl_core::input::Input;
 use serde::Deserialize;
+use serde::de::{self, Deserializer, MapAccess, SeqAccess, Visitor};
 
 use super::{LoadError, LoadProblem, Param};
 
@@ -36,9 +37,7 @@ pub(super) fn is_rule_ref(extends: &str) -> bool {
 
 /// One YAML value, kept apart from any rule type so a rule file can be edited
 /// before it is read as one.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-#[serde(untagged)]
-// ast-grep-ignore: serde-buffered-input (TODO(HKR-081))
+#[derive(Clone, Debug, PartialEq)]
 enum Node {
     Null(()),
     Bool(bool),
@@ -47,6 +46,64 @@ enum Node {
     Text(String),
     List(Vec<Self>),
     Map(BTreeMap<String, Self>),
+}
+
+impl<'de> Deserialize<'de> for Node {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct NodeVisitor;
+
+        impl<'de> Visitor<'de> for NodeVisitor {
+            type Value = Node;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a YAML value")
+            }
+
+            fn visit_unit<E: de::Error>(self) -> Result<Node, E> {
+                Ok(Node::Null(()))
+            }
+
+            fn visit_bool<E: de::Error>(self, v: bool) -> Result<Node, E> {
+                Ok(Node::Bool(v))
+            }
+
+            fn visit_i64<E: de::Error>(self, v: i64) -> Result<Node, E> {
+                Ok(Node::Int(v))
+            }
+
+            fn visit_u64<E: de::Error>(self, v: u64) -> Result<Node, E> {
+                i64::try_from(v)
+                    .map(Node::Int)
+                    .map_err(|err| E::custom(format!("integer `{v}` out of range: {err}")))
+            }
+
+            fn visit_f64<E: de::Error>(self, v: f64) -> Result<Node, E> {
+                Ok(Node::Float(v))
+            }
+
+            fn visit_str<E: de::Error>(self, v: &str) -> Result<Node, E> {
+                Ok(Node::Text(v.to_owned()))
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Node, A::Error> {
+                let mut items = Vec::new();
+                while let Some(item) = seq.next_element::<Node>()? {
+                    items.push(item);
+                }
+                Ok(Node::List(items))
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Node, A::Error> {
+                let mut entries = BTreeMap::new();
+                while let Some((key, value)) = map.next_entry::<String, Node>()? {
+                    entries.insert(key, value);
+                }
+                Ok(Node::Map(entries))
+            }
+        }
+
+        deserializer.deserialize_any(NodeVisitor)
+    }
 }
 
 /// The fields of one rule file.

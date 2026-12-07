@@ -41,6 +41,7 @@ use std::path::{Path, PathBuf};
 
 use common::run;
 use ctl_core::fixture::{Root, Suite};
+use ctl_core::indoc;
 use serde_json::Value;
 
 type TestResult = Result<(), Box<dyn Error>>;
@@ -196,10 +197,26 @@ fn every_config_gives_the_alerts_vale_gives() -> TestResult {
 }
 
 /// A rule that flags `very`.
-const FILLER: &str = "extends: existence\nmessage: \"Remove '%s'.\"\nlevel: warning\nscope: text\nignorecase: true\ntokens:\n  - very\n"; // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
+const FILLER: &str = indoc! {"
+    extends: existence
+    message: \"Remove '%s'.\"
+    level: warning
+    scope: text
+    ignorecase: true
+    tokens:
+      - very
+"};
 
 /// A rule that flags `good`.
-const PLAIN: &str = "extends: existence\nmessage: \"Drop '%s'.\"\nlevel: warning\nscope: text\nignorecase: true\ntokens:\n  - good\n"; // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
+const PLAIN: &str = indoc! {"
+    extends: existence
+    message: \"Drop '%s'.\"
+    level: warning
+    scope: text
+    ignorecase: true
+    tokens:
+      - good
+"};
 
 /// The alert of `very` and of `good` in `a.md`, the text of the scenarios
 /// below: `very` starts at column 9 and `good` at 14.
@@ -234,8 +251,15 @@ fn an_invalid_pattern_is_an_error_on_its_key() -> TestResult {
     let root = small(
         &suite,
         "invalid",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Team]\n    token_ignores:\n      - '('\n",
+        indoc! {"
+            packages:
+              - path: styles
+            files:
+              '*.md':
+                styles: [Team]
+                token_ignores:
+                  - '('
+        "},
     );
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
@@ -250,8 +274,16 @@ fn a_pattern_that_does_not_compile_names_the_line_of_that_pattern() -> TestResul
     let root = small(
         &suite,
         "later-pattern",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Team]\n    token_ignores:\n      - '(z)'\n      - '('\n",
+        indoc! {"
+            packages:
+              - path: styles
+            files:
+              '*.md':
+                styles: [Team]
+                token_ignores:
+                  - '(z)'
+                  - '('
+        "},
     );
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
@@ -265,8 +297,14 @@ fn a_word_where_a_list_of_patterns_belongs_is_an_error() -> TestResult {
     let root = small(
         &suite,
         "word",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Team]\n    block_ignores: BEGIN\n",
+        indoc! {"
+            packages:
+              - path: styles
+            files:
+              '*.md':
+                styles: [Team]
+                block_ignores: BEGIN
+        "},
     );
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
@@ -284,8 +322,15 @@ fn a_pattern_that_matches_empty_text_changes_nothing() -> TestResult {
     let root = small(
         &suite,
         "empty",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Team]\n    block_ignores: ['(z*)']\n    token_ignores: ['(z*)']\n",
+        indoc! {"
+            packages:
+              - path: styles
+            files:
+              '*.md':
+                styles: [Team]
+                block_ignores: ['(z*)']
+                token_ignores: ['(z*)']
+        "},
     );
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 0, "{}{}", result.out, result.err);
@@ -299,15 +344,24 @@ fn a_packages_ignores_and_the_projects_add_up() -> TestResult {
     let root = small(
         &suite,
         "package",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "packages:\n  - path: pkg/styles\nfiles:\n  '*.md':\n    styles: [Team]\n    token_ignores: ['(good)']\n",
+        indoc! {"
+            packages:
+              - path: pkg/styles
+            files:
+              '*.md':
+                styles: [Team]
+                token_ignores: ['(good)']
+        "},
     );
     root.file("pkg/styles/Team/Filler.yml", FILLER);
     root.file("pkg/styles/Team/Plain.yml", PLAIN);
     root.file(
         "pkg/.config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "files:\n  '*.md':\n    token_ignores: ['(very)']\n",
+        indoc! {"
+            files:
+              '*.md':
+                token_ignores: ['(very)']
+        "},
     );
     let alone = run(root.path(), &["check"], &[])?;
     assert_eq!(alone.code, 0, "{}{}", alone.out, alone.err);
@@ -321,8 +375,14 @@ fn the_projects_ignores_alone_leave_what_the_package_would_hide() -> TestResult 
     let root = small(
         &suite,
         "project",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "packages:\n  - path: pkg/styles\nfiles:\n  '*.md':\n    styles: [Team]\n    token_ignores: ['(good)']\n",
+        indoc! {"
+            packages:
+              - path: pkg/styles
+            files:
+              '*.md':
+                styles: [Team]
+                token_ignores: ['(good)']
+        "},
     );
     root.file("pkg/styles/Team/Filler.yml", FILLER);
     root.file("pkg/styles/Team/Plain.yml", PLAIN);
@@ -333,9 +393,14 @@ fn the_projects_ignores_alone_leave_what_the_package_would_hide() -> TestResult 
 }
 
 /// A rule that flags `very` in a code span.
-const CODE: &str =
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    "extends: existence\nmessage: \"Code '%s'.\"\nlevel: warning\nscope: code\ntokens:\n  - very\n";
+const CODE: &str = indoc! {"
+        extends: existence
+        message: \"Code '%s'.\"
+        level: warning
+        scope: code
+        tokens:
+          - very
+    "};
 
 #[test]
 fn a_code_span_after_a_block_with_no_group_is_placed_where_it_is() -> TestResult {
@@ -344,13 +409,26 @@ fn a_code_span_after_a_block_with_no_group_is_placed_where_it_is() -> TestResult
     root.file("styles/Team/Code.yml", CODE);
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "packages:\n  - path: styles\nfiles:\n  '*.md':\n    styles: [Team]\n    block_ignores: ['(?s)BEGIN.*?END']\n",
+        indoc! {"
+            packages:
+              - path: styles
+            files:
+              '*.md':
+                styles: [Team]
+                block_ignores: ['(?s)BEGIN.*?END']
+        "},
     );
     root.file(
         "a.md",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "A paragraph line one very\nBEGIN\ninside very\nEND\nline three really.\n\nText with `very` code and more.\n",
+        indoc! {"
+            A paragraph line one very
+            BEGIN
+            inside very
+            END
+            line three really.
+
+            Text with `very` code and more.
+        "},
     );
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 0, "{}{}", result.out, result.err);
@@ -369,18 +447,32 @@ fn a_source_comment_takes_the_patterns_and_the_code_is_never_read() -> TestResul
     let root = small(
         &suite,
         "source",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "packages:\n  - path: styles\nfiles:\n  '*.rs':\n    styles: [Team]\n    token_ignores: ['({{.*?}})']\n",
+        indoc! {"
+            packages:
+              - path: styles
+            files:
+              '*.rs':
+                styles: [Team]
+                token_ignores: ['({{.*?}})']
+        "},
     );
     root.file(
         "a.rs",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "/// Fine {{ very }} and good.\nfn main() {\n    let _s = \"{{ very }}\";\n}\n",
+        indoc! {"
+            /// Fine {{ very }} and good.
+            fn main() {
+                let _s = \"{{ very }}\";
+            }
+        "},
     );
     root.file(
         "b.rs",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "/// Fine very and good.\nfn main() {\n    let _s = \"{{ very }}\";\n}\n",
+        indoc! {"
+            /// Fine very and good.
+            fn main() {
+                let _s = \"{{ very }}\";
+            }
+        "},
     );
     let result = run(root.path(), &["check", "a.rs", "b.rs"], &[])?;
     assert_eq!(result.code, 0, "{}{}", result.out, result.err);

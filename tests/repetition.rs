@@ -11,6 +11,7 @@
 
 use std::error::Error;
 
+use ctl_core::{formatdoc, indoc};
 use hakkiri::alert::Alert;
 use hakkiri::engine::lint;
 use hakkiri::rule::Rule;
@@ -20,9 +21,14 @@ type TestResult = Result<(), Box<dyn Error>>;
 
 /// The doubled-word rule of the spec, with `extra` lines after its fields.
 fn rule(extra: &str) -> String {
-    format!(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: repetition\nmessage: \"'%s' is repeated!\"\nignorecase: true\nalpha: true\ntokens: ['[^\\s.!?]+']\n{extra}"
+    formatdoc!(
+        "
+            extends: repetition
+            message: \"'%s' is repeated!\"
+            ignorecase: true
+            alpha: true
+            tokens: ['[^\\s.!?]+']
+            {extra}"
     )
 }
 
@@ -106,8 +112,12 @@ fn a_repeat_over_two_sentences_still_counts() -> TestResult {
 
 #[test]
 fn case_matters_without_ignorecase() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let text = "extends: repetition\nmessage: m\nalpha: true\ntokens: ['[^\\s.!?]+']\n";
+    let text = indoc! {"
+        extends: repetition
+        message: m
+        alpha: true
+        tokens: ['[^\\s.!?]+']
+    "};
     assert_eq!(matched(text, "The the cat.\n")?, Vec::<String>::new());
     assert_eq!(matched(text, "The The cat.\n")?, ["The The"]);
     Ok(())
@@ -116,8 +126,11 @@ fn case_matters_without_ignorecase() -> TestResult {
 #[test]
 fn alpha_leaves_out_matches_that_are_not_letters() -> TestResult {
     let with = rule("");
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let without = "extends: repetition\nmessage: m\ntokens: ['[^\\s.!?]+']\n";
+    let without = indoc! {"
+        extends: repetition
+        message: m
+        tokens: ['[^\\s.!?]+']
+    "};
     assert_eq!(
         matched(&with, "It costs 5 5 dollars.\n")?,
         Vec::<String>::new()
@@ -150,18 +163,31 @@ fn a_match_in_code_breaks_the_chain() -> TestResult {
 
 #[test]
 fn a_repeat_across_a_line_wrap() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let found = alerts(&rule(""), "This is\nis a test.\n")?;
+    let found = alerts(
+        &rule(""),
+        indoc! {"
+        This is
+        is a test.
+    "},
+    )?;
     assert_eq!(found.len(), 1);
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    assert_eq!(found[0].matched, "is\nis");
+    assert_eq!(
+        found[0].matched,
+        indoc! {"
+        is
+        is"}
+    );
     Ok(())
 }
 
 #[test]
 fn a_blank_token_is_left_out() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let text = "extends: repetition\nmessage: m\nignorecase: true\ntokens: ['[^\\s.!?]+', '']\n";
+    let text = indoc! {"
+        extends: repetition
+        message: m
+        ignorecase: true
+        tokens: ['[^\\s.!?]+', '']
+    "};
     assert_eq!(matched(text, "This is is a test.\n")?, ["is is"]);
     Ok(())
 }
@@ -171,8 +197,10 @@ fn a_rule_with_no_token_is_refused() {
     let error = Rule::from_text(
         "Team.Repeat",
         "Team/Repeat.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: repetition\nmessage: m\n",
+        indoc! {"
+            extends: repetition
+            message: m
+        "},
     )
     .err();
     assert!(

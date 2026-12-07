@@ -45,6 +45,7 @@ use std::path::{Path, PathBuf};
 
 use common::run;
 use ctl_core::fixture::{Root, Suite};
+use ctl_core::indoc;
 use serde_json::Value;
 
 type TestResult = Result<(), Box<dyn Error>>;
@@ -187,8 +188,12 @@ fn every_input_gives_the_alerts_vale_gives() -> TestResult {
     let got_ours: BTreeSet<Row> = ours.difference(&theirs).cloned().collect();
     assert!(
         got_vale == only_vale && got_ours == only_ours,
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "the differences from Vale changed.\nonly Vale gave, not listed: {:#?}\nlisted, but Vale gave it with hakkiri: {:#?}\nonly hakkiri gave, not listed: {:#?}\nlisted, but hakkiri gave it with Vale: {:#?}",
+        indoc! {"
+            the differences from Vale changed.
+            only Vale gave, not listed: {:#?}
+            listed, but Vale gave it with hakkiri: {:#?}
+            only hakkiri gave, not listed: {:#?}
+            listed, but hakkiri gave it with Vale: {:#?}"},
         got_vale.difference(&only_vale).collect::<Vec<_>>(),
         only_vale.difference(&got_vale).collect::<Vec<_>>(),
         got_ours.difference(&only_ours).collect::<Vec<_>>(),

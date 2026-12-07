@@ -11,15 +11,17 @@ use std::collections::HashSet;
 use std::ops::Range;
 use std::sync::LazyLock;
 
+use ctl_core::indoc;
 use regex::Regex;
 
+use crate::assets::EASY_WORDS as EASY;
 use crate::splitter::Model;
 use crate::words::words;
 
-/// The familiar words of the Dale-Chall list, one per line.
-const EASY: &str =
-    // ast-grep-ignore: include-parent-path (TODO(HKR-081))
-    include_str!("../data/readability/easy-words.txt");
+const PARAGRAPH_BREAK: &str = indoc! {"
+
+
+"};
 
 static EASY_WORDS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| EASY.lines().collect());
 
@@ -257,8 +259,7 @@ impl Counts {
         let mut counts = Self::default();
         let mut seen = HashSet::new();
         let mut offset = 0;
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        for paragraph in text.split("\n\n") {
+        for paragraph in text.split(PARAGRAPH_BREAK) {
             let end = offset + paragraph.len();
             let first = code.partition_point(|range| range.end <= offset);
             let inside: Vec<Range<usize>> = code
@@ -421,8 +422,7 @@ pub fn quoted_words(text: &str) -> usize {
         let Some(closer) = closer(opening) else { break };
         let stop = text
             .get(at..)
-            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-            .and_then(|rest| rest.find("\n\n"))
+            .and_then(|rest| rest.find(PARAGRAPH_BREAK))
             .map_or(text.len(), |gap| at + gap);
         let end = text
             .get(..stop)

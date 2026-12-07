@@ -45,6 +45,7 @@ use std::path::{Path, PathBuf};
 
 use common::run;
 use ctl_core::fixture::{Root, Suite};
+use ctl_core::{formatdoc, indoc};
 use serde_json::Value;
 
 type TestResult = Result<(), Box<dyn Error>>;
@@ -252,8 +253,15 @@ fn each_package_adds_its_dictionaries_and_word_lists() -> TestResult {
     let root = project(&suite, "packages")?;
     root.file(
         ".config/both.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "packages:\n  - path: lists\n  - path: dicts\nfiles:\n  \"text/*.md\":\n    styles: [Vale]\n    Vale.Repetition: off\n",
+        indoc! {"
+            packages:
+              - path: lists
+              - path: dicts
+            files:
+              \"text/*.md\":
+                styles: [Vale]
+                Vale.Repetition: off
+        "},
     );
     let words = misspelt(&root, ".config/both.yaml", "text/prose.md")?;
     for held in ["blorft", "xyz", "foxs", "hakkiri", "Hakkiri"] {
@@ -269,8 +277,12 @@ fn a_project_with_no_package_uses_the_built_in_dictionary_alone() -> TestResult 
     let root = project(&suite, "none")?;
     root.file(
         ".config/none.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "files:\n  \"text/*.md\":\n    styles: [Vale]\n    Vale.Repetition: off\n",
+        indoc! {"
+            files:
+              \"text/*.md\":
+                styles: [Vale]
+                Vale.Repetition: off
+        "},
     );
     let words = misspelt(&root, ".config/none.yaml", "text/prose.md")?;
     for reported in ["blorft", "vSphere", "foxs", "hakkiri", "xyz"] {
@@ -289,8 +301,16 @@ fn a_dictionary_no_package_holds_is_an_error_on_the_line_of_the_parameter() -> T
     let root = project(&suite, "fault")?;
     root.file(
         ".config/fault.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "packages:\n  - path: dicts\nfiles:\n  \"text/*.md\":\n    styles: [Vale]\n    params:\n      Vale.Spelling:\n        dictionaries: nope\n",
+        indoc! {"
+            packages:
+              - path: dicts
+            files:
+              \"text/*.md\":
+                styles: [Vale]
+                params:
+                  Vale.Spelling:
+                    dictionaries: nope
+        "},
     );
     let result = run(
         root.path(),
@@ -312,16 +332,32 @@ fn stray_dictionary<'a>(suite: &'a Suite, name: &str, styles: &str) -> Root<'a> 
     let root = suite.scenario(name);
     root.file(
         "pack/Team/Bad.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: existence\nmessage: \"Avoid '%s'.\"\nlevel: warning\ntokens: [blorft]\n",
+        indoc! {"
+            extends: existence
+            message: \"Avoid '%s'.\"
+            level: warning
+            tokens: [blorft]
+        "},
     );
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    root.file("pack/config/dictionaries/stray.dic", "1\nblorft\n");
+    root.file(
+        "pack/config/dictionaries/stray.dic",
+        indoc! {"
+        1
+        blorft
+    "},
+    );
     root.file("text/plain.md", "A short plain line.\n");
     root.file(
         ".config/stray.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        format!("packages:\n  - path: pack\nfiles:\n  \"text/*.md\":\n    styles: [{styles}]\n"),
+        formatdoc!(
+            "
+            packages:
+              - path: pack
+            files:
+              \"text/*.md\":
+                styles: [{styles}]
+        "
+        ),
     );
     root
 }
@@ -365,15 +401,24 @@ fn a_word_list_link_that_reaches_outside_the_package_is_refused() -> TestResult 
     root.file("outside/words.txt", "xyz\n");
     root.file(
         "pack/Team/Bad.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: existence\nmessage: \"Avoid '%s'.\"\nlevel: warning\ntokens: [blorft]\n",
+        indoc! {"
+            extends: existence
+            message: \"Avoid '%s'.\"
+            level: warning
+            tokens: [blorft]
+        "},
     );
     root.file("pack/config/ignore/own.txt", "foxs\n");
     root.file("text/plain.md", "A short plain line.\n");
     root.file(
         ".config/link.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "packages:\n  - path: pack\nfiles:\n  \"text/*.md\":\n    styles: [Vale]\n",
+        indoc! {"
+            packages:
+              - path: pack
+            files:
+              \"text/*.md\":
+                styles: [Vale]
+        "},
     );
     symlink(
         "../../../outside",

@@ -38,6 +38,7 @@ use std::path::{Path, PathBuf};
 
 use common::run;
 use ctl_core::fixture::{Root, Suite};
+use ctl_core::indoc;
 use serde_json::Value;
 
 type TestResult = Result<(), Box<dyn Error>>;
@@ -265,8 +266,13 @@ fn the_style_vale_holds_the_repetition_rule_when_no_vocabulary_holds_a_term() ->
         &suite,
         "none",
         &[("config/vocabularies/Team/accept.txt", "# nothing\n")],
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "packages:\n  - path: styles\nvocab: [Team]\nfiles:\n  '*.md': {styles: [Vale]}\n",
+        indoc! {"
+            packages:
+              - path: styles
+            vocab: [Team]
+            files:
+              '*.md': {styles: [Vale]}
+        "},
         "Fine, fine and the the.\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -288,8 +294,13 @@ fn a_level_for_a_rule_no_term_builds_is_an_error() -> TestResult {
         &suite,
         "level",
         ACCEPT_ONLY,
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "packages:\n  - path: styles\nvocab: [Team]\nfiles:\n  '*.md': {Vale.Avoid: warning}\n",
+        indoc! {"
+            packages:
+              - path: styles
+            vocab: [Team]
+            files:
+              '*.md': {Vale.Avoid: warning}
+        "},
         "Fine.\n",
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -313,17 +324,29 @@ fn a_package_style_named_vale_is_skipped_with_a_warning() -> TestResult {
         &[
             (
                 "Acme/Own.yml",
-                // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-                "extends: existence\nmessage: \"x '%s'\"\nlevel: error\ntokens: [x]\n",
+                indoc! {"
+                    extends: existence
+                    message: \"x '%s'\"
+                    level: error
+                    tokens: [x]
+                "},
             ),
             (
                 "Vale/Own.yml",
-                // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-                "extends: existence\nmessage: \"y '%s'\"\nlevel: error\ntokens: [y]\n",
+                indoc! {"
+                    extends: existence
+                    message: \"y '%s'\"
+                    level: error
+                    tokens: [y]
+                "},
             ),
         ],
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Acme, Vale]}\n",
+        indoc! {"
+            packages:
+              - path: styles
+            files:
+              '*.md': {styles: [Acme, Vale]}
+        "},
         "Here x and y.\n",
     );
     let result = run(root.path(), &["check"], &[])?;

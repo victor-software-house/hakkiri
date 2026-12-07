@@ -41,6 +41,7 @@ use std::path::{Path, PathBuf};
 
 use common::run;
 use ctl_core::fixture::{Root, Suite};
+use ctl_core::indoc;
 use serde_json::Value;
 
 type TestResult = Result<(), Box<dyn Error>>;
@@ -205,8 +206,10 @@ fn the_style_vale_runs_the_rule_with_no_vocabulary() -> TestResult {
     let root = suite.scenario("bare");
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "files:\n  '*.md': {styles: [Vale]}\n",
+        indoc! {"
+            files:
+              '*.md': {styles: [Vale]}
+        "},
     );
     root.file("a.md", "This is is a test.\n");
     let result = run(root.path(), &["check"], &[])?;

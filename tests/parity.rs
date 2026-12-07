@@ -21,6 +21,7 @@ mod fixture;
 use std::error::Error;
 use std::fs;
 
+use ctl_core::formatdoc;
 use hakkiri::engine::lint;
 use hakkiri::rule::Rule;
 use hakkiri::{Language, parse};
@@ -33,9 +34,13 @@ fn value_rule(name: &str, formula: &str) -> Result<Rule, Box<dyn Error>> {
     Ok(Rule::from_text(
         name,
         "Metrics/Value.yml",
-        &format!(
-            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-            "extends: metric\nmessage: \"%s\"\nformula: {formula}\ncondition: '> -1000000000'\n"
+        &formatdoc!(
+            "
+                extends: metric
+                message: \"%s\"
+                formula: {formula}
+                condition: '> -1000000000'
+            "
         ),
     )?)
 }

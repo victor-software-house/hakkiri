@@ -11,11 +11,12 @@
 //! the values the project tags `!override` apply after all the others.
 //! [`Project::plan`] then says which rules run on a file.
 
+mod raw;
+
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
-use std::{fmt, fs, io, mem, path, slice};
+use std::{fs, io, mem, path, slice};
 
 use ctl_core::input::{FieldPath, Input, Tagged};
 use garde::Validate;
@@ -27,8 +28,8 @@ use hakkiri::rule::{
     Exceptions, Level, LoadError, LoadProblem, Param, Rule, Unrunnable, read_style,
     vale_repetition, vale_spelling, vocabulary_rules,
 };
+use raw::{Ordered, Setting, Value};
 use serde::Deserialize;
-use serde::de::{Deserializer, MapAccess, Visitor};
 
 use crate::cli::{FailLevel, OnUnknown, OnUnmatched};
 use crate::formats::Formats;
@@ -53,75 +54,6 @@ fn level_named(name: &str) -> Option<Level> {
         "error" => Some(Level::Error),
         _ => None,
     }
-}
-
-/// A mapping read in the order it was written, which the plain map types lose.
-#[derive(Debug)]
-struct Ordered<V>(Vec<(String, V)>);
-
-impl<V> Default for Ordered<V> {
-    fn default() -> Self {
-        Self(Vec::new())
-    }
-}
-
-impl<'de, V: Deserialize<'de>> Deserialize<'de> for Ordered<V> {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct Entries<V>(PhantomData<V>);
-
-        impl<'de, V: Deserialize<'de>> Visitor<'de> for Entries<V> {
-            type Value = Ordered<V>;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str("a mapping")
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Ordered<V>, A::Error> {
-                let mut entries = Vec::new();
-                while let Some(entry) = map.next_entry::<String, V>()? {
-                    entries.push(entry);
-                }
-                Ok(Ordered(entries))
-            }
-        }
-
-        deserializer.deserialize_map(Entries(PhantomData))
-    }
-}
-
-/// One setting under a glob: the list of `styles`, the word that sets a
-/// rule's level, the mapping of `params`, or the number of words of
-/// `code_span_size`.
-#[derive(Debug, Deserialize)]
-#[serde(untagged)]
-// ast-grep-ignore: serde-buffered-input (TODO(HKR-081))
-enum Setting {
-    /// A list of style names.
-    List(Vec<String>),
-    /// A level, `on` or `off`.
-    Word(String),
-    /// The parameters of some rules, by rule name.
-    Map(Ordered<Value>),
-    /// A number of words.
-    Number(u64),
-}
-
-/// A value under `params`, read as written so a fault names its place.
-#[derive(Debug, Deserialize)]
-#[serde(untagged)]
-// ast-grep-ignore: serde-buffered-input (TODO(HKR-081))
-enum Value {
-    Null(()),
-    Bool(bool),
-    Int(i64),
-    Float(f64),
-    Text(String),
-    #[expect(
-        dead_code,
-        reason = "A list is read only to be refused, with its place."
-    )]
-    List(Vec<Self>),
-    Map(Ordered<Self>),
 }
 
 /// A parameter of a rule as a glob sets it, and where the config writes it.

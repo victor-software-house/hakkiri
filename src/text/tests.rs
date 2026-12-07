@@ -2,6 +2,8 @@
 
 use std::time::{Duration, Instant};
 
+use ctl_core::indoc;
+
 use super::{Parts, Replace, Text};
 
 /// A text of many segments with a code span between each pair builds in linear
@@ -44,8 +46,9 @@ fn many_segments_and_replacements_build_in_linear_time() {
 /// separator, and the replacement that contains them is the one found.
 #[test]
 fn a_gap_inside_a_code_span_has_no_separator() {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let source = "a `b\nc` d";
+    let source = indoc! {"
+        a `b
+        c` d"};
     let segments = [0..4, 5..9];
     let replacements = [(2..7, Replace::Code)];
     let built = Text::build(

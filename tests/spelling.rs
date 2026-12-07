@@ -14,6 +14,7 @@ mod fixture;
 use std::error::Error;
 use std::path::PathBuf;
 
+use ctl_core::{formatdoc, indoc};
 use hakkiri::alert::Alert;
 use hakkiri::engine::lint;
 use hakkiri::rule::Rule;
@@ -29,8 +30,12 @@ fn package() -> PathBuf {
 
 /// A `spelling` rule file with `extra` lines after its message.
 fn rule(extra: &str) -> String {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    format!("extends: spelling\nmessage: \"Did you really mean '%s'?\"\n{extra}")
+    formatdoc!(
+        "
+        extends: spelling
+        message: \"Did you really mean '%s'?\"
+        {extra}"
+    )
 }
 
 /// The alerts of the rule file `text` in the Markdown `source`.
@@ -155,8 +160,10 @@ fn a_word_with_a_curly_quote_is_reported_whole() -> TestResult {
 
 #[test]
 fn a_team_dictionary_beside_the_built_in_one() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let text = rule("dictionaries: [team]\nappend: true\n");
+    let text = rule(indoc! {"
+        dictionaries: [team]
+        append: true
+    "});
     assert_eq!(matched(&text, "Run hakkiri on blorft.\n")?, ["blorft"]);
     Ok(())
 }
@@ -173,8 +180,10 @@ fn a_team_dictionary_alone() -> TestResult {
 
 #[test]
 fn a_dictionary_by_its_two_files() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let text = rule("aff: team.aff\ndic: team.dic\n");
+    let text = rule(indoc! {"
+        aff: team.aff
+        dic: team.dic
+    "});
     assert_eq!(
         matched(&text, "Run hakkiri on mail.\n")?,
         ["Run", "on", "mail"]
@@ -215,8 +224,10 @@ fn a_path_that_leaves_the_package_is_refused() -> TestResult {
     for extra in [
         "dictionaries: ['../x']\n",
         "ignore: ['../../Cargo.toml']\n",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "aff: ../../Cargo.toml\ndic: ../../Cargo.toml\n",
+        indoc! {"
+            aff: ../../Cargo.toml
+            dic: ../../Cargo.toml
+        "},
         "dicpath: ..\n",
     ] {
         let refused = Rule::from_text_in(

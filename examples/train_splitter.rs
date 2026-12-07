@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 use std::{env, fs};
 
+use ctl_core::indoc;
 use hakkiri::splitter::{Summary, train};
 use hakkiri::{Language, Node, Scope, Tree, parse};
 
@@ -85,9 +86,7 @@ fn paragraphs(source: &str, tree: &Tree) -> String {
         if node.scope == Scope::Paragraph
             && let Some(paragraph) = node.text(source)
         {
-            text.push_str(&paragraph);
-            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-            text.push_str("\n\n");
+            let _ = writeln!(text, "{paragraph}\n");
         }
         pending.extend(node.children.iter().rev());
     }
@@ -142,14 +141,17 @@ fn report(sources: &Path, counts: &[Counts], summary: &Summary) -> Outcome<Strin
     let licenses = fs::read_to_string(sources.join("licenses.txt"))?
         .lines()
         .count();
-    let mut text = String::from(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "# Splitter model sources\n\n\
-         `en.tsv` is the output of `mise run splitter:train` on the sources below.  \n\
-         Two runs on these sources write byte-identical files.\n\n\
-         ## Corpus\n\n\
-         | File | Documents | Tokens |\n|:--|--:|--:|\n",
-    );
+    let mut text = String::from(indoc! {"
+            # Splitter model sources
+
+            `en.tsv` is the output of `mise run splitter:train` on the sources below.  
+            Two runs on these sources write byte-identical files.
+
+            ## Corpus
+
+            | File | Documents | Tokens |
+            |:--|--:|--:|
+        "});
     for count in counts {
         writeln!(
             text,
@@ -158,13 +160,19 @@ fn report(sources: &Path, counts: &[Counts], summary: &Summary) -> Outcome<Strin
         )?;
     }
     text.push_str(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "\n## Repositories\n\n\
-         `repositories.tsv` lists the Markdown sources: public repositories of the owner, each at the commit below.  \n\
-         A repository is listed when it is public, is not a fork, is not archived, and is at most 10 MB.\n\n\
-         The corpus contains every tracked `.md` file except `CHANGELOG.md`, and the trainer reads the text of its paragraphs.  \n\
-         A license of `none` means the repository declares no license.\n\n\
-         | Repository | Commit | License |\n|:--|:--|:--|\n",
+        indoc! {"
+
+            ## Repositories
+
+            `repositories.tsv` lists the Markdown sources: public repositories of the owner, each at the commit below.  
+            A repository is listed when it is public, is not a fork, is not archived, and is at most 10 MB.
+
+            The corpus contains every tracked `.md` file except `CHANGELOG.md`, and the trainer reads the text of its paragraphs.  
+            A license of `none` means the repository declares no license.
+
+            | Repository | Commit | License |
+            |:--|:--|:--|
+        "},
     );
     for row in &repositories {
         if let [name, commit, license] = row.as_slice() {
@@ -172,11 +180,16 @@ fn report(sources: &Path, counts: &[Counts], summary: &Summary) -> Outcome<Strin
         }
     }
     text.push_str(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "\n## Datasets\n\n\
-         [Common Pile](https://arxiv.org/abs/2506.05209) datasets on Hugging Face, each at a pinned revision.  \n\
-         `datasets.tsv` lists the files read, and how many bytes of each; 0 means the whole file.\n\n\
-         | Dataset | Revision | File | Bytes | License |\n|:--|:--|:--|--:|:--|\n",
+        indoc! {"
+
+            ## Datasets
+
+            [Common Pile](https://arxiv.org/abs/2506.05209) datasets on Hugging Face, each at a pinned revision.  
+            `datasets.tsv` lists the files read, and how many bytes of each; 0 means the whole file.
+
+            | Dataset | Revision | File | Bytes | License |
+            |:--|:--|:--|--:|:--|
+        "},
     );
     for row in &datasets {
         if let [name, revision, file, bytes, license] = row.as_slice() {
@@ -188,27 +201,39 @@ fn report(sources: &Path, counts: &[Counts], summary: &Summary) -> Outcome<Strin
     }
     write!(
         text,
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "\n### Filters\n\n\
-         - `common-pile/stackv2` ([dataset card](https://huggingface.co/datasets/common-pile/stackv2)) contains code files from GitHub repositories whose detected licenses are all on the Blue Oak list.  \n  \
-         A record is kept when its `metadata.path` ends in `.md` or `.markdown`, in any case.  \n  \
-         Each license in its comma-separated `metadata.license` must be one of the {licenses} ids in `licenses.txt`.  \n  \
-         That file is the [Blue Oak Council list](https://blueoakcouncil.org/list), version 16.\n\
-         - `common-pile/python_enhancement_proposals` ([dataset card](https://huggingface.co/datasets/common-pile/python_enhancement_proposals)) contains the Python Enhancement Proposals in the public domain, as plain text.  \n  \
-         A record is kept when `metadata.license` is `Public Domain`.\n\
-         - `common-pile/project_gutenberg` ([dataset card](https://huggingface.co/datasets/common-pile/project_gutenberg)) contains books.  \n  \
-         A record is kept when `metadata.license` is `Public Domain` and `metadata.language` is `en`.\n\n\
-         ## Result\n\n\
-         | Count | Value |\n|:--|--:|\n\
-         | Tokens read | {} |\n\
-         | Word types | {} |\n\
-         | Tokens that end in a period | {} |\n\
-         | Possible sentence ends | {} |\n\
-         | Abbreviations | {} |\n\
-         | Collocations | {} |\n\
-         | Sentence starters | {} |\n\
-         | Capitalization entries seen | {} |\n\
-         | Capitalization entries kept | {} |\n",
+        indoc! {"
+
+            ### Filters
+
+            - `common-pile/stackv2` ([dataset card](https://huggingface.co/datasets/common-pile/stackv2)) contains code files from GitHub repositories whose detected licenses are all on the Blue Oak list.  
+              A record is kept when its `metadata.path` ends in `.md` or `.markdown`, in any case.  
+              Each license in its comma-separated `metadata.license` must be one of the {licenses} ids in `licenses.txt`.  
+              That file is the [Blue Oak Council list](https://blueoakcouncil.org/list), version 16.
+            - `common-pile/python_enhancement_proposals` ([dataset card](https://huggingface.co/datasets/common-pile/python_enhancement_proposals)) contains the Python Enhancement Proposals in the public domain, as plain text.  
+              A record is kept when `metadata.license` is `Public Domain`.
+            - `common-pile/project_gutenberg` ([dataset card](https://huggingface.co/datasets/common-pile/project_gutenberg)) contains books.  
+              A record is kept when `metadata.license` is `Public Domain` and `metadata.language` is `en`.
+        "},
+        licenses = licenses,
+    )?;
+    write!(
+        text,
+        indoc! {"
+
+            ## Result
+
+            | Count | Value |
+            |:--|--:|
+            | Tokens read | {} |
+            | Word types | {} |
+            | Tokens that end in a period | {} |
+            | Possible sentence ends | {} |
+            | Abbreviations | {} |
+            | Collocations | {} |
+            | Sentence starters | {} |
+            | Capitalization entries seen | {} |
+            | Capitalization entries kept | {} |
+        "},
         summary.tokens,
         summary.types,
         summary.period_tokens,

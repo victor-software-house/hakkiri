@@ -32,6 +32,7 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::{fs, slice};
 
+use ctl_core::indoc;
 use hakkiri::engine::lint;
 use hakkiri::rule::load_style;
 use hakkiri::{Language, parse};
@@ -124,8 +125,9 @@ fn compare(style: &str, root: &str) -> TestResult {
         .collect();
     assert!(
         found == listed,
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "the differences from Vale changed; the list now reads:\n{}",
+        indoc! {"
+            the differences from Vale changed; the list now reads:
+            {}"},
         found.join("\n")
     );
     Ok(())

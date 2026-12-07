@@ -13,8 +13,7 @@ use std::borrow::Cow;
 use std::ops::Range;
 use std::sync::LazyLock;
 
-// ast-grep-ignore: include-parent-path (TODO(HKR-081))
-const TABLE: &str = include_str!("../data/entities/html5.tsv");
+use crate::assets::HTML5_ENTITIES as TABLE;
 
 /// The longest name of a reference that needs no `;`.
 const LONGEST_WITHOUT_SEMICOLON: usize = 6;

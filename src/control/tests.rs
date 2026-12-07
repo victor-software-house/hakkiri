@@ -3,6 +3,8 @@
 
 use std::ops::Range;
 
+use ctl_core::indoc;
+
 use super::{Controls, Setting, cut, outside, setting};
 use crate::rule::Level;
 use crate::tree::{Comment, Node, Scope};
@@ -147,8 +149,13 @@ fn comments(source: &str) -> Vec<Comment> {
     found
 }
 
-// ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-const SOURCE: &str = "a\n<!-- vale Team.Words = NO -->\nb\n<!-- vale Team.Words = YES -->\nc\n";
+const SOURCE: &str = indoc! {"
+    a
+    <!-- vale Team.Words = NO -->
+    b
+    <!-- vale Team.Words = YES -->
+    c
+"};
 
 #[test]
 fn an_alert_between_the_two_comments_is_hidden() {
@@ -173,8 +180,13 @@ fn a_comment_inside_an_element_turns_the_rule_off_for_the_whole_element() {
 
 #[test]
 fn a_style_and_every_rule_gate_their_rules() {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let source = "<!-- vale Team = NO -->\nx\n<!-- vale Team = YES -->\n<!-- vale off -->\ny\n";
+    let source = indoc! {"
+        <!-- vale Team = NO -->
+        x
+        <!-- vale Team = YES -->
+        <!-- vale off -->
+        y
+    "};
     let controls = Controls::new(&comments(source), source, &[]);
     let x = source.find('x').expect("x is there");
     let y = source.find('y').expect("y is there");
@@ -185,8 +197,10 @@ fn a_style_and_every_rule_gate_their_rules() {
 
 #[test]
 fn the_styles_comment_turns_off_the_styles_it_leaves_out() {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let source = "<!-- vale styles = Other -->\nx\n";
+    let source = indoc! {"
+        <!-- vale styles = Other -->
+        x
+    "};
     let styles = vec!["Team".to_owned(), "Other".to_owned()];
     let controls = Controls::new(&comments(source), source, &styles);
     let x = source.find('x').expect("x is there");
@@ -196,8 +210,10 @@ fn the_styles_comment_turns_off_the_styles_it_leaves_out() {
 
 #[test]
 fn the_matches_comment_gates_one_match() {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let source = "<!-- vale Team.Words[\"very\"] = NO -->\nx\n";
+    let source = indoc! {"
+        <!-- vale Team.Words[\"very\"] = NO -->
+        x
+    "};
     let controls = Controls::new(&comments(source), source, &[]);
     let x = source.find('x').expect("x is there");
     assert!(controls.hides("Team.Words", "very", (2, 1), x));
@@ -206,8 +222,13 @@ fn the_matches_comment_gates_one_match() {
 
 #[test]
 fn a_level_holds_until_a_later_comment_names_the_rule() {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let source = "a\n<!-- hakkiri Team.Words: error -->\nb\n<!-- hakkiri Team.Words: on -->\nc\n";
+    let source = indoc! {"
+        a
+        <!-- hakkiri Team.Words: error -->
+        b
+        <!-- hakkiri Team.Words: on -->
+        c
+    "};
     let controls = Controls::new(&comments(source), source, &[]);
     assert_eq!(controls.level("Team.Words", (1, 1)), None);
     assert_eq!(controls.level("Team.Words", (3, 1)), Some(Level::Error));
@@ -234,8 +255,13 @@ fn outside_keeps_the_parts_no_range_holds() {
 
 #[test]
 fn cut_drops_the_text_between_off_and_on_and_the_nodes_it_empties() {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let source = "a b\n<!-- vale off -->\nc\n<!-- vale on -->\nd e\n";
+    let source = indoc! {"
+        a b
+        <!-- vale off -->
+        c
+        <!-- vale on -->
+        d e
+    "};
     let c = source.find('c').expect("c is there");
     let d = source.find('d').expect("d is there");
     let mut nodes = vec![

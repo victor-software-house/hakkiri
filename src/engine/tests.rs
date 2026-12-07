@@ -8,6 +8,8 @@
 use std::cell::Cell;
 use std::error;
 
+use ctl_core::{formatdoc, indoc};
+
 use super::lint;
 use crate::rule::Rule;
 use crate::select::SELECTIONS;
@@ -18,15 +20,24 @@ fn rule(name: &str, scope: &str) -> Result<Rule, Box<dyn error::Error>> {
     Ok(Rule::from_text(
         &format!("Team.{name}"),
         &format!("Team/{name}.yml"),
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        &format!("extends: existence\nmessage: \"%s\"\nscope: {scope}\ntokens: [{name}]\n"),
+        &formatdoc!(
+            "
+            extends: existence
+            message: \"%s\"
+            scope: {scope}
+            tokens: [{name}]
+        "
+        ),
     )?)
 }
 
 #[test]
 fn rules_that_read_one_scope_select_it_once() -> Result<(), Box<dyn error::Error>> {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let source = "One needle here. A second sentence.\n\nA paragraph.\n";
+    let source = indoc! {"
+        One needle here. A second sentence.
+
+        A paragraph.
+    "};
     let tree = parse(Language::Markdown, source)?;
     let rules = [
         rule("one", "sentence")?,

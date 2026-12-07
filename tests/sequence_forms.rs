@@ -16,10 +16,14 @@
 #[path = "common/fixture.rs"]
 mod fixture;
 
+#[path = "common/indent.rs"]
+mod indent;
+
 use std::error::Error;
 use std::fs;
 use std::path::PathBuf;
 
+use ctl_core::{formatdoc, indoc};
 use hakkiri::alert::Alert;
 use hakkiri::engine::lint;
 use hakkiri::rule::Rule;
@@ -75,12 +79,19 @@ fn refusal(text: &str) -> Result<String, Box<dyn Error>> {
 
 /// A rule of two forms of plain words, with `body` as `forms`.
 fn forms(body: &str) -> String {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    format!("extends: sequence\nmessage: \"'%s'.\"\nforms:\n{body}")
+    formatdoc!(
+        "
+        extends: sequence
+        message: \"'%s'.\"
+        forms:
+        {body}"
+    )
 }
 
-// ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-const RED_GREEN_OR_GREEN_BLUE: &str = "  - tokens: [{pattern: red}, {pattern: green}]\n  - tokens: [{pattern: green}, {pattern: blue}]\n";
+const RED_GREEN_OR_GREEN_BLUE: &str = indoc! {"
+    - tokens: [{pattern: red}, {pattern: green}]
+    - tokens: [{pattern: green}, {pattern: blue}]
+"};
 
 #[test]
 fn the_forms_give_the_alerts_of_their_lists_apart() -> TestResult {
@@ -137,7 +148,7 @@ fn an_alert_carries_the_one_rule_name() -> TestResult {
 
 #[test]
 fn a_match_of_any_form_is_reported() -> TestResult {
-    let text = forms(RED_GREEN_OR_GREEN_BLUE);
+    let text = forms(&indent::two(RED_GREEN_OR_GREEN_BLUE));
     assert_eq!(
         matched(&text, "Paint red green or green blue.\n")?,
         ["red green", "green blue"]
@@ -148,21 +159,23 @@ fn a_match_of_any_form_is_reported() -> TestResult {
 
 #[test]
 fn the_earlier_of_two_overlapping_matches_stays() -> TestResult {
-    let text = forms(RED_GREEN_OR_GREEN_BLUE);
+    let text = forms(&indent::two(RED_GREEN_OR_GREEN_BLUE));
     assert_eq!(matched(&text, "Paint red green blue.\n")?, ["red green"]);
-    let swapped = forms(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "  - tokens: [{pattern: green}, {pattern: blue}]\n  - tokens: [{pattern: red}, {pattern: green}]\n",
-    );
+    let swapped = forms(&indent::two(indoc! {"
+            - tokens: [{pattern: green}, {pattern: blue}]
+            - tokens: [{pattern: red}, {pattern: green}]
+        "}));
     assert_eq!(matched(&swapped, "Paint red green blue.\n")?, ["red green"]);
     Ok(())
 }
 
 #[test]
 fn matches_of_one_list_overlap_as_they_do_without_forms() -> TestResult {
-    let tokens =
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: sequence\nmessage: \"'%s'.\"\ntokens: [{pattern: red}, {pattern: red}]\n";
+    let tokens = indoc! {"
+            extends: sequence
+            message: \"'%s'.\"
+            tokens: [{pattern: red}, {pattern: red}]
+        "};
     let one_form = forms("  - tokens: [{pattern: red}, {pattern: red}]\n");
     let source = "Paint red red red red.\n";
     assert_eq!(matched(tokens, source)?.len(), 3);
@@ -172,11 +185,18 @@ fn matches_of_one_list_overlap_as_they_do_without_forms() -> TestResult {
 
 #[test]
 fn a_rule_holds_tokens_or_forms_not_both() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let both = "extends: sequence\nmessage: m\ntokens: [{pattern: red}]\nforms:\n  - tokens: [{pattern: green}]\n";
+    let both = indoc! {"
+        extends: sequence
+        message: m
+        tokens: [{pattern: red}]
+        forms:
+          - tokens: [{pattern: green}]
+    "};
     let message = refusal(both)?;
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let neither = refusal("extends: sequence\nmessage: m\n")?;
+    let neither = refusal(indoc! {"
+        extends: sequence
+        message: m
+    "})?;
     insta::assert_snapshot!(message, @"Team/Words.yml: forms: rule `Team.Words`: `tokens` and `forms` are both set: write one list as `tokens`, or each list as a form under `forms`");
     insta::assert_snapshot!(neither, @"Team/Words.yml: tokens: rule `Team.Words`: no `tokens` or `forms` to match: write a list of tokens, or a list of forms that each hold `tokens`");
     Ok(())
@@ -184,14 +204,14 @@ fn a_rule_holds_tokens_or_forms_not_both() -> TestResult {
 
 #[test]
 fn a_fault_in_a_form_names_the_form() -> TestResult {
-    let empty = refusal(&forms(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "  - tokens: [{pattern: red}]\n  - tokens: [{negate: true, pattern: green}]\n",
-    ))?;
-    let bad = refusal(&forms(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "  - tokens: [{pattern: red}]\n  - tokens: [{pattern: green}, {pattern: '('}]\n",
-    ))?;
+    let empty = refusal(&forms(&indent::two(indoc! {"
+            - tokens: [{pattern: red}]
+            - tokens: [{negate: true, pattern: green}]
+        "})))?;
+    let bad = refusal(&forms(&indent::two(indoc! {"
+            - tokens: [{pattern: red}]
+            - tokens: [{pattern: green}, {pattern: '('}]
+        "})))?;
     let stray = refusal(&forms("  - pattern: red\n"))?;
     insta::assert_snapshot!(empty, @"Team/Words.yml: forms[1].tokens: rule `Team.Words`: no token has a `pattern`, `tag` or `upos` without `negate`, so the rule would never match: add one");
     insta::assert_snapshot!(bad, @"Team/Words.yml: forms[1].tokens[1].pattern: rule `Team.Words`: the pattern `(` does not compile: unclosed group");

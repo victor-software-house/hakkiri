@@ -12,6 +12,9 @@
 
 mod common;
 
+#[path = "common/indent.rs"]
+mod indent;
+
 use std::collections::HashMap;
 use std::error::Error;
 use std::io::{Read, Write};
@@ -24,6 +27,7 @@ use std::{io, thread};
 
 use common::run;
 use ctl_core::fixture::{Root, Suite};
+use ctl_core::{formatdoc, indoc};
 
 type TestResult = Result<(), Box<dyn Error>>;
 
@@ -173,8 +177,13 @@ fn project<'a>(suite: &'a Suite, name: &str, packages: &str) -> Root<'a> {
     let root = suite.scenario(name);
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        format!("packages:\n{packages}files:\n  '*.md': {{styles: [Team]}}\n"),
+        formatdoc!(
+            "
+            packages:
+            {packages}files:
+              '*.md': {{styles: [Team]}}
+        "
+        ),
     );
     root.file("a.md", "This is very good.\n");
     root
@@ -182,8 +191,12 @@ fn project<'a>(suite: &'a Suite, name: &str, packages: &str) -> Root<'a> {
 
 /// The package entry for `url` and `sha256`.
 fn entry(url: &str, sha256: &str) -> String {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    format!("  - url: {url}\n    sha256: {sha256}\n")
+    indent::two(&formatdoc!(
+        "
+        - url: {url}
+          sha256: {sha256}
+    "
+    ))
 }
 
 /// Runs `hakkiri` in `root` with its cache in `cache`.
@@ -422,8 +435,13 @@ fn vocabulary_project<'a>(suite: &'a Suite, name: &str, packages: &str, styles: 
     let root = suite.scenario(name);
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        format!("packages:\n{packages}files:\n  '*.md': {{styles: [{styles}]}}\n"),
+        formatdoc!(
+            "
+            packages:
+            {packages}files:
+              '*.md': {{styles: [{styles}]}}
+        "
+        ),
     );
     root.file("a.md", "This is very good.\n");
     root
@@ -493,9 +511,13 @@ fn a_vocabulary_of_a_fetched_package_is_found() -> TestResult {
     for (name, code) in [("Alpha", 0), ("Nope", 2)] {
         root.file(
             ".config/hakkiri.yaml",
-            format!(
-                // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-                "packages:\n{}vocab: [{name}]\nfiles:\n  '*.md': {{styles: [Alpha]}}\n",
+            formatdoc!(
+                "
+                    packages:
+                    {}vocab: [{name}]
+                    files:
+                      '*.md': {{styles: [Alpha]}}
+                ",
                 entry(&server.url("/Alpha.zip"), ALPHA_SHA256)
             ),
         );
@@ -568,8 +590,11 @@ fn hakkiri_test_loads_the_fetched_package_for_a_case_through_the_config() -> Tes
     );
     root.file(
         "cases.test.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "- name: the package flags very\n  input: This is very good.\n  want: \"1:9:Team.Filler:Remove 'very'.\"\n",
+        indoc! {"
+            - name: the package flags very
+              input: This is very good.
+              want: \"1:9:Team.Filler:Remove 'very'.\"
+        "},
     );
     let cache = cache_folder(&suite, "test-command-cache");
     let result = hakkiri(&root, cache.path(), &["test", "cases.test.yml"])?;
@@ -660,9 +685,11 @@ fn prose_style_project<'a>(suite: &'a Suite, name: &str, url: &str, files: &str)
     let root = suite.scenario(name);
     root.file(
         ".config/hakkiri.yaml",
-        format!(
-            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-            "packages:\n{}files:\n{files}",
+        formatdoc!(
+            "
+                packages:
+                {}files:
+                {files}",
             entry(url, PROSE_STYLE_SHA256)
         ),
     );
@@ -726,9 +753,18 @@ fn a_fetched_package_runs_but_for_its_script_rules_until_they_are_off() -> TestR
     failed <CACHE>/8eeeb7192f24ceb3150292956df89869f6239c8632e6742d0401163c08e337da/ProseStyle/styles/ProseStyle/SameSentenceStart.yml: ProseStyle.SameSentenceStart: extends: `script` rules run a Tengo program, and hakkiri runs none: set `ProseStyle.SameSentenceStart: off` under `files` to leave it out
     failed <CACHE>/8eeeb7192f24ceb3150292956df89869f6239c8632e6742d0401163c08e337da/ProseStyle/styles/ProseStyle/SentencePerLine.yml: ProseStyle.SentencePerLine: extends: `script` rules run a Tengo program, and hakkiri runs none: set `ProseStyle.SentencePerLine: off` under `files` to leave it out
     ");
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let off = "  '*.md':\n    styles: [ProseStyle, Direct]\n    Direct.Ease: off\n    ProseStyle.BareWorkItem: off\n    ProseStyle.FlatRhythm: off\n    ProseStyle.HardBreak: off\n    ProseStyle.PrepositionChain: off\n    ProseStyle.SameSentenceStart: off\n    ProseStyle.SentencePerLine: off\n";
-    let quiet = prose_style_project(&suite, "scripts-off", &server.url("/ProseStyle.zip"), off);
+    let off = indent::two(indoc! {"
+        '*.md':
+          styles: [ProseStyle, Direct]
+          Direct.Ease: off
+          ProseStyle.BareWorkItem: off
+          ProseStyle.FlatRhythm: off
+          ProseStyle.HardBreak: off
+          ProseStyle.PrepositionChain: off
+          ProseStyle.SameSentenceStart: off
+          ProseStyle.SentencePerLine: off
+    "});
+    let quiet = prose_style_project(&suite, "scripts-off", &server.url("/ProseStyle.zip"), &off);
     let after = hakkiri(&quiet, cache.path(), &["check"])?;
     assert_ne!(after.code, 2, "{}{}", after.out, after.err);
     assert!(!after.out.contains("failed"), "{}", after.out);

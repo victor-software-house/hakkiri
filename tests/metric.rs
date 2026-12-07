@@ -11,7 +11,7 @@
 
 use std::error::Error;
 
-use ctl_core::indoc;
+use ctl_core::{formatdoc, indoc};
 use hakkiri::engine::{lint, lint_accepting};
 use hakkiri::rule::Rule;
 use hakkiri::{Language, parse};
@@ -33,16 +33,26 @@ fn messages(rule: &str, source: &str) -> Result<Vec<String>, Box<dyn Error>> {
 /// A rule that prints the formula's result and holds for any text.
 fn printing(formula: &str, source: &str) -> Result<Vec<String>, Box<dyn Error>> {
     messages(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        &format!("extends: metric\nmessage: \"%s\"\nformula: {formula}\ncondition: '> -1000000'\n"),
+        &formatdoc!(
+            "
+            extends: metric
+            message: \"%s\"
+            formula: {formula}
+            condition: '> -1000000'
+        "
+        ),
         source,
     )
 }
 
 /// A rule that reports the words of each sentence when there are more than two.
-const WORDS_OVER_TWO: &str =
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    "extends: metric\nmessage: \"%s\"\nscope: sentence\nformula: words\ncondition: '> 2'\n";
+const WORDS_OVER_TWO: &str = indoc! {"
+        extends: metric
+        message: \"%s\"
+        scope: sentence
+        formula: words
+        condition: '> 2'
+    "};
 
 #[test]
 fn a_code_span_counts_one_word_in_a_metric() -> TestResult {
@@ -107,8 +117,14 @@ fn a_link_whose_text_is_its_address_counts_no_word() -> TestResult {
     assert_eq!(printing("words", "See [a.md](a.md) now.\n")?, ["2.00"]);
     assert_eq!(printing("words", "See [a.md](b.md) now.\n")?, ["4.00"]);
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        printing("words", "See [a.md][a] now.\n\n[a]: a.md\n")?,
+        printing(
+            "words",
+            indoc! {"
+            See [a.md][a] now.
+
+            [a]: a.md
+        "}
+        )?,
         ["2.00"]
     );
     Ok(())
@@ -124,8 +140,14 @@ fn a_link_is_its_address_only_when_its_text_is_the_href_vale_reads() -> TestResu
     assert_eq!(printing("words", "See [a&b](a&b) now.\n")?, ["2.00"]);
     assert_eq!(printing("words", "See [a|b](a|b) now.\n")?, ["4.00"]);
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        printing("words", "See [ä.md][a] now.\n\n[a]: ä.md\n")?,
+        printing(
+            "words",
+            indoc! {"
+            See [ä.md][a] now.
+
+            [a]: ä.md
+        "}
+        )?,
         ["4.00"]
     );
     assert_eq!(
@@ -142,8 +164,15 @@ fn a_link_is_its_address_only_when_its_text_is_the_href_vale_reads() -> TestResu
 
 /// A rule that reports the words of every block of one scope.
 fn words_of(scope: &str) -> String {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    format!("extends: metric\nmessage: \"%s\"\nscope: {scope}\nformula: words\ncondition: '> -1'\n")
+    formatdoc!(
+        "
+        extends: metric
+        message: \"%s\"
+        scope: {scope}
+        formula: words
+        condition: '> -1'
+    "
+    )
 }
 
 #[test]
@@ -151,8 +180,11 @@ fn each_alert_keeps_its_place_where_vale_drops_it() -> TestResult {
     // Each case lists what Vale 66bbb85 gives.
     // That is the same alerts less the ones that share a line and a column with
     // an earlier alert of the rule.
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let table = "| Head | Other |\n|:--|:--|\n| one | two words |\n";
+    let table = indoc! {"
+        | Head | Other |
+        |:--|:--|
+        | one | two words |
+    "};
     // Vale: 1.00.
     assert_eq!(sized(&words_of("table.cell"), table, 0)?, ["1.00", "2.00"]);
     // Vale: 2.00 and 2.00.
@@ -168,8 +200,15 @@ fn each_alert_keeps_its_place_where_vale_drops_it() -> TestResult {
     assert_eq!(
         sized(
             &words_of("paragraph"),
-            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-            "See [`a/b`][r].\n\nTwo words here.\n\nThree words go here.\n\n[r]: a/b\n",
+            indoc! {"
+                See [`a/b`][r].
+
+                Two words here.
+
+                Three words go here.
+
+                [r]: a/b
+            "},
             0
         )?,
         ["1.00", "3.00", "4.00"]
@@ -178,8 +217,11 @@ fn each_alert_keeps_its_place_where_vale_drops_it() -> TestResult {
     assert_eq!(
         sized(
             &words_of("paragraph"),
-            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-            "First a paragraph holds `&amp;lt; marker`\n\nSecond paragraph here reads `&lt; marker`\n",
+            indoc! {"
+                First a paragraph holds `&amp;lt; marker`
+
+                Second paragraph here reads `&lt; marker`
+            "},
             0
         )?,
         ["4.00", "4.00"]
@@ -207,8 +249,12 @@ fn an_autolink_counts_the_words_that_vale_counts() -> TestResult {
 
 #[test]
 fn the_size_of_a_code_span_reaches_a_metric_of_the_whole_file() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let whole = "extends: metric\nmessage: \"%s\"\nformula: words\ncondition: '> 2'\n";
+    let whole = indoc! {"
+        extends: metric
+        message: \"%s\"
+        formula: words
+        condition: '> 2'
+    "};
     let text = "Run `a`, `b`, `c` and `one two three` today.\n";
     assert_eq!(sized(whole, text, 0)?, ["3.00"]);
     assert_eq!(sized(whole, text, 1)?, ["7.00"]);
@@ -218,8 +264,13 @@ fn the_size_of_a_code_span_reaches_a_metric_of_the_whole_file() -> TestResult {
 
 #[test]
 fn the_size_of_a_code_span_reaches_a_readability_score() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let rule = "extends: readability\nmessage: \"%s\"\ngrade: -100\nmetrics:\n  - Flesch-Kincaid\n";
+    let rule = indoc! {"
+        extends: readability
+        message: \"%s\"
+        grade: -100
+        metrics:
+          - Flesch-Kincaid
+    "};
     let text = "Run `a`, `b`, `c` and `one two three` today.\n";
     let none = sized(rule, text, 0)?;
     let one = sized(rule, text, 1)?;
@@ -257,8 +308,12 @@ fn characters_are_letters_and_digits() -> TestResult {
 #[test]
 fn a_short_sentence() -> TestResult {
     let found = messages(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: metric\nmessage: \"%s\"\nformula: flesch_kincaid\ncondition: '< 0'\n",
+        indoc! {"
+            extends: metric
+            message: \"%s\"
+            formula: flesch_kincaid
+            condition: '< 0'
+        "},
         "The cat sat on the mat.",
     )?;
     assert_eq!(found, ["-1.45"]);
@@ -267,11 +322,26 @@ fn a_short_sentence() -> TestResult {
 
 #[test]
 fn second_level_headings() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let source = "## One\n\nA.\n\n## Two\n\nB.\n\n## Three\n\nC.\n";
+    let source = indoc! {"
+        ## One
+
+        A.
+
+        ## Two
+
+        B.
+
+        ## Three
+
+        C.
+    "};
     let found = messages(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: metric\nmessage: \"%s\"\nformula: heading.h2\ncondition: '> 1'\n",
+        indoc! {"
+            extends: metric
+            message: \"%s\"
+            formula: heading.h2
+            condition: '> 1'
+        "},
         source,
     )?;
     assert_eq!(found, ["3.00"]);
@@ -280,11 +350,24 @@ fn second_level_headings() -> TestResult {
 
 #[test]
 fn a_heading_count_in_a_condition() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let source = "## One\n\nA.\n\n## Two\n\nB.\n";
+    let source = indoc! {"
+        ## One
+
+        A.
+
+        ## Two
+
+        B.
+    "};
     let rule = |condition: &str| {
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        format!("extends: metric\nmessage: \"%s\"\nformula: paragraphs\ncondition: '{condition}'\n")
+        formatdoc!(
+            "
+            extends: metric
+            message: \"%s\"
+            formula: paragraphs
+            condition: '{condition}'
+        "
+        )
     };
     assert_eq!(messages(&rule(">= heading.h2"), source)?, ["2.00"]);
     assert_eq!(
@@ -299,11 +382,18 @@ fn the_comments_of_a_code_file_are_measured() -> TestResult {
     let rule = Rule::from_text(
         "Team.Rule",
         "Team/Rule.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: metric\nmessage: \"%s\"\nformula: words\ncondition: '> 1'\n",
+        indoc! {"
+            extends: metric
+            message: \"%s\"
+            formula: words
+            condition: '> 1'
+        "},
     )?;
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let source = "// One two three.\n// Four five.\nfn main() {}\n";
+    let source = indoc! {"
+        // One two three.
+        // Four five.
+        fn main() {}
+    "};
     let tree = parse(Language::Rust, source)?;
     let found = lint(&[rule], &tree, source, tree.language.langdex().as_slice())?;
     assert_eq!(
@@ -319,10 +409,18 @@ fn the_comments_of_a_code_file_are_measured() -> TestResult {
 #[test]
 fn an_element_count_is_zero_with_a_scope() -> TestResult {
     let found = messages(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: metric\nmessage: \"%s\"\nscope: paragraph\nformula: heading.h2 + paragraphs\ncondition: '>= 0'\n",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "## One\n\nA b.\n",
+        indoc! {"
+            extends: metric
+            message: \"%s\"
+            scope: paragraph
+            formula: heading.h2 + paragraphs
+            condition: '>= 0'
+        "},
+        indoc! {"
+            ## One
+
+            A b.
+        "},
     )?;
     assert_eq!(found, ["0.00"]);
     Ok(())
@@ -330,10 +428,23 @@ fn an_element_count_is_zero_with_a_scope() -> TestResult {
 
 #[test]
 fn a_heading_is_not_measured() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let rule = "extends: metric\nmessage: \"%s\"\nformula: words\ncondition: '>= 0'\n";
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    assert_eq!(messages(rule, "# One two three\n\nFour five.\n")?, ["2.00"]);
+    let rule = indoc! {"
+        extends: metric
+        message: \"%s\"
+        formula: words
+        condition: '>= 0'
+    "};
+    assert_eq!(
+        messages(
+            rule,
+            indoc! {"
+        # One two three
+
+        Four five.
+    "}
+        )?,
+        ["2.00"]
+    );
     assert_eq!(messages(rule, "# One two three\n")?, Vec::<String>::new());
     Ok(())
 }
@@ -356,10 +467,20 @@ fn a_two_sided_condition() -> TestResult {
 #[test]
 fn a_scope_measures_each_block() -> TestResult {
     let found = messages(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: metric\nmessage: \"%s\"\nscope: paragraph\nformula: words\ncondition: '> 1'\n",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "One two three.\n\nFour.\n\nFive six.\n",
+        indoc! {"
+            extends: metric
+            message: \"%s\"
+            scope: paragraph
+            formula: words
+            condition: '> 1'
+        "},
+        indoc! {"
+            One two three.
+
+            Four.
+
+            Five six.
+        "},
     )?;
     assert_eq!(found, ["3.00", "2.00"]);
     Ok(())
@@ -370,8 +491,12 @@ fn a_formula_cut_short() {
     let error = Rule::from_text(
         "Team.Rate",
         "Team/Rate.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: metric\nmessage: m\nformula: words /\ncondition: '> 1'\n",
+        indoc! {"
+            extends: metric
+            message: m
+            formula: words /
+            condition: '> 1'
+        "},
     )
     .err()
     .map_or_default(|error| error.to_string());
@@ -383,8 +508,12 @@ fn an_unknown_variable_is_refused() {
     let error = Rule::from_text(
         "Team.Rate",
         "Team/Rate.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: metric\nmessage: m\nformula: wordz\ncondition: '> 1'\n",
+        indoc! {"
+            extends: metric
+            message: m
+            formula: wordz
+            condition: '> 1'
+        "},
     )
     .err()
     .map_or_default(|error| error.to_string());
@@ -451,14 +580,24 @@ fn a_metric_alert_points_at_the_first_byte_of_its_node() -> TestResult {
         Rule::from_text(
             "Team.Paragraph",
             "Team/Paragraph.yml",
-            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-            "extends: metric\nmessage: \"%s\"\nscope: paragraph\nformula: words\ncondition: '> 3'\n",
+            indoc! {"
+                extends: metric
+                message: \"%s\"
+                scope: paragraph
+                formula: words
+                condition: '> 3'
+            "},
         )?,
         Rule::from_text(
             "Team.ListItem",
             "Team/ListItem.yml",
-            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-            "extends: metric\nmessage: \"%s\"\nscope: list\nformula: words\ncondition: '> 3'\n",
+            indoc! {"
+                extends: metric
+                message: \"%s\"
+                scope: list
+                formula: words
+                condition: '> 3'
+            "},
         )?,
     ];
     let tree = parse(Language::Markdown, source)?;

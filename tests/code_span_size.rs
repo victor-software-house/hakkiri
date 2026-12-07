@@ -19,12 +19,20 @@ use std::error::Error;
 
 use common::run;
 use ctl_core::fixture::{Root, Suite};
+use ctl_core::{formatdoc, indoc};
 use rstest::rstest;
 
 type TestResult = Result<(), Box<dyn Error>>;
 
 /// A rule that prints the words of each sentence.
-const WORDS: &str = "extends: metric\nmessage: \"%s words\"\nlevel: warning\nscope: sentence\nformula: words\ncondition: '> 0'\n"; // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
+const WORDS: &str = indoc! {"
+    extends: metric
+    message: \"%s words\"
+    level: warning
+    scope: sentence
+    formula: words
+    condition: '> 0'
+"};
 
 /// The text of every file: a sentence with four code spans.
 const TEXT: &str = "Run `a`, `b`, `c` and `one two three` today.\n";
@@ -44,8 +52,14 @@ fn project<'a>(suite: &'a Suite, name: &str, config: &str, settings: &str) -> Ro
 /// The config that lists the package and runs `Team` on every Markdown file,
 /// with `extra` after it.
 fn config(extra: &str) -> String {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    format!("packages:\n  - path: pkg/styles\nfiles:\n  '*.md': {{styles: [Team]}}\n{extra}")
+    formatdoc!(
+        "
+        packages:
+          - path: pkg/styles
+        files:
+          '*.md': {{styles: [Team]}}
+        {extra}"
+    )
 }
 
 /// The alert lines of a run in `root` with `args` and `envs`.
@@ -135,8 +149,10 @@ fn a_glob_sets_the_size_for_its_files() -> TestResult {
     let root = project(
         &suite,
         "glob",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        &config("  'a.md': {code_span_size: 0}\ncode_span_size: 2\n"),
+        &config(indoc! {"
+              'a.md': {code_span_size: 0}
+            code_span_size: 2
+        "}),
         "{}\n",
     );
     assert_eq!(
@@ -156,8 +172,10 @@ fn the_variable_beats_the_config_and_the_flag_beats_the_variable() -> TestResult
     let root = project(
         &suite,
         "env",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        &config("  'a.md': {code_span_size: 2}\ncode_span_size: 2\n"),
+        &config(indoc! {"
+              'a.md': {code_span_size: 2}
+            code_span_size: 2
+        "}),
         "{}\n",
     );
     assert_eq!(
@@ -215,8 +233,10 @@ fn a_size_outside_zero_to_255_is_refused_with_its_line(
 #[test]
 fn a_package_glob_beats_the_projects_top_level_unless_the_project_forces_it() -> TestResult {
     let suite = Suite::new("code-span-size-cascade");
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let package = "files:\n  '*.md': {code_span_size: 0}\n";
+    let package = indoc! {"
+        files:
+          '*.md': {code_span_size: 0}
+    "};
     let ranked = project(&suite, "ranked", &config("code_span_size: 2\n"), package);
     assert_eq!(
         lines(&ranked, &[], &[])?,
@@ -250,8 +270,10 @@ fn the_settings_of_different_keys_merge_across_globs() -> TestResult {
         &suite,
         "merge",
         &config("  'docs/*.md': {code_span_size: 0}\n"),
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "files:\n  '*.md': {Team.Words: error}\n",
+        indoc! {"
+            files:
+              '*.md': {Team.Words: error}
+        "},
     );
     root.file("docs/a.md", TEXT);
     let result = run(root.path(), &["check"], &[])?;

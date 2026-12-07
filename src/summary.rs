@@ -1,6 +1,7 @@
 //! The summary of a file: the prose a whole-file metric measures,
 //! and the counts of its elements.
 
+use std::fmt::Write as _;
 use std::ops::Range;
 
 use crate::select::{SelectError, replacements};
@@ -103,9 +104,7 @@ pub fn summarize(tree: &Tree, source: &str, code_span_size: u8) -> Result<Summar
                         .iter()
                         .map(|range| start + range.start..start + range.end),
                 );
-                summary.content.push_str(&text.code_sized(code_span_size));
-                // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-                summary.content.push_str("\n\n");
+                let _ = writeln!(summary.content, "{}\n", text.code_sized(code_span_size));
                 let enclosing = path
                     .iter()
                     .find(|scope| matches!(scope, Scope::List | Scope::Blockquote));

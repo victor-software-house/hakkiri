@@ -15,6 +15,7 @@ mod fixture;
 use std::error::Error;
 use std::path::PathBuf;
 
+use ctl_core::{formatdoc, indoc};
 use hakkiri::alert::Alert;
 use hakkiri::engine::lint;
 use hakkiri::rule::Rule;
@@ -58,15 +59,24 @@ fn refusal(text: &str) -> Result<String, Box<dyn Error>> {
 
 /// An `existence` rule file that reads `tokens` under `affix`.
 fn existence(affix: &str, tokens: &str) -> String {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    format!("extends: existence\nmessage: m\naffix: {affix}\ntokens: [{tokens}]\n")
+    formatdoc!(
+        "
+        extends: existence
+        message: m
+        affix: {affix}
+        tokens: [{tokens}]
+    "
+    )
 }
 
 #[test]
 fn every_form_of_a_verb() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let text = "extends: substitution\nmessage: \"Use '%s' instead of '%s'.\"\n\
-                affix: en_US-web\nswap: {utilize/DSG: use}\n";
+    let text = indoc! {"
+        extends: substitution
+        message: \"Use '%s' instead of '%s'.\"
+        affix: en_US-web
+        swap: {utilize/DSG: use}
+    "};
     let found = alerts(text, "We utilized it.\n")?;
     let [alert] = found.as_slice() else {
         return Err(format!("expected one alert: {found:?}").into());
@@ -127,8 +137,11 @@ fn an_escaped_slash_is_text() -> TestResult {
 
 #[test]
 fn a_rule_with_no_affix_leaves_a_slash_alone() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let text = "extends: existence\nmessage: m\ntokens: ['and/or']\n";
+    let text = indoc! {"
+        extends: existence
+        message: m
+        tokens: ['and/or']
+    "};
     assert_eq!(matched(text, "Use and/or here.\n")?, ["and/or"]);
     Ok(())
 }
@@ -145,9 +158,12 @@ fn an_affix_file_of_the_package() -> TestResult {
 
 #[test]
 fn only_the_keys_of_a_swap_expand() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let text = "extends: substitution\nmessage: \"Use '%s' instead of '%s'.\"\n\
-                affix: forms\nswap: {walk/D: go/D}\n";
+    let text = indoc! {"
+        extends: substitution
+        message: \"Use '%s' instead of '%s'.\"
+        affix: forms
+        swap: {walk/D: go/D}
+    "};
     let found = alerts(text, "They walked and walk.\n")?;
     let messages: Vec<&str> = found.iter().map(|alert| alert.message.as_str()).collect();
     assert_eq!(
@@ -177,8 +193,12 @@ fn an_affix_file_that_is_missing_is_refused() -> TestResult {
     r"Team/Forms.yml: tokens: rule `Team.Forms`: `walk/Z`: 'walk/Z': `Z` is not an affix flag; write a literal slash as '\/'"
 )]
 #[case::substitution_swap(
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    "extends: substitution\nmessage: m\naffix: en_US-web\nswap: {utilize/Q: use}\n".to_owned(),
+    indoc! {"
+        extends: substitution
+        message: m
+        affix: en_US-web
+        swap: {utilize/Q: use}
+    "}.to_owned(),
     r"Team/Forms.yml: swap: rule `Team.Forms`: `utilize/Q`: 'utilize/Q': `Q` is not an affix flag; write a literal slash as '\/'"
 )]
 fn a_flag_that_names_no_class_is_refused(
