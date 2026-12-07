@@ -132,7 +132,7 @@ fn the_alert_is_at_the_last_match_of_the_pair() -> TestResult {
 fn a_paragraph_of_lines_puts_the_alert_at_the_last_match() -> TestResult {
     let root = fixture::path("tests/fixtures/consistency-lines");
     let rule = fs::read_to_string(root.join("styles/Team/Cons.yml"))?;
-    let source = fs::read_to_string(root.join("text/lines.md.fixture"))?;
+    let source = fs::read_to_string(root.join("text/lines.md"))?;
     let found = alerts(&rule, &source)?;
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].matched, "adviser");

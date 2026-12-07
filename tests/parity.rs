@@ -79,7 +79,7 @@ fn flesch_kincaid_matches_vale() -> TestResult {
         if *status != "measured" {
             continue;
         }
-        let source = fs::read_to_string(root.join(format!("inputs/{id}.{format}.fixture")))?;
+        let source = fs::read_to_string(root.join(format!("inputs/{id}.{format}")))?;
         let [got_score, got_words, got_sentences, got_syllables] = measure(&source)?;
         let vale = [words, sentences, syllables].map(|cell| cell.parse::<f64>());
         let [Ok(vale_words), Ok(vale_sentences), Ok(vale_syllables)] = vale else {
@@ -170,7 +170,7 @@ fn a_rust_input_vale_cannot_measure_is_measured_by_its_comments() -> TestResult 
     expected.sort_unstable();
     assert_eq!(rows, expected, "the fixture's Rust no-words rows changed");
     for id in rows {
-        let source = fs::read_to_string(root.join(format!("inputs/{id}.rs.fixture")))?;
+        let source = fs::read_to_string(root.join(format!("inputs/{id}.rs")))?;
         let words = rust_words(&source)?;
         eprintln!("{id}: hakkiri counts {words:?} words, Vale none");
         if RUST_WITH_COMMENTS.contains(&id) {

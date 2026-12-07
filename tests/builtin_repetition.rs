@@ -147,7 +147,7 @@ fn rows_of(out: &str) -> Result<BTreeSet<Row>, Box<dyn Error>> {
         let last = if number("end_line") == line {
             number("end_column")
         } else {
-            let file = fixture().join(format!("{path}.fixture"));
+            let file = fixture().join(path);
             let source = fs::read_to_string(file)?;
             vale_last(
                 &source,
