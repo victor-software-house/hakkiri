@@ -1,6 +1,8 @@
 //! Tests for the term shown in the case of the text it replaced: the cases of
 //! `recaseToTerm` in Vale.
 
+use ctl_core::indoc;
+
 use super::{lowercase_literals, recase_to_term};
 use crate::pattern::Pattern;
 
@@ -21,8 +23,15 @@ fn a_pattern_is_shown_as_the_spelling_the_text_matches() {
 
 #[test]
 fn a_phrase_that_wraps_counts_as_one_space() {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    assert_eq!(recase_to_term("mea culpa", "mea\nCulpa"), "mea culpa");
+    assert_eq!(
+        recase_to_term(
+            "mea culpa",
+            indoc! {"
+        mea
+        Culpa"}
+        ),
+        "mea culpa"
+    );
 }
 
 #[test]

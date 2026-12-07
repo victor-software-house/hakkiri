@@ -15,6 +15,7 @@ mod fixture;
 use std::error::Error;
 use std::fs;
 
+use ctl_core::{formatdoc, indoc};
 use hakkiri::alert::Alert;
 use hakkiri::engine::lint;
 use hakkiri::rule::Rule;
@@ -25,8 +26,13 @@ type TestResult = Result<(), Box<dyn Error>>;
 /// The rule of the spec for the `either` mapping `pairs`, with `extra` lines
 /// after it.
 fn rule(pairs: &str, extra: &str) -> String {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    format!("extends: consistency\nmessage: \"Inconsistent: '%s'\"\neither: {{{pairs}}}\n{extra}")
+    formatdoc!(
+        "
+        extends: consistency
+        message: \"Inconsistent: '%s'\"
+        either: {{{pairs}}}
+        {extra}"
+    )
 }
 
 /// The alerts of the rule file `text` in each of the Markdown `files`, one
@@ -54,8 +60,11 @@ fn messages(text: &str, source: &str) -> Result<Vec<String>, Box<dyn Error>> {
 fn two_spellings_in_two_paragraphs() -> TestResult {
     let found = alerts(
         &rule("advisor: adviser", ""),
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "An advisor came.\n\nThe adviser left.\n",
+        indoc! {"
+            An advisor came.
+
+            The adviser left.
+        "},
     )?;
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].message, "Inconsistent: 'adviser'");
@@ -71,8 +80,11 @@ fn one_spelling_throughout() -> TestResult {
     assert_eq!(
         messages(
             &rule("advisor: adviser", ""),
-            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-            "An advisor came.\n\nThe advisor left.\n"
+            indoc! {"
+                An advisor came.
+
+                The advisor left.
+            "}
         )?,
         Vec::<String>::new()
     );
@@ -106,8 +118,11 @@ fn a_paragraph_that_holds_both_forms() -> TestResult {
 fn the_alert_is_at_the_last_match_of_the_pair() -> TestResult {
     let found = alerts(
         &rule("advisor: adviser", ""),
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "An advisor came.\n\nThe adviser met an advisor and an adviser.\n",
+        indoc! {"
+            An advisor came.
+
+            The adviser met an advisor and an adviser.
+        "},
     )?;
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].matched, "adviser");
@@ -152,8 +167,11 @@ fn a_paragraph_of_lines_puts_the_alert_at_the_last_match() -> TestResult {
 fn the_other_form_first() -> TestResult {
     let found = alerts(
         &rule("advisor: adviser", ""),
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "An adviser came.\n\nThe advisor left.\n",
+        indoc! {"
+            An adviser came.
+
+            The advisor left.
+        "},
     )?;
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].matched, "advisor");
@@ -165,8 +183,11 @@ fn a_pair_of_other_words_does_not_count() -> TestResult {
     assert_eq!(
         messages(
             &rule("advisor: adviser, color: colour", ""),
-            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-            "An advisor came.\n\nThe colour left.\n"
+            indoc! {"
+                An advisor came.
+
+                The colour left.
+            "}
         )?,
         Vec::<String>::new()
     );
@@ -176,8 +197,11 @@ fn a_pair_of_other_words_does_not_count() -> TestResult {
 #[test]
 fn case_matters_without_ignorecase() -> TestResult {
     let pairs = "advisor: adviser";
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let source = "An advisor came.\n\nThe Adviser left.\n";
+    let source = indoc! {"
+        An advisor came.
+
+        The Adviser left.
+    "};
     assert_eq!(messages(&rule(pairs, ""), source)?, Vec::<String>::new());
     assert_eq!(
         messages(&rule(pairs, "ignorecase: true\n"), source)?,
@@ -189,8 +213,11 @@ fn case_matters_without_ignorecase() -> TestResult {
 #[test]
 fn word_boundaries_unless_nonword() -> TestResult {
     let pairs = "advis: advi";
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let source = "An advisor came.\n\nThe advice left.\n";
+    let source = indoc! {"
+        An advisor came.
+
+        The advice left.
+    "};
     assert_eq!(messages(&rule(pairs, ""), source)?, Vec::<String>::new());
     assert_eq!(
         messages(&rule(pairs, "nonword: true\n"), source)?,
@@ -204,8 +231,11 @@ fn a_form_in_code_is_not_a_match() -> TestResult {
     assert_eq!(
         messages(
             &rule("advisor: adviser", ""),
-            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-            "An advisor came.\n\nThe `adviser` left.\n"
+            indoc! {"
+                An advisor came.
+
+                The `adviser` left.
+            "}
         )?,
         Vec::<String>::new()
     );
@@ -216,19 +246,31 @@ fn a_form_in_code_is_not_a_match() -> TestResult {
 fn a_form_with_a_space_matches_across_a_line_wrap() -> TestResult {
     let found = alerts(
         &rule("e-mail address: email address", ""),
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "An e-mail\naddress came.\n\nThe email address left.\n",
+        indoc! {"
+            An e-mail
+            address came.
+
+            The email address left.
+        "},
     )?;
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].matched, "email address");
     let found = alerts(
         &rule("e-mail address: email address", ""),
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "An e-mail address came.\n\nThe email\naddress left.\n",
+        indoc! {"
+            An e-mail address came.
+
+            The email
+            address left.
+        "},
     )?;
     assert_eq!(found.len(), 1);
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    assert_eq!(found[0].matched, "email\naddress");
+    assert_eq!(
+        found[0].matched,
+        indoc! {"
+        email
+        address"}
+    );
     Ok(())
 }
 
@@ -246,8 +288,10 @@ fn a_rule_with_no_pair_is_refused() {
     let error = Rule::from_text(
         "Team.Spelling",
         "Team/Spelling.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: consistency\nmessage: m\n",
+        indoc! {"
+            extends: consistency
+            message: m
+        "},
     )
     .err();
     assert!(

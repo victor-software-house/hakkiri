@@ -29,6 +29,7 @@ use std::path::{Path, PathBuf};
 
 use common::run;
 use ctl_core::fixture::{Root, Suite};
+use ctl_core::{formatdoc, indoc};
 use serde_json::Value;
 
 type TestResult = Result<(), Box<dyn Error>>;
@@ -169,8 +170,14 @@ fn small<'a>(
     let root = project(suite, name)?;
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        format!("packages:\n  - path: styles\n{top}files:\n  'text/*.md': {{styles: [Team]}}\n"),
+        formatdoc!(
+            "
+            packages:
+              - path: styles
+            {top}files:
+              'text/*.md': {{styles: [Team]}}
+        "
+        ),
     );
     root.file("text/a.md", text);
     Ok(root)
@@ -204,8 +211,12 @@ fn two_packages_that_hold_one_vocabulary_are_refused() -> TestResult {
     }
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "packages:\n  - path: one\n  - path: two\nvocab: [Team]\n",
+        indoc! {"
+            packages:
+              - path: one
+              - path: two
+            vocab: [Team]
+        "},
     );
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
@@ -225,13 +236,19 @@ fn a_term_that_is_not_a_pattern_names_its_file_and_line() -> TestResult {
     let root = suite.scenario("pattern");
     root.file(
         "styles/config/vocabularies/Team/accept.txt",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "GitHub\n\nC(\n",
+        indoc! {"
+            GitHub
+
+            C(
+        "},
     );
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "packages:\n  - path: styles\nvocab: [Team]\n",
+        indoc! {"
+            packages:
+              - path: styles
+            vocab: [Team]
+        "},
     );
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
@@ -252,13 +269,22 @@ fn the_lists_of_a_vocabulary_are_read_as_vale_reads_them() -> TestResult {
     root.file(format!("{folder}/words.txt"), "Gamma\n");
     root.file(
         "styles/Team/Words.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: existence\nmessage: \"Remove '%s'.\"\nlevel: warning\ntokens: [Alpha, Beta, Gamma, padded]\n",
+        indoc! {"
+            extends: existence
+            message: \"Remove '%s'.\"
+            level: warning
+            tokens: [Alpha, Beta, Gamma, padded]
+        "},
     );
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "packages:\n  - path: styles\nvocab: [Team]\nfiles:\n  '*.md': {styles: [Team]}\n",
+        indoc! {"
+            packages:
+              - path: styles
+            vocab: [Team]
+            files:
+              '*.md': {styles: [Team]}
+        "},
     );
     root.file("a.md", "Alpha Beta Gamma padded #nocomment.\n");
     let result = run(root.path(), &["check", "--format", "json"], &[])?;
@@ -277,8 +303,14 @@ fn a_vocab_that_is_not_a_list_is_an_error() -> TestResult {
     let glob = project(&suite, "glob")?;
     glob.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "packages:\n  - path: styles\nfiles:\n  'text/*.md':\n    styles: [Team]\n    vocab: Team\n",
+        indoc! {"
+            packages:
+              - path: styles
+            files:
+              'text/*.md':
+                styles: [Team]
+                vocab: Team
+        "},
     );
     let glob_result = run(glob.path(), &["check"], &[])?;
     assert_eq!(
@@ -317,15 +349,26 @@ fn a_match_that_holds_an_accepted_word_is_held_back() -> TestResult {
         &suite,
         "inside",
         "vocab: [Team]\n",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "Run it with the harness in a folder.\n\nRun it with the Harness in a folder.\n\n\
-         Run it with the harnessing in a folder.\n\nRun it with the parser in a folder.\n",
+        indoc! {"
+            Run it with the harness in a folder.
+
+            Run it with the Harness in a folder.
+
+            Run it with the harnessing in a folder.
+
+            Run it with the parser in a folder.
+        "},
     )?;
     root.file(
         "styles/Team/Chain.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: existence\nmessage: Chain\nlevel: warning\nignorecase: true\n\
-         raw:\n  - 'with the \\w+ in a folder'\n",
+        indoc! {"
+            extends: existence
+            message: Chain
+            level: warning
+            ignorecase: true
+            raw:
+              - 'with the \\w+ in a folder'
+        "},
     );
     let result = run(root.path(), &["check", "text/a.md"], &[])?;
     assert_eq!(result.code, 0, "{}{}", result.out, result.err);
@@ -351,8 +394,15 @@ fn a_bad_top_level_vocab_is_placed_on_its_own_line() -> TestResult {
     let root = project(&suite, "line")?;
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "packages:\n  - path: styles\nfiles:\n  'text/*.md':\n    styles: [Team]\n    vocab: [Team]\nvocab: [Team, Nope]\n",
+        indoc! {"
+            packages:
+              - path: styles
+            files:
+              'text/*.md':
+                styles: [Team]
+                vocab: [Team]
+            vocab: [Team, Nope]
+        "},
     );
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
@@ -377,13 +427,21 @@ fn unaccepted(
     root.file("styles/config/vocabularies/Team/accept.txt", terms);
     root.file(
         "styles/Team/Spell.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: spelling\nmessage: \"Did you really mean '%s'?\"\nlevel: error\n",
+        indoc! {"
+            extends: spelling
+            message: \"Did you really mean '%s'?\"
+            level: error
+        "},
     );
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "packages:\n  - path: styles\nvocab: [Team]\nfiles:\n  '*.md': {styles: [Team]}\n",
+        indoc! {"
+            packages:
+              - path: styles
+            vocab: [Team]
+            files:
+              '*.md': {styles: [Team]}
+        "},
     );
     root.file("a.md", text);
     let result = run(root.path(), &["check", "--format", "json"], &[])?;
@@ -401,10 +459,22 @@ fn each_accepted_term_matches_only_itself_in_spelling() -> TestResult {
         "azobble".to_owned(),
     ]);
     for (name, terms) in [
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        ("flag-first", "(?-i)blorft\nzibble|zobble\nsnorp\n"),
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        ("flag-last", "snorp\nzibble|zobble\n(?-i)blorft\n"),
+        (
+            "flag-first",
+            indoc! {"
+            (?-i)blorft
+            zibble|zobble
+            snorp
+        "},
+        ),
+        (
+            "flag-last",
+            indoc! {"
+            snorp
+            zibble|zobble
+            (?-i)blorft
+        "},
+        ),
     ] {
         assert_eq!(unaccepted(&suite, name, terms, text)?, flagged, "{name}");
     }
@@ -417,8 +487,16 @@ fn an_unknown_vocabulary_of_a_glob_names_the_line_of_that_name() -> TestResult {
     let root = project(&suite, "later-name")?;
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "packages:\n  - path: styles\nfiles:\n  'text/*.md':\n    styles: [Team]\n    vocab:\n      - Team\n      - Nope\n",
+        indoc! {"
+            packages:
+              - path: styles
+            files:
+              'text/*.md':
+                styles: [Team]
+                vocab:
+                  - Team
+                  - Nope
+        "},
     );
     root.file("text/a.md", "Fine.\n");
     let result = run(root.path(), &["check"], &[])?;

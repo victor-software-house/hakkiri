@@ -11,6 +11,7 @@
 
 use std::error::Error;
 
+use ctl_core::{formatdoc, indoc};
 use hakkiri::alert::Alert;
 use hakkiri::engine::lint;
 use hakkiri::rule::Rule;
@@ -22,9 +23,13 @@ type TestResult = Result<(), Box<dyn Error>>;
 /// is not empty.
 fn rule(metrics: &str, grade: &str, scope: &str) -> String {
     let scope = if scope.is_empty() { String::new() } else { format!("scope: {scope}\n") };
-    format!(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: readability\nmessage: \"Grade %s.\"\n{scope}metrics: [{metrics}]\ngrade: {grade}\n"
+    formatdoc!(
+        "
+            extends: readability
+            message: \"Grade %s.\"
+            {scope}metrics: [{metrics}]
+            grade: {grade}
+        "
     )
 }
 
@@ -134,8 +139,11 @@ fn a_missing_list_of_scores() -> TestResult {
     let error = Rule::from_text(
         "Team.Grade",
         "Team/Grade.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: readability\nmessage: m\ngrade: 8\n",
+        indoc! {"
+            extends: readability
+            message: m
+            grade: 8
+        "},
     )
     .err()
     .ok_or("the rule loaded")?;
@@ -148,8 +156,12 @@ fn a_grade_that_is_not_a_number() -> TestResult {
     let error = Rule::from_text(
         "Team.Grade",
         "Team/Grade.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: readability\nmessage: m\nmetrics: [SMOG]\ngrade: high\n",
+        indoc! {"
+            extends: readability
+            message: m
+            metrics: [SMOG]
+            grade: high
+        "},
     )
     .err()
     .ok_or("the rule loaded")?;
@@ -161,8 +173,11 @@ fn a_grade_that_is_not_a_number() -> TestResult {
 fn two_paragraphs_measured_as_one() -> TestResult {
     let found = alerts(
         &rule("Flesch-Kincaid", "-5", ""),
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "The cat sat.\n\nThe dog ran.\n",
+        indoc! {"
+            The cat sat.
+
+            The dog ran.
+        "},
     )?;
     assert_eq!(found.len(), 1);
     assert_eq!(found.iter().map(place).collect::<Vec<_>>(), [(1, 1)]);
@@ -180,8 +195,11 @@ fn two_paragraphs_measured_as_one() -> TestResult {
 fn the_text_scope_measures_the_whole_file() -> TestResult {
     let found = alerts(
         &rule("Flesch-Kincaid", "-5", "text"),
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "The cat sat.\n\nThe dog ran.\n",
+        indoc! {"
+            The cat sat.
+
+            The dog ran.
+        "},
     )?;
     assert_eq!(found.iter().map(place).collect::<Vec<_>>(), [(1, 1)]);
     Ok(())
@@ -200,8 +218,11 @@ fn only_a_heading() -> TestResult {
 fn each_paragraph_measured() -> TestResult {
     let found = alerts(
         &rule("Flesch-Kincaid", "-5", "paragraph"),
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "The cat sat.\n\nThe dog ran.\n",
+        indoc! {"
+            The cat sat.
+
+            The dog ran.
+        "},
     )?;
     assert_eq!(
         found.iter().map(place).collect::<Vec<_>>(),
@@ -215,8 +236,10 @@ fn each_paragraph_measured() -> TestResult {
 fn each_list_item_is_reported_at_column_one() -> TestResult {
     let found = alerts(
         &rule("Flesch-Kincaid", "-5", "list"),
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "- The cat sat.\n- The dog ran.\n",
+        indoc! {"
+            - The cat sat.
+            - The dog ran.
+        "},
     )?;
     assert_eq!(
         found.iter().map(place).collect::<Vec<_>>(),

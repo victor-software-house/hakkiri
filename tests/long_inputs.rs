@@ -31,6 +31,7 @@ use std::fmt::Write as _;
 use std::slice;
 use std::time::{Duration, Instant};
 
+use ctl_core::indoc;
 use hakkiri::alert::Alert;
 use hakkiri::engine::lint;
 use hakkiri::rule::Rule;
@@ -42,23 +43,39 @@ type TestResult = Result<(), Box<dyn Error>>;
 const RULES: [(&str, &str); 4] = [
     (
         "Team.Consistency",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: consistency\nmessage: m\neither: {words: terms}\n",
+        indoc! {"
+            extends: consistency
+            message: m
+            either: {words: terms}
+        "},
     ),
     (
         "Team.Conditional",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: conditional\nmessage: m\nfirst: '\\bSome\\b'\nsecond: 'application programming interface'\n",
+        indoc! {"
+            extends: conditional
+            message: m
+            first: '\\bSome\\b'
+            second: 'application programming interface'
+        "},
     ),
     (
         "Team.Repetition",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: repetition\nmessage: m\nignorecase: true\nalpha: true\ntokens: ['[^\\s.!?]+']\n",
+        indoc! {"
+            extends: repetition
+            message: m
+            ignorecase: true
+            alpha: true
+            tokens: ['[^\\s.!?]+']
+        "},
     ),
     (
         "Team.Readability",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: readability\nmessage: m\nmetrics: [Flesch-Kincaid]\ngrade: -100\n",
+        indoc! {"
+            extends: readability
+            message: m
+            metrics: [Flesch-Kincaid]
+            grade: -100
+        "},
     ),
 ];
 
@@ -96,8 +113,11 @@ fn a_line_of_fifty_thousand_characters() -> TestResult {
 
 #[test]
 fn a_file_of_sixty_thousand_lines() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let source = "Some words are here.\nSome terms are the the there.\n".repeat(30_000);
+    let source = indoc! {"
+        Some words are here.
+        Some terms are the the there.
+    "}
+    .repeat(30_000);
     let alerts = lint_four(&source)?;
     assert_eq!(per_rule(&alerts), [1, 60_000, 30_000, 1]);
     Ok(())
@@ -107,13 +127,19 @@ fn a_file_of_sixty_thousand_lines() -> TestResult {
 const CASE_RULES: [(&str, &str); 2] = [
     (
         "Team.Capitalization",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: capitalization\nmessage: m\nmatch: $upper\n",
+        indoc! {"
+            extends: capitalization
+            message: m
+            match: $upper
+        "},
     ),
     (
         "Team.Sequence",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: sequence\nmessage: m\ntokens: [{pattern: the}, {pattern: the}]\n",
+        indoc! {"
+            extends: sequence
+            message: m
+            tokens: [{pattern: the}, {pattern: the}]
+        "},
     ),
 ];
 
@@ -152,8 +178,11 @@ fn case_and_sequence_over_a_line_of_fifty_thousand_characters() -> TestResult {
 
 #[test]
 fn case_and_sequence_over_a_file_of_sixty_thousand_lines() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let source = "Some words are here.\nSome terms are the the there.\n".repeat(30_000);
+    let source = indoc! {"
+        Some words are here.
+        Some terms are the the there.
+    "}
+    .repeat(30_000);
     let (alerts, _) = lint_rules(&CASE_RULES, &source)?;
     assert_eq!(count(&alerts, "Team.Capitalization"), 1);
     assert_eq!(count(&alerts, "Team.Sequence"), 30_000);
@@ -166,8 +195,11 @@ fn a_sentence_of_fifty_thousand_characters() -> TestResult {
     let source = format!("{}\n", "go ".repeat(words));
     let rules = [(
         "Team.Sequence",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: sequence\nmessage: m\ntokens: [{pattern: go}]\n",
+        indoc! {"
+            extends: sequence
+            message: m
+            tokens: [{pattern: go}]
+        "},
     )];
     let (alerts, took) = lint_rules(&rules, &source)?;
     assert_eq!(count(&alerts, "Team.Sequence"), words);
@@ -178,17 +210,30 @@ fn a_sentence_of_fifty_thousand_characters() -> TestResult {
 /// The `spelling` rule, and the `existence` and `substitution` rules that
 /// read `affix`, as a name and a rule file.
 const SPELLING_RULES: [(&str, &str); 3] = [
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    ("Team.Spelling", "extends: spelling\nmessage: m\n"),
+    (
+        "Team.Spelling",
+        indoc! {"
+        extends: spelling
+        message: m
+    "},
+    ),
     (
         "Team.Existence",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: existence\nmessage: m\naffix: en_US-web\ntokens: [utilize/DSG]\n",
+        indoc! {"
+            extends: existence
+            message: m
+            affix: en_US-web
+            tokens: [utilize/DSG]
+        "},
     ),
     (
         "Team.Substitution",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: substitution\nmessage: m\naffix: en_US-web\nswap: {approve/DSG: okay}\n",
+        indoc! {"
+            extends: substitution
+            message: m
+            affix: en_US-web
+            swap: {approve/DSG: okay}
+        "},
     ),
 ];
 
@@ -206,8 +251,11 @@ fn spelling_and_affix_over_a_line_of_fifty_thousand_characters() -> TestResult {
 
 #[test]
 fn spelling_and_affix_over_a_file_of_sixty_thousand_lines() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let source = "We utilize it.\nThen blorft the approved one.\n".repeat(30_000);
+    let source = indoc! {"
+        We utilize it.
+        Then blorft the approved one.
+    "}
+    .repeat(30_000);
     let (alerts, _) = lint_rules(&SPELLING_RULES, &source)?;
     for (name, _) in SPELLING_RULES {
         assert_eq!(count(&alerts, name), 30_000, "{name}");
@@ -217,7 +265,17 @@ fn spelling_and_affix_over_a_file_of_sixty_thousand_lines() -> TestResult {
 
 /// The `BareURL` rule of `ProseStyle` v0.0.16, which reads the address of each
 /// link and alt text.
-const BARE_URL: &str = "extends: existence\nmessage: \"Bare URL '%s'\"\nlevel: error\nscope:\n  - link\n  - alt\nnonword: true\nraw:\n  - 'https?://[^\\s<>]*[^\\s<>.,;:!?\"'']'\n"; // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
+const BARE_URL: &str = indoc! {"
+    extends: existence
+    message: \"Bare URL '%s'\"
+    level: error
+    scope:
+      - link
+      - alt
+    nonword: true
+    raw:
+      - 'https?://[^\\s<>]*[^\\s<>.,;:!?\"'']'
+"};
 
 #[test]
 fn a_long_file_with_bare_urls_lints_each_one() -> TestResult {
@@ -227,8 +285,11 @@ fn a_long_file_with_bare_urls_lints_each_one() -> TestResult {
     for at in 0..count {
         write!(
             source,
-            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-            "See https://bare.example/page/{at} and [the docs](https://ok.example/{at}), or <https://auto.example/{at}>.\n\n"
+            indoc! {"
+                See https://bare.example/page/{at} and [the docs](https://ok.example/{at}), or <https://auto.example/{at}>.
+
+            "},
+            at = at,
         )?;
     }
     let tree = parse(Language::Markdown, &source)?;

@@ -23,6 +23,8 @@ mod tests;
 
 use std::ops::Range;
 
+use ctl_core::indoc;
+
 use crate::error::Error;
 use crate::markdown::{self, Flavor};
 use crate::pattern::{FirstGroup, Pattern, SearchError};
@@ -30,7 +32,13 @@ use crate::tree::{Comment, Node, Scope, remap_nodes};
 use crate::{Parsed, frontmatter};
 
 /// What a block pattern's match turns into, on each side of its first group.
-const BLOCK: (&str, &str) = ("\n```\n", "\n```\n"); // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
+const BLOCK_FENCE: &str = indoc! {"
+
+    ```
+"};
+
+/// What a block pattern's match turns into, on each side of its first group.
+const BLOCK: (&str, &str) = (BLOCK_FENCE, BLOCK_FENCE);
 
 /// What a token pattern's match turns into, on each side of its first group.
 const TOKEN: (&str, &str) = ("`", "`");

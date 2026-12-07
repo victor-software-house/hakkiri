@@ -11,6 +11,7 @@
 use std::error::Error;
 use std::time::{Duration, Instant};
 
+use ctl_core::{formatdoc, indoc};
 use hakkiri::alert::Alert;
 use hakkiri::engine::lint;
 use hakkiri::rule::Rule;
@@ -20,8 +21,12 @@ type TestResult = Result<(), Box<dyn Error>>;
 
 /// A `sequence` rule file with `message`, then `body`.
 fn rule(message: &str, body: &str) -> String {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    format!("extends: sequence\nmessage: \"{message}\"\n{body}")
+    formatdoc!(
+        "
+        extends: sequence
+        message: \"{message}\"
+        {body}"
+    )
 }
 
 /// The alerts of the rule file `text` in the Markdown `source`.
@@ -96,11 +101,20 @@ fn a_tag_and_a_pattern() -> TestResult {
 fn sentences_of_list_items() -> TestResult {
     let text = rule(
         "Write '%s%s' as one word.",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        &format!("scope: list\n{YOUR_SELF}"),
+        &formatdoc!(
+            "
+            scope: list
+            {YOUR_SELF}"
+        ),
     );
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let found = alerts(&text, "Do it your self.\n\n- Do it your self.\n")?;
+    let found = alerts(
+        &text,
+        indoc! {"
+        Do it your self.
+
+        - Do it your self.
+    "},
+    )?;
     assert_eq!(
         found.iter().map(|alert| alert.line).collect::<Vec<_>>(),
         [3]
@@ -117,8 +131,10 @@ fn a_match_does_not_cross_a_sentence_end() -> TestResult {
 fn if_then() -> String {
     rule(
         "Drop 'then'.",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "ignorecase: true\ntokens: [{pattern: if}, {pattern: then, skip: 2}]\n",
+        indoc! {"
+            ignorecase: true
+            tokens: [{pattern: if}, {pattern: then, skip: 2}]
+        "},
     )
 }
 
@@ -229,8 +245,11 @@ fn an_unknown_universal_tag_is_refused() -> TestResult {
 fn a_quoted_phrase_is_an_exception() -> TestResult {
     let text = rule(
         "Write '%s%s' as one word.",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        &format!("exceptions: ['\"[^\"]*\"']\n{YOUR_SELF}"),
+        &formatdoc!(
+            "
+            exceptions: ['\"[^\"]*\"']
+            {YOUR_SELF}"
+        ),
     );
     assert_eq!(found(&text, "He wrote \"your self\" twice.\n")?, none());
     Ok(())
@@ -240,8 +259,13 @@ fn a_quoted_phrase_is_an_exception() -> TestResult {
 fn a_model_is_refused() -> TestResult {
     let message = refusal(
         "Team.Tags",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        &rule("m", "model: other\ntokens: [{pattern: your}]\n"),
+        &rule(
+            "m",
+            indoc! {"
+            model: other
+            tokens: [{pattern: your}]
+        "},
+        ),
     )?;
     insta::assert_snapshot!(message, @"Team/Rule.yml: model: rule `Team.Tags`: `model` is not supported: hakkiri reads no other tagger's model");
     Ok(())
@@ -294,8 +318,11 @@ fn a_huge_skip_and_min_cost_nothing() -> TestResult {
 fn noun_says() -> String {
     rule(
         "'%s %s' gives a thing speech.",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "tokens:\n  - tag: NN|NNS\n  - pattern: says\n",
+        indoc! {"
+            tokens:
+              - tag: NN|NNS
+              - pattern: says
+        "},
     )
 }
 
@@ -320,8 +347,12 @@ fn a_code_span_is_the_noun_it_names() -> TestResult {
 fn a_code_span_is_no_lowercase_word_of_a_stack() -> TestResult {
     let text = rule(
         "A stack of nouns.",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "tokens:\n  - tag: NN|NNS\n    pattern: '[a-z][a-z-]*'\n    min: 4\n",
+        indoc! {"
+            tokens:
+              - tag: NN|NNS
+                pattern: '[a-z][a-z-]*'
+                min: 4
+        "},
     );
     assert_eq!(
         found(&text, "The session lake store path is long.\n")?,

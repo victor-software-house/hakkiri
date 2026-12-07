@@ -20,8 +20,12 @@
 
 use std::collections::HashMap;
 use std::error::Error;
+use std::fs;
+
+use ctl_core::{formatdoc, indoc};
 
 use super::evaluate;
+use crate::fixture;
 use crate::rule::{Capitalization, Check, Rule};
 
 type TestResult = Result<(), Box<dyn Error>>;
@@ -29,34 +33,55 @@ type TestResult = Result<(), Box<dyn Error>>;
 /// The extra lines of the rule file of a configuration of the fixture.
 fn lines(name: &str) -> Result<&'static str, String> {
     Ok(match name {
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "title-ap" => "match: $title\nstyle: AP\n",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "title-chicago" => "match: $title\nstyle: Chicago\n",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "title-ap-exceptions" => "match: $title\nexceptions: [Hakkiri, API, the web, 'Py\\w+']\n",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "title-ap-prefix" => "match: $title\nprefix: '^\\d+\\. '\n",
+        "title-ap" => indoc! {"
+            match: $title
+            style: AP
+        "},
+        "title-chicago" => indoc! {"
+            match: $title
+            style: Chicago
+        "},
+        "title-ap-exceptions" => indoc! {"
+            match: $title
+            exceptions: [Hakkiri, API, the web, 'Py\\w+']
+        "},
+        "title-ap-prefix" => indoc! {"
+            match: $title
+            prefix: '^\\d+\\. '
+        "},
         "sentence" => "match: $sentence\n",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "sentence-colon" => "match: $sentence\nindicators: [':']\n",
+        "sentence-colon" => indoc! {"
+            match: $sentence
+            indicators: [':']
+        "},
         "sentence-exceptions" => {
-            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-            "match: $sentence\nindicators: [':']\nexceptions: [Hakkiri, API, GitHub, 'Py\\w+']\n"
+            indoc! {"
+                match: $sentence
+                indicators: [':']
+                exceptions: [Hakkiri, API, GitHub, 'Py\\w+']
+            "}
         }
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "sentence-threshold" => "match: $sentence\nindicators: [':']\nthreshold: 0.7\n",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "sentence-prefix" => "match: $sentence\nprefix: '^[a-z]\\. '\n",
+        "sentence-threshold" => indoc! {"
+            match: $sentence
+            indicators: [':']
+            threshold: 0.7
+        "},
+        "sentence-prefix" => indoc! {"
+            match: $sentence
+            prefix: '^[a-z]\\. '
+        "},
         other => return Err(format!("the fixture names a configuration `{other}`")),
     })
 }
 
 /// The check of a configuration.
 fn check(name: &str) -> Result<Capitalization, Box<dyn Error>> {
-    let text = format!(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: capitalization\nmessage: m\nscope: heading\n{}",
+    let text = formatdoc!(
+        "
+            extends: capitalization
+            message: m
+            scope: heading
+            {}",
         lines(name)?
     );
     let Check::Capitalization(check) = Rule::from_text("Team.Case", "Team/Case.yml", &text)?.check
@@ -68,8 +93,7 @@ fn check(name: &str) -> Result<Capitalization, Box<dyn Error>> {
 
 #[test]
 fn converts_and_counts_as_vale_does() -> TestResult {
-    // ast-grep-ignore: include-parent-path (TODO(HKR-081))
-    let fixture = include_str!("../../tests/fixtures/capitalization/vale.tsv");
+    let fixture = fs::read_to_string(fixture::path("tests/fixtures/capitalization/vale.tsv"))?;
     let mut checks: HashMap<&str, Capitalization> = HashMap::new();
     let mut wrong = Vec::new();
     let mut checked = 0;

@@ -12,9 +12,11 @@ use std::error::Error;
 use std::fmt::Write as _;
 use std::time::Instant;
 
+use ctl_core::indoc;
 use rstest::rstest;
 
 use super::{Model, train};
+use crate::assets;
 
 type TestResult = Result<(), Box<dyn Error>>;
 
@@ -213,16 +215,17 @@ fn an_ellipsis_before_a_capital_may_end_a_sentence() -> TestResult {
 #[test]
 fn text_with_no_word_has_no_sentence() -> TestResult {
     assert_eq!(sentences("")?, Vec::<&str>::new());
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    assert_eq!(sentences(" \n\t ")?, Vec::<&str>::new());
+    assert_eq!(sentences(&format!(" {}\t ", '\n'))?, Vec::<&str>::new());
     Ok(())
 }
 
 #[test]
 fn ranges_have_no_outer_whitespace() -> TestResult {
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        sentences("  One two.\n\nThree four.  ")?,
+        sentences(indoc! {"
+              One two.
+
+            Three four.  "})?,
         ["One two.", "Three four."]
     );
     Ok(())
@@ -237,7 +240,7 @@ fn the_embedded_model_is_read_and_is_in_file_order() -> TestResult {
     );
     assert_eq!(
         model.to_tsv(),
-        include_str!("../../data/splitter/en.tsv"),
+        assets::SPLITTER_MODEL,
         "the embedded file is the sorted text of its own model"
     );
     Ok(())
@@ -245,8 +248,11 @@ fn the_embedded_model_is_read_and_is_in_file_order() -> TestResult {
 
 /// A corpus where `mr.` is always an abbreviation and `Smith` follows it.
 fn corpus() -> String {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    "Mr. Smith went home. He slept well. Then Mr. Smith woke up.\n\n".repeat(200)
+    indoc! {"
+        Mr. Smith went home. He slept well. Then Mr. Smith woke up.
+
+    "}
+    .repeat(200)
 }
 
 #[test]
@@ -287,18 +293,24 @@ fn a_model_file_reads_back_as_the_model_it_came_from() -> TestResult {
     "the first line is not `hakkiri-splitter-model 1`"
 )]
 #[case::incomplete_starter(
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    "hakkiri-splitter-model\t1\nstarter\n",
+    indoc! {"
+        hakkiri-splitter-model\t1
+        starter
+    "},
     "line 2: not an abbreviation, collocation, starter or orthography"
 )]
 #[case::bad_orthography_bits(
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    "hakkiri-splitter-model\t1\northography\tword\t1\n",
+    indoc! {"
+        hakkiri-splitter-model\t1
+        orthography\tword\t1
+    "},
     "line 2: the bits select a case that does not exist"
 )]
 #[case::unknown_kind(
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    "hakkiri-splitter-model\t1\nnothing\tword\n",
+    indoc! {"
+        hakkiri-splitter-model\t1
+        nothing\tword
+    "},
     "line 2: not an abbreviation, collocation, starter or orthography"
 )]
 fn a_bad_model_file_is_refused(#[case] input: &str, #[case] expected: &str) {

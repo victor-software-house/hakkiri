@@ -34,22 +34,13 @@ use affix::{CompoundToken, Flag, has_flag};
 use regex::Regex;
 pub use speller::{Book, Speller};
 
+use crate::assets::{EN_US_AFF, EN_US_DIC};
 use crate::case;
 use crate::case::{lower_str, upper_str};
 
-/// The English affix file that ships in the binary.
-const ENGLISH_AFF: &str =
-    // ast-grep-ignore: include-parent-path (TODO(HKR-081))
-    include_str!("../data/dictionary/en_US-web.aff");
-
-/// The English dictionary that ships in the binary.
-const ENGLISH_DIC: &str =
-    // ast-grep-ignore: include-parent-path (TODO(HKR-081))
-    include_str!("../data/dictionary/en_US-web.dic");
-
 /// The parsed English dictionary, read once per process.
 static ENGLISH: LazyLock<Result<Dictionary, DictionaryError>> =
-    LazyLock::new(|| Dictionary::parse(ENGLISH_AFF.as_bytes(), ENGLISH_DIC.as_bytes()));
+    LazyLock::new(|| Dictionary::parse(EN_US_AFF.as_bytes(), EN_US_DIC.as_bytes()));
 
 /// How many times a word may be split at a break.
 const MAX_BREAK_DEPTH: usize = 10;

@@ -25,7 +25,5 @@ extend-exclude = [
   "tests/fixtures/**",
   "crates/*/tests/fixtures/**",
   "tests/snapshots/vale_spelling__*.snap",
-  "data/dictionary/en_US-web.aff",
-  "data/dictionary/en_US-web.dic",
-  "data/entities/html5.tsv",
+  "src/assets/**",
 ]

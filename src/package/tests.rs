@@ -11,6 +11,7 @@ use std::sync::{Arc, Barrier};
 use std::{fs, thread};
 
 use ctl_core::fixture::Suite;
+use ctl_core::indoc;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
@@ -34,8 +35,14 @@ fn package() -> Result<Vec<u8>, Box<dyn Error>> {
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
     for index in 0..RULES {
         writer.start_file(format!("Team/styles/Team/Rule{index}.yml"), options)?;
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        writer.write_all(b"extends: existence\nmessage: x\ntokens: [x]\n")?;
+        writer.write_all(
+            indoc! {"
+                extends: existence
+                message: x
+                tokens: [x]
+            "}
+            .as_bytes(),
+        )?;
     }
     Ok(writer.finish()?.into_inner())
 }

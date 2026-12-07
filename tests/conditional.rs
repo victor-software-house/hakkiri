@@ -11,6 +11,7 @@
 
 use std::error::Error;
 
+use ctl_core::{formatdoc, indoc};
 use hakkiri::alert::Alert;
 use hakkiri::engine::lint;
 use hakkiri::rule::Rule;
@@ -22,9 +23,13 @@ type TestResult = Result<(), Box<dyn Error>>;
 /// A `conditional` rule file for the patterns `first` and `second`, with
 /// `extra` lines after them.
 fn rule(first: &str, second: &str, extra: &str) -> String {
-    format!(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: conditional\nmessage: \"Define '%s'.\"\nfirst: '{first}'\nsecond: '{second}'\n{extra}"
+    formatdoc!(
+        "
+            extends: conditional
+            message: \"Define '%s'.\"
+            first: '{first}'
+            second: '{second}'
+            {extra}"
     )
 }
 
@@ -81,8 +86,11 @@ fn a_definition_in_another_block_is_not() -> TestResult {
     assert_eq!(
         matched(
             &rule(r"\bAPI\b", "application programming interface", ""),
-            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-            "The application programming interface is stable.\n\nCall the API.\n"
+            indoc! {"
+                The application programming interface is stable.
+
+                Call the API.
+            "}
         )?,
         ["API"]
     );
@@ -94,8 +102,11 @@ fn an_acronym_defined_once() -> TestResult {
     assert_eq!(
         matched(
             &acronyms(""),
-            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-            "The World Health Organization (WHO) met. WHO agreed.\n\nThe CDC said no.\n"
+            indoc! {"
+                The World Health Organization (WHO) met. WHO agreed.
+
+                The CDC said no.
+            "}
         )?,
         ["CDC"]
     );
@@ -106,8 +117,11 @@ fn an_acronym_defined_once() -> TestResult {
 fn a_definition_after_the_use() -> TestResult {
     let found = alerts(
         &acronyms(""),
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "The CDC said no.\n\nThe Centers for Disease Control (CDC) spoke.\n",
+        indoc! {"
+            The CDC said no.
+
+            The Centers for Disease Control (CDC) spoke.
+        "},
     )?;
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].line, 1);
@@ -180,8 +194,14 @@ fn a_match_in_code_is_no_match() -> TestResult {
     let text = acronyms("");
     assert_eq!(matched(&text, "Run `CDC` now.\n")?, Vec::<String>::new());
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        matched(&text, "Run `(CDC)` first.\n\nThe CDC said no.\n")?,
+        matched(
+            &text,
+            indoc! {"
+            Run `(CDC)` first.
+
+            The CDC said no.
+        "}
+        )?,
         ["CDC"]
     );
     Ok(())
@@ -194,8 +214,14 @@ fn a_parenthesis_that_is_not_a_group() -> TestResult {
     for second in [r"\(CDC\)", r"[(]CDC", r"(?:Centers)"] {
         let text = rule(r"\bCDC\b", second, "");
         assert_eq!(
-            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-            matched(&text, "The Centers (CDC) spoke.\n\nThe CDC said no.\n")?,
+            matched(
+                &text,
+                indoc! {"
+                The Centers (CDC) spoke.
+
+                The CDC said no.
+            "}
+            )?,
             ["CDC"],
             "{second}"
         );
@@ -208,8 +234,14 @@ fn a_named_group_is_a_group() -> TestResult {
     for second in [r"\((?P<term>[A-Z]{3,5})\)", r"\((?<term>[A-Z]{3,5})\)"] {
         let text = rule(r"\b[A-Z]{3,5}\b", second, "");
         assert_eq!(
-            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-            matched(&text, "The Centers (CDC) spoke.\n\nThe CDC said no.\n")?,
+            matched(
+                &text,
+                indoc! {"
+                The Centers (CDC) spoke.
+
+                The CDC said no.
+            "}
+            )?,
             Vec::<String>::new(),
             "{second}"
         );

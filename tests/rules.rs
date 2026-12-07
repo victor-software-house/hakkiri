@@ -38,8 +38,11 @@ fn a_folder_with_a_rule_and_a_readme() -> TestResult {
     let root = suite.scenario("readme");
     root.file(
         "Team/Filler.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: existence\nmessage: \"'%s'\"\ntokens: [very]\n",
+        indoc! {"
+            extends: existence
+            message: \"'%s'\"
+            tokens: [very]
+        "},
     );
     root.file("Team/README.md", "Notes on the style.\n");
     root.file("Team/Other.yaml", "extends: grammar\n");
@@ -55,13 +58,17 @@ fn every_problem_of_a_folder_is_reported() -> TestResult {
     let root = suite.scenario("problems");
     root.file(
         "Team/A.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: existence\ntokens: [a]\n",
+        indoc! {"
+            extends: existence
+            tokens: [a]
+        "},
     );
     root.file(
         "Team/B.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "extends: grammar\nmessage: m\n",
+        indoc! {"
+            extends: grammar
+            message: m
+        "},
     );
     let error = load_style(&root.path().join("Team"))
         .err()
@@ -187,9 +194,13 @@ fn each_level_loads() -> TestResult {
         ("warning", Level::Warning),
         ("error", Level::Error),
     ] {
-        let rule = load(&format!(
-            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-            "extends: existence\nmessage: m\nlevel: {name}\ntokens: [a]\n"
+        let rule = load(&formatdoc!(
+            "
+                extends: existence
+                message: m
+                level: {name}
+                tokens: [a]
+            "
         ))?;
         assert_eq!(rule.level, level);
     }
@@ -240,10 +251,15 @@ fn a_pattern_that_needs_lookaround_loads() -> TestResult {
 
 #[test]
 fn a_tab_in_the_indentation() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let error = load("extends: existence\nmessage: m\ntokens:\n  - a\n\t- b\n")
-        .err()
-        .ok_or("the rule loaded")?;
+    let error = load(indoc! {"
+        extends: existence
+        message: m
+        tokens:
+          - a
+        \t- b
+    "})
+    .err()
+    .ok_or("the rule loaded")?;
     let [problem] = error.problems.as_slice() else {
         return Err(format!("expected one problem: {error}").into());
     };

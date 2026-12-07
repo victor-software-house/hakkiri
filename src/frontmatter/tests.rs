@@ -7,6 +7,8 @@
 use std::fmt::Write as _;
 use std::fs;
 
+use ctl_core::{formatdoc, indoc};
+
 use super::{blank, fault, leading, span};
 use crate::markdown::{Flavor, build};
 use crate::tree::{Node, Scope};
@@ -86,24 +88,42 @@ fn cases_report_their_block_values_fault_and_body() {
 
 #[test]
 fn an_opening_fence_may_carry_blanks_after_it() {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let source = "--- \t\ntitle: A very title\n---\n\nBody.\n";
+    let source = indoc! {"
+        --- \t
+        title: A very title
+        ---
+
+        Body.
+    "};
     assert_eq!(
         read(&leading(source), source),
         [pair("title", "A very title")]
     );
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let toml = "+++  \ntitle = \"A very title\"\n+++\n";
+    let toml = indoc! {"
+        +++  
+        title = \"A very title\"
+        +++
+    "};
     assert_eq!(read(&leading(toml), toml), [pair("title", "A very title")]);
 }
 
 #[test]
 fn a_file_whose_fence_carries_blanks_has_its_values_in_the_tree() {
     for source in [
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "--- \t\ntitle: A very title\n---\n\nBody.\n",
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "+++ \ntitle = \"A very title\"\n+++\n\nBody.\n",
+        indoc! {"
+            --- \t
+            title: A very title
+            ---
+
+            Body.
+        "},
+        indoc! {"
+            +++ 
+            title = \"A very title\"
+            +++
+
+            Body.
+        "},
     ] {
         let built = build(source, Flavor::Markdown).unwrap();
         let values = built.nodes.iter().filter(|node| node.label.is_some());
@@ -117,9 +137,13 @@ fn blanking_keeps_each_line_and_each_byte_offset() {
     let Some(block) = span(source) else {
         panic!("{source:?} has no block");
     };
-    let expected = format!(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "{}\n{}\n{}\nBody \u{e9}.\n",
+    let expected = formatdoc!(
+        "
+            {}
+            {}
+            {}
+            Body é.
+        ",
         " ".repeat(4),
         " ".repeat(12),
         " ".repeat(4)

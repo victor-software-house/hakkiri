@@ -4,6 +4,8 @@
 
 use std::ops::Range;
 
+use ctl_core::indoc;
+
 use super::{Changed, rewrite};
 use crate::pattern::Pattern;
 
@@ -34,13 +36,30 @@ fn changed(source: &str, blocks: &[&str], tokens: &[&str]) -> Changed {
 #[test]
 fn a_block_becomes_a_fenced_block_that_holds_its_group() {
     let out = changed(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "Intro.\n\nBEGIN\nskipped\nEND\n",
+        indoc! {"
+            Intro.
+
+            BEGIN
+            skipped
+            END
+        "},
         &["(?s)(BEGIN.*?END)"],
         &[],
     );
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    assert_eq!(out.text(), "Intro.\n\n\n```\nBEGIN\nskipped\nEND\n```\n\n");
+    assert_eq!(
+        out.text(),
+        indoc! {"
+        Intro.
+
+
+        ```
+        BEGIN
+        skipped
+        END
+        ```
+
+    "}
+    );
 }
 
 #[test]
@@ -52,13 +71,30 @@ fn a_token_becomes_a_code_span_that_holds_its_group() {
 #[test]
 fn a_pattern_with_no_group_leaves_dollar_one() {
     let out = changed(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "a\n\n## Why\n\nb\n",
+        indoc! {"
+            a
+
+            ## Why
+
+            b
+        "},
         &["(?m)^## (?:Why|What Changes)$"],
         &[],
     );
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    assert_eq!(out.text(), "a\n\n\n```\n$1\n```\n\n\nb\n");
+    assert_eq!(
+        out.text(),
+        indoc! {"
+        a
+
+
+        ```
+        $1
+        ```
+
+
+        b
+    "}
+    );
     let out = changed("a {{ x }} b\n", &[], &["{{.*?}}"]);
     assert_eq!(out.text(), "a `$1` b\n");
 }
@@ -78,27 +114,55 @@ fn a_match_of_no_bytes_changes_nothing() {
 
 #[test]
 fn a_pattern_reads_the_text_the_one_before_it_left() {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let out = changed("a\nBEGIN x END\nb\n", &["(?s)(BEGIN.*?END)", "(x)"], &[]);
+    let out = changed(
+        indoc! {"
+        a
+        BEGIN x END
+        b
+    "},
+        &["(?s)(BEGIN.*?END)", "(x)"],
+        &[],
+    );
     assert_eq!(
         out.text(),
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "a\n\n```\nBEGIN \n```\nx\n```\n END\n```\n\nb\n"
+        indoc! {"
+            a
+
+            ```
+            BEGIN 
+            ```
+            x
+            ```
+             END
+            ```
+
+            b
+        "}
     );
 }
 
 #[test]
 fn a_token_pattern_runs_after_the_block_patterns() {
     let out = changed(
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "a\nBEGIN {{ x }} END\nb {{ y }}\n",
+        indoc! {"
+            a
+            BEGIN {{ x }} END
+            b {{ y }}
+        "},
         &["(?s)(BEGIN.*?END)"],
         &["({{.*?}})"],
     );
     assert_eq!(
         out.text(),
-        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-        "a\n\n```\nBEGIN `{{ x }}` END\n```\n\nb `{{ y }}`\n"
+        indoc! {"
+            a
+
+            ```
+            BEGIN `{{ x }}` END
+            ```
+
+            b `{{ y }}`
+        "}
     );
 }
 
@@ -123,10 +187,27 @@ fn text_the_patterns_leave_is_found_in_the_file() {
 
 #[test]
 fn bytes_the_file_never_held_have_no_place() {
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    let out = changed("a\n\nb\n", &["(b)"], &[]);
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    assert_eq!(out.text(), "a\n\n\n```\nb\n```\n\n");
+    let out = changed(
+        indoc! {"
+        a
+
+        b
+    "},
+        &["(b)"],
+        &[],
+    );
+    assert_eq!(
+        out.text(),
+        indoc! {"
+        a
+
+
+        ```
+        b
+        ```
+
+    "}
+    );
     assert_eq!(places(&out, 3..8), Vec::<(usize, usize)>::new());
     assert_eq!(places(&out, 8..9), [(3, 4)]);
 }
@@ -159,6 +240,14 @@ fn a_token_that_holds_a_block_is_split_before_the_tokens_run() {
         &["(?s)(BEGIN.*?END)"],
         &["({{.*?}})"],
     );
-    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
-    assert_eq!(out.text(), "{{ \n```\nBEGIN x END\n```\n }}\n");
+    assert_eq!(
+        out.text(),
+        indoc! {"
+        {{ 
+        ```
+        BEGIN x END
+        ```
+         }}
+    "}
+    );
 }

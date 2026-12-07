@@ -39,18 +39,15 @@ pub use model::FormatError;
 use model::Model;
 use regex::Regex;
 
+use crate::assets::TAGGER_MODEL;
+
 /// The word the model reads in place of a code span: a noun it tags `NN` in
 /// every place a noun stands.
 const CODE_NOUN: &str = "name";
 
-/// The English model, in prose's flat format.
-const ENGLISH: &[u8] =
-    // ast-grep-ignore: include-parent-path (TODO(HKR-081))
-    include_bytes!("../data/tagger/en.bin");
-
 /// The English tagger, read once per process.
 static ENGLISH_TAGGER: LazyLock<Result<Tagger, FormatError>> =
-    LazyLock::new(|| Tagger::from_bytes(ENGLISH));
+    LazyLock::new(|| Tagger::from_bytes(TAGGER_MODEL));
 
 /// Corpus marks for traces and elisions, such as `*-1` and `*T*-2`, which the
 /// model never scores.

@@ -16,17 +16,14 @@ use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 use std::{error, fmt};
 
+use crate::assets::SPLITTER_MODEL;
+
 /// The name and version on the first line of a model file.
 const HEADER: &str = "hakkiri-splitter-model\t1";
 
-/// The English model, trained by `examples/train_splitter.rs`.
-const ENGLISH: &str =
-    // ast-grep-ignore: include-parent-path (TODO(HKR-081))
-    include_str!("../../data/splitter/en.tsv");
-
 /// The parsed English model, read once per process.
 static ENGLISH_MODEL: LazyLock<Result<Model, FormatError>> =
-    LazyLock::new(|| Model::parse(ENGLISH));
+    LazyLock::new(|| Model::parse(SPLITTER_MODEL));
 
 /// Where in a sentence a word stood.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
