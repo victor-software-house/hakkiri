@@ -257,11 +257,7 @@ impl Present for Check {
     }
 
     fn outcome(&self) -> Outcome {
-        if self.stopped {
-            Outcome::Error
-        } else {
-            Outcome::Success
-        }
+        if self.stopped { Outcome::Error } else { Outcome::Success }
     }
 
     fn exit_code(&self) -> u8 {

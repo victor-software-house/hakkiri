@@ -9,6 +9,9 @@
     reason = "A test returns Result for `?` and fails through an assertion."
 )]
 
+#[path = "common/fixture.rs"]
+mod fixture;
+
 use std::error::Error;
 use std::path::PathBuf;
 
@@ -16,12 +19,13 @@ use hakkiri::alert::Alert;
 use hakkiri::engine::lint;
 use hakkiri::rule::Rule;
 use hakkiri::{Language, parse};
+use rstest::rstest;
 
 type TestResult = Result<(), Box<dyn Error>>;
 
 /// The package the rules are read in.
 fn package() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spelling")
+    fixture::path("tests/fixtures/spelling")
 }
 
 /// The alerts of the rule file `text` in the Markdown `source`.
@@ -54,13 +58,13 @@ fn refusal(text: &str) -> Result<String, Box<dyn Error>> {
 
 /// An `existence` rule file that reads `tokens` under `affix`.
 fn existence(affix: &str, tokens: &str) -> String {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     format!("extends: existence\nmessage: m\naffix: {affix}\ntokens: [{tokens}]\n")
 }
 
 #[test]
 fn every_form_of_a_verb() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let text = "extends: substitution\nmessage: \"Use '%s' instead of '%s'.\"\n\
                 affix: en_US-web\nswap: {utilize/DSG: use}\n";
     let found = alerts(text, "We utilized it.\n")?;
@@ -123,7 +127,7 @@ fn an_escaped_slash_is_text() -> TestResult {
 
 #[test]
 fn a_rule_with_no_affix_leaves_a_slash_alone() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let text = "extends: existence\nmessage: m\ntokens: ['and/or']\n";
     assert_eq!(matched(text, "Use and/or here.\n")?, ["and/or"]);
     Ok(())
@@ -141,7 +145,7 @@ fn an_affix_file_of_the_package() -> TestResult {
 
 #[test]
 fn only_the_keys_of_a_swap_expand() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let text = "extends: substitution\nmessage: \"Use '%s' instead of '%s'.\"\n\
                 affix: forms\nswap: {walk/D: go/D}\n";
     let found = alerts(text, "They walked and walk.\n")?;
@@ -159,21 +163,29 @@ fn only_the_keys_of_a_swap_expand() -> TestResult {
 #[test]
 fn an_affix_file_that_is_missing_is_refused() -> TestResult {
     let message = refusal(&existence("absent", "run/G"))?;
-    assert!(message.contains("Team.Forms"), "{message}");
-    assert!(message.contains("absent.aff"), "{message}");
+    insta::assert_snapshot!(message, @"Team/Forms.yml: affix: rule `Team.Forms`: affix `absent`: `absent.aff` is not in `config/dictionaries`");
     Ok(())
 }
 
-#[test]
-fn a_flag_that_names_no_class_is_refused() -> TestResult {
-    for (affix, token) in [("en_US-web", "utilize/Q"), ("forms", "walk/Z")] {
-        let message = refusal(&existence(affix, token))?;
-        assert!(message.contains(token), "{message}");
-        assert!(message.contains("literal slash"), "{message}");
-    }
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
-    let swap = "extends: substitution\nmessage: m\naffix: en_US-web\nswap: {utilize/Q: use}\n";
-    assert!(refusal(swap)?.contains("utilize/Q"));
+#[rstest]
+#[case::en_us_web(
+    existence("en_US-web", "utilize/Q"),
+    r"Team/Forms.yml: tokens: rule `Team.Forms`: `utilize/Q`: 'utilize/Q': `Q` is not an affix flag; write a literal slash as '\/'"
+)]
+#[case::forms(
+    existence("forms", "walk/Z"),
+    r"Team/Forms.yml: tokens: rule `Team.Forms`: `walk/Z`: 'walk/Z': `Z` is not an affix flag; write a literal slash as '\/'"
+)]
+#[case::substitution_swap(
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
+    "extends: substitution\nmessage: m\naffix: en_US-web\nswap: {utilize/Q: use}\n".to_owned(),
+    r"Team/Forms.yml: swap: rule `Team.Forms`: `utilize/Q`: 'utilize/Q': `Q` is not an affix flag; write a literal slash as '\/'"
+)]
+fn a_flag_that_names_no_class_is_refused(
+    #[case] source: String,
+    #[case] expected: &str,
+) -> TestResult {
+    assert_eq!(refusal(&source)?, expected);
     Ok(())
 }
 

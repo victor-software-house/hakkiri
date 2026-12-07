@@ -48,9 +48,9 @@ fn an_escaped_delimiter_is_text() {
 
 #[test]
 fn a_span_wraps_over_the_lines_of_a_paragraph() {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     assert_eq!(spans("A test $g_i =\ng(p)_i$ here."), ["$g_i =\ng(p)_i$"]);
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     assert_eq!(spans("A test $g_i\n\ng(p)_i$ here."), Vec::<String>::new());
 }
 
@@ -76,7 +76,7 @@ fn a_double_dollar_in_a_line_opens_at_the_second() {
 #[test]
 fn a_heading_and_a_table_cell_hold_spans() {
     assert_eq!(spans("# A $very$ heading"), ["$very$"]);
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     assert_eq!(spans("| a | b |\n|:--|:--|\n| $very$ | c |\n"), ["$very$"]);
 }
 
@@ -94,10 +94,10 @@ fn blank(text: &str) -> String {
 #[test]
 fn a_display_block_becomes_blank_lines() {
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         masked("Intro.\n\n$$\nx = 1\n$$\n\nAfter."),
         format!(
-            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
             "Intro.\n\n{}\n{}\n{}\n\nAfter.",
             blank("$$"),
             blank("x = 1"),
@@ -105,9 +105,9 @@ fn a_display_block_becomes_blank_lines() {
         )
     );
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         masked("Intro.\n\n$$x = 1$$\n\nAfter."),
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         format!("Intro.\n\n{}\n\nAfter.", blank("$$x = 1$$"))
     );
 }
@@ -115,10 +115,10 @@ fn a_display_block_becomes_blank_lines() {
 #[test]
 fn a_block_can_close_with_a_label_or_after_content() {
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         masked("$$\nx = 1\n$$ {#eq-foo}\n\nAfter."),
         format!(
-            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
             "{}\n{}\n{}\n\nAfter.",
             blank("$$"),
             blank("x = 1"),
@@ -126,10 +126,10 @@ fn a_block_can_close_with_a_label_or_after_content() {
         )
     );
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         masked("$$\\begin{a}\nx\n\\end{a}$$\n\nAfter."),
         format!(
-            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
             "{}\n{}\n{}\n\nAfter.",
             blank("$$\\begin{a}"),
             blank("x"),
@@ -141,10 +141,10 @@ fn a_block_can_close_with_a_label_or_after_content() {
 #[test]
 fn a_block_opens_in_the_middle_of_a_paragraph() {
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         masked("Mid para\n$$\nz\n$$ {#eq}\ntail."),
         format!(
-            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
             "Mid para\n{}\n{}\n{}\ntail.",
             blank("$$"),
             blank("z"),
@@ -156,25 +156,25 @@ fn a_block_opens_in_the_middle_of_a_paragraph() {
 #[test]
 fn an_unclosed_block_ends_with_the_paragraph() {
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         masked("$$\nunclosed\n\nAfter blank."),
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "  \n        \n\nAfter blank."
     );
 }
 
 #[test]
 fn an_escaped_closer_does_not_close_a_block() {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     assert_eq!(masked("$$\nx \\$$\ny\n$$"), "  \n     \n \n  ");
 }
 
 #[test]
 fn a_quote_keeps_its_markers_around_a_block() {
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         masked("> Quote\n> $$\n> q\n> $$"),
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "> Quote\n>   \n>  \n>   "
     );
 }
@@ -196,28 +196,28 @@ fn a_code_span_and_a_span_that_touch_are_one_code_span() {
 #[test]
 fn a_line_indented_four_columns_or_more_opens_no_block() {
     let open = |text: &str| !masked(text).contains('z');
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     assert!(open("Para\n   $$\n   z\n   $$\ntail."));
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     assert!(!open("Para\n    $$\n    z\n    $$\ntail."));
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     assert!(!open("Para\n\t$$\n\tz\n\t$$\ntail."));
 }
 
 #[test]
 fn the_indentation_of_a_container_is_not_the_indentation_of_a_line() {
     let open = |text: &str| !masked(text).contains('z');
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     assert!(open("- Item\n    $$\n    z\n    $$\n- Two\n"));
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     assert!(!open("- Item\n      $$\n      z\n      $$\n- Two\n"));
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     assert!(open("1. Item\n   $$\n   z\n   $$\n"));
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     assert!(!open("1. Item\n       $$\n       z\n       $$\n"));
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     assert!(open("> Quote\n>   $$\n>   z\n>   $$\n"));
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     assert!(!open("> Quote\n>     $$\n>     z\n>     $$\n"));
 }
 
@@ -241,32 +241,32 @@ fn a_paragraph_of_unclosed_openers_costs_its_length() {
 #[test]
 fn a_line_without_the_marker_of_a_quote_keeps_its_spaces() {
     let open = |text: &str| !masked(text).contains('z');
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     assert!(open("> Quote\n   $$\n   z\n   $$\n"));
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     assert!(!open("> Quote\n      $$\n      z\n      $$\n"));
 }
 
 #[test]
 fn a_line_without_the_marker_of_a_quote_is_outside_the_items_in_the_quote() {
     let open = |text: &str| !masked(text).contains('z');
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     assert!(open("> - Item\n   $$\n   z\n   $$\n"));
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     assert!(!open("> - Item\n      $$\n      z\n      $$\n"));
 }
 
 #[test]
 fn a_quote_in_a_list_item_and_a_list_item_in_a_quote_count_both_containers() {
     let open = |text: &str| !masked(text).contains('z');
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     assert!(open("> - Item\n>     $$\n>     z\n>     $$\n"));
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     assert!(!open("> - Item\n>       $$\n>       z\n>       $$\n"));
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     assert!(open("- Item\n  > Quote\n  >   $$\n  >   z\n  >   $$\n"));
     assert!(!open(
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- Item\n  > Quote\n  >     $$\n  >     z\n  >     $$\n"
     ));
 }

@@ -7,10 +7,12 @@
     reason = "A test returns Result for `?` and fails through an assertion."
 )]
 
+#[path = "common/fixture.rs"]
+mod fixture;
+
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::fs;
-use std::path::Path;
 use std::process::Command;
 
 use regex::Regex;
@@ -19,9 +21,7 @@ type TestResult = Result<(), Box<dyn Error>>;
 
 /// The text of `relative`, a file of the crate.
 fn crate_file(relative: &str) -> Result<String, Box<dyn Error>> {
-    Ok(fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join(relative),
-    )?)
+    Ok(fs::read_to_string(fixture::path(relative))?)
 }
 
 /// The standard output of `hakkiri` with `args`, with colour variables removed.
@@ -59,16 +59,21 @@ fn both_documents_name_every_flag_variable_and_exit_code() -> TestResult {
         .map(|found| found.as_str())
         .filter(|name| !matches!(*name, "--help" | "--version"))
         .collect();
-    assert!(wanted.contains("--fail-level"), "{help}");
-    assert!(wanted.contains("HAKKIRI_CONFIG"), "{help}");
+    let required = BTreeSet::from(["--fail-level", "HAKKIRI_CONFIG"]);
+    assert!(required.is_subset(&wanted), "{help}");
     for file in ["src/instructions.md", "skills/hakkiri/SKILL.md"] {
         let text = crate_file(file)?;
-        for name in &wanted {
-            assert!(text.contains(name), "{file} does not name {name}");
-        }
-        for code in ["| 0 |", "| 1 |", "| 2 |"] {
-            assert!(text.contains(code), "{file} has no exit row {code}");
-        }
+        let missing_names: Vec<&str> = wanted
+            .iter()
+            .copied()
+            .filter(|name| !text.contains(name))
+            .collect();
+        assert_eq!(missing_names, Vec::<&str>::new(), "{file}");
+        let missing_codes: Vec<&str> = ["| 0 |", "| 1 |", "| 2 |"]
+            .into_iter()
+            .filter(|code| !text.contains(code))
+            .collect();
+        assert_eq!(missing_codes, Vec::<&str>::new(), "{file}");
     }
     Ok(())
 }

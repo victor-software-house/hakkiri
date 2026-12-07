@@ -173,7 +173,7 @@ fn project<'a>(suite: &'a Suite, name: &str, packages: &str) -> Root<'a> {
     let root = suite.scenario(name);
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         format!("packages:\n{packages}files:\n  '*.md': {{styles: [Team]}}\n"),
     );
     root.file("a.md", "This is very good.\n");
@@ -182,7 +182,7 @@ fn project<'a>(suite: &'a Suite, name: &str, packages: &str) -> Root<'a> {
 
 /// The package entry for `url` and `sha256`.
 fn entry(url: &str, sha256: &str) -> String {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     format!("  - url: {url}\n    sha256: {sha256}\n")
 }
 
@@ -289,9 +289,10 @@ fn a_download_that_does_not_match_its_hash_is_refused_and_not_stored() -> TestRe
     let cache = cache_folder(&suite, "mismatch-cache");
     let result = hakkiri(&root, cache.path(), &["check"])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
-    assert!(result.err.contains(&url), "{}", result.err);
-    assert!(result.err.contains(WRONG_SHA256), "{}", result.err);
-    assert!(result.err.contains(TEAM_SHA256), "{}", result.err);
+    insta::assert_snapshot!(result.err.replace(&url, "<URL>").trim(), @"
+    failed .config/hakkiri.yaml: line 2: url: `<URL>` does not match its `sha256`: expected 0000000000000000000000000000000000000000000000000000000000000000, got 69c6ce94db62052c9b383536874bed0f580bd03ab680876bdc34f56d4604c028
+    failed .config/hakkiri.yaml: line 5: styles: `Team` is not a style in any package
+    ");
     assert!(result.out.is_empty(), "{}", result.out);
     assert!(!cache.path().join(WRONG_SHA256).exists());
     assert!(!cache.path().join(TEAM_SHA256).exists());
@@ -307,8 +308,10 @@ fn a_missing_package_names_the_url_and_the_status() -> TestResult {
     let cache = cache_folder(&suite, "missing-cache");
     let result = hakkiri(&root, cache.path(), &["check"])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
-    assert!(result.err.contains(&url), "{}", result.err);
-    assert!(result.err.contains("404"), "{}", result.err);
+    insta::assert_snapshot!(result.err.replace(&url, "<URL>").trim(), @"
+    failed .config/hakkiri.yaml: line 2: url: could not fetch `<URL>`: the server answered 404
+    failed .config/hakkiri.yaml: line 5: styles: `Team` is not a style in any package
+    ");
     Ok(())
 }
 
@@ -342,8 +345,10 @@ fn a_download_that_is_not_a_zip_is_an_error_that_names_the_url() -> TestResult {
     let cache = cache_folder(&suite, "not-zip-cache");
     let result = hakkiri(&root, cache.path(), &["check"])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
-    assert!(result.err.contains(&url), "{}", result.err);
-    assert!(result.err.contains("not a zip"), "{}", result.err);
+    insta::assert_snapshot!(result.err.replace(&url, "<URL>").trim(), @"
+    failed .config/hakkiri.yaml: line 2: url: `<URL>` is not a zip: invalid Zip archive: Could not find EOCD
+    failed .config/hakkiri.yaml: line 5: styles: `Team` is not a style in any package
+    ");
     Ok(())
 }
 
@@ -356,8 +361,10 @@ fn a_name_that_leaves_the_package_is_refused_and_writes_nothing_outside() -> Tes
     let cache = cache_folder(&suite, "escape-cache");
     let result = hakkiri(&root, cache.path(), &["check"])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
-    assert!(result.err.contains(&url), "{}", result.err);
-    assert!(result.err.contains("../escape.txt"), "{}", result.err);
+    insta::assert_snapshot!(result.err.replace(&url, "<URL>").trim(), @"
+    failed .config/hakkiri.yaml: line 2: url: `<URL>` has an entry outside the package: `../escape.txt`
+    failed .config/hakkiri.yaml: line 5: styles: `Team` is not a style in any package
+    ");
     assert!(!cache.path().join("escape.txt").exists());
     assert!(
         !cache
@@ -380,8 +387,10 @@ fn a_package_with_no_top_folder_is_an_error_that_names_the_url() -> TestResult {
     let cache = cache_folder(&suite, "bare-cache");
     let result = hakkiri(&root, cache.path(), &["check"])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
-    assert!(result.err.contains(&url), "{}", result.err);
-    assert!(result.err.contains("one top folder"), "{}", result.err);
+    insta::assert_snapshot!(result.err.replace(&url, "<URL>").trim(), @"
+    failed .config/hakkiri.yaml: line 2: url: `<URL>` contains a file at its root, `readme.txt`: a package has one top folder
+    failed .config/hakkiri.yaml: line 5: styles: `Team` is not a style in any package
+    ");
     assert!(!cache.path().join(BARE_SHA256).exists());
     Ok(())
 }
@@ -413,7 +422,7 @@ fn vocabulary_project<'a>(suite: &'a Suite, name: &str, packages: &str, styles: 
     let root = suite.scenario(name);
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         format!("packages:\n{packages}files:\n  '*.md': {{styles: [{styles}]}}\n"),
     );
     root.file("a.md", "This is very good.\n");
@@ -485,7 +494,7 @@ fn a_vocabulary_of_a_fetched_package_is_found() -> TestResult {
         root.file(
             ".config/hakkiri.yaml",
             format!(
-                // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+                // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
                 "packages:\n{}vocab: [{name}]\nfiles:\n  '*.md': {{styles: [Alpha]}}\n",
                 entry(&server.url("/Alpha.zip"), ALPHA_SHA256)
             ),
@@ -559,7 +568,7 @@ fn hakkiri_test_loads_the_fetched_package_for_a_case_through_the_config() -> Tes
     );
     root.file(
         "cases.test.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- name: the package flags very\n  input: This is very good.\n  want: \"1:9:Team.Filler:Remove 'very'.\"\n",
     );
     let cache = cache_folder(&suite, "test-command-cache");
@@ -579,8 +588,10 @@ fn a_download_over_the_size_limit_is_refused_and_not_stored() -> TestResult {
     let cache = cache_folder(&suite, "too-big-cache");
     let result = hakkiri(&root, cache.path(), &["check"])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
-    assert!(result.err.contains(&url), "{}", result.err);
-    assert!(result.err.contains("32 MiB"), "{}", result.err);
+    insta::assert_snapshot!(result.err.replace(&url, "<URL>").trim(), @"
+    failed .config/hakkiri.yaml: line 2: url: `<URL>` is over 32 MiB
+    failed .config/hakkiri.yaml: line 5: styles: `Team` is not a style in any package
+    ");
     assert!(!cache.path().join(WRONG_SHA256).exists());
     Ok(())
 }
@@ -650,7 +661,7 @@ fn prose_style_project<'a>(suite: &'a Suite, name: &str, url: &str, files: &str)
     root.file(
         ".config/hakkiri.yaml",
         format!(
-            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
             "packages:\n{}files:\n{files}",
             entry(url, PROSE_STYLE_SHA256)
         ),
@@ -675,15 +686,10 @@ fn a_fetched_package_with_inheriting_rules_lints_from_the_cache() -> TestResult 
     let cache = cache_folder(&suite, "inherit-cache");
     let first = hakkiri(&root, cache.path(), &["check"])?;
     assert_eq!(first.code, 0, "{}{}", first.out, first.err);
-    assert!(
-        first
-            .lines()
-            .contains(&"a.md:1:1: suggestion Direct.Length: Sentence runs to 29 words. Split it."),
-        "{}{}",
-        first.out,
-        first.err
-    );
-    assert!(!first.out.contains("failed"), "{}", first.out);
+    insta::assert_snapshot!(first.out.trim(), @"
+    a.md:1:1: suggestion Direct.Length: Sentence runs to 29 words. Split it.
+    1 alert in 1 file
+    ");
     let second = hakkiri(&root, cache.path(), &["check"])?;
     assert_eq!(first.out, second.out);
     assert_eq!(server.hits(), 1, "the second run made no request");
@@ -703,36 +709,24 @@ fn a_fetched_package_runs_but_for_its_script_rules_until_they_are_off() -> TestR
     let cache = cache_folder(&suite, "scripts-cache");
     let result = hakkiri(&root, cache.path(), &["check"])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
-    let failed: Vec<&str> = result
+    let cache_prefix = cache.path().to_string_lossy();
+    let mut lines: Vec<String> = result
+        .out
         .lines()
-        .into_iter()
-        .filter(|line| line.starts_with("failed "))
+        .map(|line| line.replace(cache_prefix.as_ref(), "<CACHE>"))
         .collect();
-    for rule in [
-        "ProseStyle.BareWorkItem",
-        "ProseStyle.FlatRhythm",
-        "ProseStyle.HardBreak",
-        "ProseStyle.PrepositionChain",
-        "ProseStyle.SameSentenceStart",
-        "ProseStyle.SentencePerLine",
-    ] {
-        assert_eq!(
-            failed.iter().filter(|line| line.contains(rule)).count(),
-            1,
-            "{rule}: {}",
-            result.out
-        );
-    }
-    assert_eq!(failed.len(), 6, "{}", result.out);
-    assert!(
-        result
-            .lines()
-            .iter()
-            .any(|line| line.contains("Direct.Length")),
-        "the rest of the styles ran: {}",
-        result.out
-    );
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    lines.sort();
+    insta::assert_snapshot!(lines.join("\n"), @"
+    1 alert in 1 file
+    a.md:1:1: error Direct.Length: Sentence runs to 29 words. Split it.
+    failed <CACHE>/8eeeb7192f24ceb3150292956df89869f6239c8632e6742d0401163c08e337da/ProseStyle/styles/ProseStyle/BareWorkItem.yml: ProseStyle.BareWorkItem: extends: `script` rules run a Tengo program, and hakkiri runs none: set `ProseStyle.BareWorkItem: off` under `files` to leave it out
+    failed <CACHE>/8eeeb7192f24ceb3150292956df89869f6239c8632e6742d0401163c08e337da/ProseStyle/styles/ProseStyle/FlatRhythm.yml: ProseStyle.FlatRhythm: extends: `script` rules run a Tengo program, and hakkiri runs none: set `ProseStyle.FlatRhythm: off` under `files` to leave it out
+    failed <CACHE>/8eeeb7192f24ceb3150292956df89869f6239c8632e6742d0401163c08e337da/ProseStyle/styles/ProseStyle/HardBreak.yml: ProseStyle.HardBreak: extends: `script` rules run a Tengo program, and hakkiri runs none: set `ProseStyle.HardBreak: off` under `files` to leave it out
+    failed <CACHE>/8eeeb7192f24ceb3150292956df89869f6239c8632e6742d0401163c08e337da/ProseStyle/styles/ProseStyle/PrepositionChain.yml: ProseStyle.PrepositionChain: extends: `script` rules run a Tengo program, and hakkiri runs none: set `ProseStyle.PrepositionChain: off` under `files` to leave it out
+    failed <CACHE>/8eeeb7192f24ceb3150292956df89869f6239c8632e6742d0401163c08e337da/ProseStyle/styles/ProseStyle/SameSentenceStart.yml: ProseStyle.SameSentenceStart: extends: `script` rules run a Tengo program, and hakkiri runs none: set `ProseStyle.SameSentenceStart: off` under `files` to leave it out
+    failed <CACHE>/8eeeb7192f24ceb3150292956df89869f6239c8632e6742d0401163c08e337da/ProseStyle/styles/ProseStyle/SentencePerLine.yml: ProseStyle.SentencePerLine: extends: `script` rules run a Tengo program, and hakkiri runs none: set `ProseStyle.SentencePerLine: off` under `files` to leave it out
+    ");
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let off = "  '*.md':\n    styles: [ProseStyle, Direct]\n    Direct.Ease: off\n    ProseStyle.BareWorkItem: off\n    ProseStyle.FlatRhythm: off\n    ProseStyle.HardBreak: off\n    ProseStyle.PrepositionChain: off\n    ProseStyle.SameSentenceStart: off\n    ProseStyle.SentencePerLine: off\n";
     let quiet = prose_style_project(&suite, "scripts-off", &server.url("/ProseStyle.zip"), off);
     let after = hakkiri(&quiet, cache.path(), &["check"])?;

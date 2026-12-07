@@ -150,10 +150,9 @@ fn split_prefix<'a>(prefix: Option<&Pattern>, text: &'a str) -> (&'a str, &'a st
         .ok()
         .and_then(|found| found.into_iter().next())
         .and_then(|range| text.get(range));
-    match found {
-        Some(found) => (found, text.strip_prefix(found).unwrap_or(text)),
-        None => ("", text),
-    }
+    found.map_or(("", text), |found| {
+        (found, text.strip_prefix(found).unwrap_or(text))
+    })
 }
 
 /// Converts a text to sentence case.
@@ -194,11 +193,7 @@ impl Sentence {
         Ok(Self {
             vocab,
             words: Pattern::new(&words)?,
-            prefix: if prefix.is_empty() {
-                None
-            } else {
-                Some(Pattern::new(prefix)?)
-            },
+            prefix: if prefix.is_empty() { None } else { Some(Pattern::new(prefix)?) },
             indicators: indicators.to_vec(),
         })
     }
@@ -231,15 +226,15 @@ impl Sentence {
                 .checked_sub(1)
                 .and_then(|before| tokens.get(before).map(|word| (word, before)))
                 .is_some_and(|(word, before)| self.indicates(word, before));
-            made.push(if let Some(entry) = self.vocab.lookup(token) {
-                entry
-            } else if is_acronym(token) {
-                (*token).to_owned()
-            } else if index == 0 || after_indicator {
-                to_title(token, true)
-            } else {
-                lower_str(token)
-            });
+            made.push(self.vocab.lookup(token).unwrap_or_else(|| {
+                if is_acronym(token) {
+                    (*token).to_owned()
+                } else if index == 0 || after_indicator {
+                    to_title(token, true)
+                } else {
+                    lower_str(token)
+                }
+            }));
         }
         format!("{prefix}{}", made.join(" "))
     }
@@ -299,11 +294,7 @@ impl Title {
             style,
             vocab: Vocab::new(vocab),
             words: Pattern::new(TITLE_WORD)?,
-            prefix: if prefix.is_empty() {
-                None
-            } else {
-                Some(Pattern::new(prefix)?)
-            },
+            prefix: if prefix.is_empty() { None } else { Some(Pattern::new(prefix)?) },
         })
     }
 
@@ -373,18 +364,18 @@ impl Title {
             let width = to_isize(word.chars().count());
             index = position + width;
             let lower = lower_str(word);
-            out.push_str(&if let Some(entry) = self.vocab.lookup(word) {
-                entry
-            } else if self.lowers(&lower, &tags, word_number, position == 0 || index == end)
-                && matches!(before, b' ' | b'-' | b'/')
-                && byte_at(plain, position - 2) != b':'
-                && byte_at(plain, position - 2) != b'-'
-                && (byte_at(plain, position + width) != b'-' || before == b'-')
-            {
-                lower
-            } else {
-                to_title(word, false)
-            });
+            out.push_str(&self.vocab.lookup(word).unwrap_or_else(|| {
+                if self.lowers(&lower, &tags, word_number, position == 0 || index == end)
+                    && matches!(before, b' ' | b'-' | b'/')
+                    && byte_at(plain, position - 2) != b':'
+                    && byte_at(plain, position - 2) != b'-'
+                    && (byte_at(plain, position + width) != b'-' || before == b'-')
+                {
+                    lower
+                } else {
+                    to_title(word, false)
+                }
+            }));
         }
         out.push_str(rest.get(copied..).unwrap_or_default());
         format!("{prefix}{out}")

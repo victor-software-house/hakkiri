@@ -13,6 +13,9 @@
     reason = "A test returns Result for `?` and fails through an assertion."
 )]
 
+#[path = "common/fixture.rs"]
+mod fixture;
+
 use std::error::Error;
 use std::fs;
 use std::path::PathBuf;
@@ -29,7 +32,7 @@ type TestResult = Result<(), Box<dyn Error>>;
 type Spot = (usize, usize, String, String);
 
 fn fixture() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sequence-forms")
+    fixture::path("tests/fixtures/sequence-forms")
 }
 
 /// The alerts of the rule file `text` in the Markdown `source`.
@@ -72,11 +75,11 @@ fn refusal(text: &str) -> Result<String, Box<dyn Error>> {
 
 /// A rule of two forms of plain words, with `body` as `forms`.
 fn forms(body: &str) -> String {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     format!("extends: sequence\nmessage: \"'%s'.\"\nforms:\n{body}")
 }
 
-// ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+// ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
 const RED_GREEN_OR_GREEN_BLUE: &str = "  - tokens: [{pattern: red}, {pattern: green}]\n  - tokens: [{pattern: green}, {pattern: blue}]\n";
 
 #[test]
@@ -148,7 +151,7 @@ fn the_earlier_of_two_overlapping_matches_stays() -> TestResult {
     let text = forms(RED_GREEN_OR_GREEN_BLUE);
     assert_eq!(matched(&text, "Paint red green blue.\n")?, ["red green"]);
     let swapped = forms(
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "  - tokens: [{pattern: green}, {pattern: blue}]\n  - tokens: [{pattern: red}, {pattern: green}]\n",
     );
     assert_eq!(matched(&swapped, "Paint red green blue.\n")?, ["red green"]);
@@ -158,7 +161,7 @@ fn the_earlier_of_two_overlapping_matches_stays() -> TestResult {
 #[test]
 fn matches_of_one_list_overlap_as_they_do_without_forms() -> TestResult {
     let tokens =
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "extends: sequence\nmessage: \"'%s'.\"\ntokens: [{pattern: red}, {pattern: red}]\n";
     let one_form = forms("  - tokens: [{pattern: red}, {pattern: red}]\n");
     let source = "Paint red red red red.\n";
@@ -169,32 +172,29 @@ fn matches_of_one_list_overlap_as_they_do_without_forms() -> TestResult {
 
 #[test]
 fn a_rule_holds_tokens_or_forms_not_both() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let both = "extends: sequence\nmessage: m\ntokens: [{pattern: red}]\nforms:\n  - tokens: [{pattern: green}]\n";
     let message = refusal(both)?;
-    assert!(
-        message.contains("`tokens` and `forms` are both set"),
-        "{message}"
-    );
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let neither = refusal("extends: sequence\nmessage: m\n")?;
-    assert!(neither.contains("no `tokens` or `forms`"), "{neither}");
+    insta::assert_snapshot!(message, @"Team/Words.yml: forms: rule `Team.Words`: `tokens` and `forms` are both set: write one list as `tokens`, or each list as a form under `forms`");
+    insta::assert_snapshot!(neither, @"Team/Words.yml: tokens: rule `Team.Words`: no `tokens` or `forms` to match: write a list of tokens, or a list of forms that each hold `tokens`");
     Ok(())
 }
 
 #[test]
 fn a_fault_in_a_form_names_the_form() -> TestResult {
     let empty = refusal(&forms(
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "  - tokens: [{pattern: red}]\n  - tokens: [{negate: true, pattern: green}]\n",
     ))?;
-    assert!(empty.contains("forms[1].tokens"), "{empty}");
     let bad = refusal(&forms(
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "  - tokens: [{pattern: red}]\n  - tokens: [{pattern: green}, {pattern: '('}]\n",
     ))?;
-    assert!(bad.contains("forms[1].tokens[1].pattern"), "{bad}");
     let stray = refusal(&forms("  - pattern: red\n"))?;
-    assert!(stray.contains("pattern"), "{stray}");
+    insta::assert_snapshot!(empty, @"Team/Words.yml: forms[1].tokens: rule `Team.Words`: no token has a `pattern`, `tag` or `upos` without `negate`, so the rule would never match: add one");
+    insta::assert_snapshot!(bad, @"Team/Words.yml: forms[1].tokens[1].pattern: rule `Team.Words`: the pattern `(` does not compile: unclosed group");
+    insta::assert_snapshot!(stray, @"Team/Words.yml:4:5: unknown field `pattern`, expected one of tokens");
     Ok(())
 }

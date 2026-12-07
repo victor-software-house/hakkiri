@@ -34,6 +34,8 @@
 )]
 
 mod common;
+#[path = "common/fixture.rs"]
+mod fixture;
 
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -55,7 +57,7 @@ type Table = Vec<(String, Vec<String>)>;
 type Row = (String, usize, usize, usize, String, String, String, String);
 
 fn fixture() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/vale-spelling")
+    fixture::path("tests/fixtures/vale-spelling")
 }
 
 /// Copies `from` into `root` at `to`, dropping `.fixture` from each name.
@@ -216,15 +218,7 @@ fn the_pretty_output_names_the_rule_and_its_message() -> TestResult {
         &[],
     )?;
     assert_eq!(result.code, 1, "{}{}", result.out, result.err);
-    assert!(
-        result
-            .lines()
-            .iter()
-            .any(|line| line.contains("Vale.Spelling")
-                && line.contains("Did you really mean 'foxs'?")),
-        "{}",
-        result.out
-    );
+    insta::assert_snapshot!(result.lines().join("\n"));
     Ok(())
 }
 
@@ -258,7 +252,7 @@ fn each_package_adds_its_dictionaries_and_word_lists() -> TestResult {
     let root = project(&suite, "packages")?;
     root.file(
         ".config/both.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "packages:\n  - path: lists\n  - path: dicts\nfiles:\n  \"text/*.md\":\n    styles: [Vale]\n    Vale.Repetition: off\n",
     );
     let words = misspelt(&root, ".config/both.yaml", "text/prose.md")?;
@@ -275,7 +269,7 @@ fn a_project_with_no_package_uses_the_built_in_dictionary_alone() -> TestResult 
     let root = project(&suite, "none")?;
     root.file(
         ".config/none.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "files:\n  \"text/*.md\":\n    styles: [Vale]\n    Vale.Repetition: off\n",
     );
     let words = misspelt(&root, ".config/none.yaml", "text/prose.md")?;
@@ -295,7 +289,7 @@ fn a_dictionary_no_package_holds_is_an_error_on_the_line_of_the_parameter() -> T
     let root = project(&suite, "fault")?;
     root.file(
         ".config/fault.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "packages:\n  - path: dicts\nfiles:\n  \"text/*.md\":\n    styles: [Vale]\n    params:\n      Vale.Spelling:\n        dictionaries: nope\n",
     );
     let result = run(
@@ -318,15 +312,15 @@ fn stray_dictionary<'a>(suite: &'a Suite, name: &str, styles: &str) -> Root<'a> 
     let root = suite.scenario(name);
     root.file(
         "pack/Team/Bad.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "extends: existence\nmessage: \"Avoid '%s'.\"\nlevel: warning\ntokens: [blorft]\n",
     );
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     root.file("pack/config/dictionaries/stray.dic", "1\nblorft\n");
     root.file("text/plain.md", "A short plain line.\n");
     root.file(
         ".config/stray.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         format!("packages:\n  - path: pack\nfiles:\n  \"text/*.md\":\n    styles: [{styles}]\n"),
     );
     root
@@ -371,14 +365,14 @@ fn a_word_list_link_that_reaches_outside_the_package_is_refused() -> TestResult 
     root.file("outside/words.txt", "xyz\n");
     root.file(
         "pack/Team/Bad.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "extends: existence\nmessage: \"Avoid '%s'.\"\nlevel: warning\ntokens: [blorft]\n",
     );
     root.file("pack/config/ignore/own.txt", "foxs\n");
     root.file("text/plain.md", "A short plain line.\n");
     root.file(
         ".config/link.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "packages:\n  - path: pack\nfiles:\n  \"text/*.md\":\n    styles: [Vale]\n",
     );
     symlink(

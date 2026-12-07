@@ -20,6 +20,8 @@ ignores:
   - "**/benches/**"
   - "**/examples/**"
   - "data/splitter/SOURCES.md"
+  - "tests/fixtures/**"
+  - "crates/*/tests/fixtures/**"
 rule:
   all:
     - kind: macro_invocation

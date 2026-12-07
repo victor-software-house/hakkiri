@@ -18,7 +18,7 @@ use crate::words::words;
 
 /// The familiar words of the Dale-Chall list, one per line.
 const EASY: &str =
-    // ast-grep-ignore: include-parent-path (TODO(`HKR-081`))
+    // ast-grep-ignore: include-parent-path (TODO(HKR-081))
     include_str!("../data/readability/easy-words.txt");
 
 static EASY_WORDS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| EASY.lines().collect());
@@ -257,7 +257,7 @@ impl Counts {
         let mut counts = Self::default();
         let mut seen = HashSet::new();
         let mut offset = 0;
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         for paragraph in text.split("\n\n") {
             let end = offset + paragraph.len();
             let first = code.partition_point(|range| range.end <= offset);
@@ -421,7 +421,7 @@ pub fn quoted_words(text: &str) -> usize {
         let Some(closer) = closer(opening) else { break };
         let stop = text
             .get(at..)
-            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
             .and_then(|rest| rest.find("\n\n"))
             .map_or(text.len(), |gap| at + gap);
         let end = text

@@ -6,6 +6,10 @@
 //! its children. Rules select text by scope, and alerts point back into the
 //! file through the spans.
 
+mod assets;
+#[cfg(test)]
+mod fixture;
+
 pub mod alert;
 mod capitalization;
 mod case;

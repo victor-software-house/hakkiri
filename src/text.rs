@@ -317,11 +317,8 @@ impl Text {
         if size == 1 || self.code.is_empty() {
             return Cow::Borrowed(&self.content);
         }
-        let reading = if size == 0 {
-            "*".to_owned()
-        } else {
-            vec!["x"; usize::from(size)].join(" ")
-        };
+        let reading =
+            if size == 0 { "*".to_owned() } else { vec!["x"; usize::from(size)].join(" ") };
         let mut sized = String::with_capacity(self.content.len() + self.code.len() * reading.len());
         let mut cursor = 0;
         for code in &self.code {
@@ -339,11 +336,7 @@ impl Text {
         if size == 1 {
             return self.code.clone();
         }
-        let reading = if size == 0 {
-            1
-        } else {
-            usize::from(size) * 2 - 1
-        };
+        let reading = if size == 0 { 1 } else { usize::from(size) * 2 - 1 };
         let mut at = 0;
         let mut previous = 0;
         let mut ranges = Vec::with_capacity(self.code.len());

@@ -1,0 +1,27 @@
+---
+source: tests/vale_spelling.rs
+expression: "result.lines().join(\"\\n\")"
+---
+text/prose.md:1:19: error Vale.Spelling: Did you really mean 'Headng'?
+text/prose.md:3:4: error Vale.Spelling: Did you really mean 'blorft'?
+text/prose.md:3:20: error Vale.Spelling: Did you really mean 'teh'?
+text/prose.md:3:36: error Vale.Spelling: Did you really mean 'foxs'?
+text/prose.md:4:7: error Vale.Spelling: Use 'GitHub' instead of 'github'.
+text/prose.md:4:15: error Vale.Spelling: Use 'JavaScript' instead of 'javascript'.
+text/prose.md:4:30: error Vale.Spelling: Use 'JSON' instead of 'json'.
+text/prose.md:4:50: error Vale.Spelling: Did you really mean 'vSphere'?
+text/prose.md:5:29: error Vale.Spelling: Did you really mean 'blorft'?
+text/prose.md:6:44: error Vale.Spelling: Did you really mean 'blorft's'?
+text/prose.md:7:3: error Vale.Spelling: Did you really mean 'blorft'?
+text/prose.md:7:10: error Vale.Spelling: Did you really mean 'blorft'?
+text/prose.md:7:17: error Vale.Spelling: Did you really mean 'blorft'?
+text/prose.md:7:63: error Vale.Spelling: Did you really mean 'blorft'?
+text/prose.md:8:1: error Vale.Spelling: Did you really mean 'hakkiri'?
+text/prose.md:8:13: error Vale.Spelling: Did you really mean 'Hakkiri'?
+text/prose.md:8:54: error Vale.Spelling: Did you really mean 'xyz'?
+text/prose.md:10:15: error Vale.Spelling: Did you really mean 'blorft'?
+text/prose.md:11:22: error Vale.Spelling: Did you really mean 'teh'?
+text/prose.md:13:12: error Vale.Spelling: Did you really mean 'blorft'?
+text/prose.md:15:8: error Vale.Spelling: Did you really mean 'blorft'?
+text/prose.md:17:8: error Vale.Spelling: Did you really mean 'teh'?
+22 alerts in 1 file

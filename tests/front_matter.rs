@@ -18,6 +18,8 @@
 )]
 
 mod common;
+#[path = "common/fixture.rs"]
+mod fixture;
 
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -35,7 +37,7 @@ type TestResult = Result<(), Box<dyn Error>>;
 type Row = (String, usize, usize, usize, String, String, String, String);
 
 fn fixture() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/front-matter")
+    fixture::path("tests/fixtures/front-matter")
 }
 
 /// Copies `from` into `root` at `to`, dropping `.fixture` from each name.
@@ -74,11 +76,7 @@ fn vale_rows(name: &str) -> Result<BTreeSet<Row>, Box<dyn Error>> {
         };
         if config == name {
             let matched = matched.replace("\\n", "\n");
-            let last = if matched.contains('\n') {
-                0
-            } else {
-                last.parse()?
-            };
+            let last = if matched.contains('\n') { 0 } else { last.parse()? };
             rows.insert((
                 file.to_owned(),
                 line.parse()?,
@@ -107,11 +105,7 @@ fn rows_of(out: &str) -> Result<BTreeSet<Row>, Box<dyn Error>> {
                 .unwrap_or_default()
         };
         let matched = text("match");
-        let last = if matched.contains('\n') {
-            0
-        } else {
-            number("end_column")
-        };
+        let last = if matched.contains('\n') { 0 } else { number("end_column") };
         rows.insert((
             text("path"),
             number("line"),

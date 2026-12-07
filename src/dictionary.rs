@@ -39,12 +39,12 @@ use crate::case::{lower_str, upper_str};
 
 /// The English affix file that ships in the binary.
 const ENGLISH_AFF: &str =
-    // ast-grep-ignore: include-parent-path (TODO(`HKR-081`))
+    // ast-grep-ignore: include-parent-path (TODO(HKR-081))
     include_str!("../data/dictionary/en_US-web.aff");
 
 /// The English dictionary that ships in the binary.
 const ENGLISH_DIC: &str =
-    // ast-grep-ignore: include-parent-path (TODO(`HKR-081`))
+    // ast-grep-ignore: include-parent-path (TODO(HKR-081))
     include_str!("../data/dictionary/en_US-web.dic");
 
 /// The parsed English dictionary, read once per process.
@@ -179,16 +179,19 @@ fn split_entry(entry: &str) -> (String, Option<String>) {
     const ESCAPED: &str = "\u{ffff}";
     let entry = entry.replace("\\/", ESCAPED);
     let first = entry.chars().next().map_or(0, char::len_utf8);
-    match entry.get(first..).and_then(|tail| tail.find('/')) {
-        Some(at) => {
-            let (word, flags) = entry.split_at(first + at);
-            (
-                word.replace(ESCAPED, "/"),
-                Some(flags.get(1..).unwrap_or_default().replace(ESCAPED, "/")),
-            )
-        }
-        None => (entry.replace(ESCAPED, "/"), None),
-    }
+    entry
+        .get(first..)
+        .and_then(|tail| tail.find('/'))
+        .map_or_else(
+            || (entry.replace(ESCAPED, "/"), None),
+            |at| {
+                let (word, flags) = entry.split_at(first + at);
+                (
+                    word.replace(ESCAPED, "/"),
+                    Some(flags.get(1..).unwrap_or_default().replace(ESCAPED, "/")),
+                )
+            },
+        )
 }
 
 /// Whether a field of a `.dic` line is morphology, such as `po:noun`.

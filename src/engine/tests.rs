@@ -18,14 +18,14 @@ fn rule(name: &str, scope: &str) -> Result<Rule, Box<dyn error::Error>> {
     Ok(Rule::from_text(
         &format!("Team.{name}"),
         &format!("Team/{name}.yml"),
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         &format!("extends: existence\nmessage: \"%s\"\nscope: {scope}\ntokens: [{name}]\n"),
     )?)
 }
 
 #[test]
 fn rules_that_read_one_scope_select_it_once() -> Result<(), Box<dyn error::Error>> {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let source = "One needle here. A second sentence.\n\nA paragraph.\n";
     let tree = parse(Language::Markdown, source)?;
     let rules = [

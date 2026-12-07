@@ -118,11 +118,7 @@ fn find(
     inert: &dyn Fn(&str) -> bool,
     keep: &dyn Fn(&Path) -> bool,
 ) -> (Vec<PathBuf>, Vec<Failure>) {
-    let roots = if paths.is_empty() {
-        vec![PathBuf::from(".")]
-    } else {
-        paths.to_vec()
-    };
+    let roots = if paths.is_empty() { vec![PathBuf::from(".")] } else { paths.to_vec() };
     let mut found = Vec::new();
     let mut failures = Vec::new();
     for root in roots {

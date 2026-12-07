@@ -9,9 +9,8 @@
 )]
 
 use std::error::Error;
-use std::path::PathBuf;
-use std::{env, fs, process};
 
+use ctl_core::fixture::Suite;
 use ctl_core::indoc;
 use hakkiri::rule::{Check, Level, LoadError, Rule, load_style};
 
@@ -32,36 +31,18 @@ fn refused(text: &str) -> Result<(String, Option<usize>, String), Box<dyn Error>
     Ok((problem.field.clone(), problem.line, error.to_string()))
 }
 
-/// A style folder in the temporary directory, removed when it drops.
-struct Folder(PathBuf);
-
-impl Folder {
-    fn new(name: &str) -> Result<Self, Box<dyn Error>> {
-        let path = env::temp_dir().join(format!("hakkiri-{}-{name}", process::id()));
-        fs::create_dir_all(path.join("Team"))?;
-        Ok(Self(path.join("Team")))
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        if let Some(parent) = self.0.parent() {
-            fs::remove_dir_all(parent).ok();
-        }
-    }
-}
-
 #[test]
 fn a_folder_with_a_rule_and_a_readme() -> TestResult {
-    let folder = Folder::new("readme")?;
-    fs::write(
-        folder.0.join("Filler.yml"),
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    let suite = Suite::new("rules-readme");
+    let root = suite.scenario("readme");
+    root.file(
+        "Team/Filler.yml",
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "extends: existence\nmessage: \"'%s'\"\ntokens: [very]\n",
-    )?;
-    fs::write(folder.0.join("README.md"), "Notes on the style.\n")?;
-    fs::write(folder.0.join("Other.yaml"), "extends: grammar\n")?;
-    let rules = load_style(&folder.0)?;
+    );
+    root.file("Team/README.md", "Notes on the style.\n");
+    root.file("Team/Other.yaml", "extends: grammar\n");
+    let rules = load_style(&root.path().join("Team"))?;
     assert_eq!(rules.len(), 1);
     assert_eq!(rules[0].name, "Team.Filler");
     Ok(())
@@ -69,12 +50,21 @@ fn a_folder_with_a_rule_and_a_readme() -> TestResult {
 
 #[test]
 fn every_problem_of_a_folder_is_reported() -> TestResult {
-    let folder = Folder::new("problems")?;
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
-    fs::write(folder.0.join("A.yml"), "extends: existence\ntokens: [a]\n")?;
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
-    fs::write(folder.0.join("B.yml"), "extends: grammar\nmessage: m\n")?;
-    let error = load_style(&folder.0).err().ok_or("the folder loaded")?;
+    let suite = Suite::new("rules-problems");
+    let root = suite.scenario("problems");
+    root.file(
+        "Team/A.yml",
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
+        "extends: existence\ntokens: [a]\n",
+    );
+    root.file(
+        "Team/B.yml",
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
+        "extends: grammar\nmessage: m\n",
+    );
+    let error = load_style(&root.path().join("Team"))
+        .err()
+        .ok_or("the folder loaded")?;
     let files: Vec<_> = error.problems.iter().map(|p| p.file.as_str()).collect();
     assert_eq!(files.len(), 2);
     assert!(files[0].ends_with("A.yml"));
@@ -88,8 +78,7 @@ fn a_rule_with_no_message() -> TestResult {
         extends: existence
         tokens: [very]
     "})?;
-    assert!(message.contains("Team/Rule.yml"), "{message}");
-    assert!(message.contains("message"), "{message}");
+    insta::assert_snapshot!(message, @"Team/Rule.yml:2:1: missing field `message`");
     Ok(())
 }
 
@@ -108,8 +97,7 @@ fn a_check_type_vale_does_not_define() -> TestResult {
     "})?;
     assert_eq!(field, "extends");
     assert_eq!(line, Some(1));
-    assert!(message.contains("Team/Rule.yml"), "{message}");
-    assert!(message.contains("grammar"), "{message}");
+    insta::assert_snapshot!(message, @"Team/Rule.yml:1:10: extends: `grammar` is not a check type: use one of existence, substitution, occurrence, metric, consistency, conditional, repetition, readability, capitalization, sequence, spelling");
     Ok(())
 }
 
@@ -134,8 +122,7 @@ fn token_in_an_existence_rule() -> TestResult {
         message: m
         token: very
     "})?;
-    assert!(message.contains("Team/Rule.yml:3"), "{message}");
-    assert!(message.contains("token"), "{message}");
+    insta::assert_snapshot!(message, @"Team/Rule.yml:3:1: unknown field `token`, expected one of extends, message, level, scope, link, description, limit, action, matchcase, tests, raw, tokens, affix, exceptions, append, ignorecase, nonword, vocab");
     Ok(())
 }
 
@@ -200,7 +187,7 @@ fn each_level_loads() -> TestResult {
         ("error", Level::Error),
     ] {
         let rule = load(&format!(
-            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
             "extends: existence\nmessage: m\nlevel: {name}\ntokens: [a]\n"
         ))?;
         assert_eq!(rule.level, level);
@@ -231,9 +218,7 @@ fn an_unclosed_group() -> TestResult {
     "})
     .err()
     .ok_or("the rule loaded")?;
-    let message = error.to_string();
-    assert!(message.contains("Team.Rule"), "{message}");
-    assert!(message.contains("(unclosed"), "{message}");
+    insta::assert_snapshot!(error.to_string(), @"Team/Rule.yml: tokens: rule `Team.Rule`: the pattern `(unclosed` does not compile: unclosed group");
     Ok(())
 }
 
@@ -254,7 +239,7 @@ fn a_pattern_that_needs_lookaround_loads() -> TestResult {
 
 #[test]
 fn a_tab_in_the_indentation() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let error = load("extends: existence\nmessage: m\ntokens:\n  - a\n\t- b\n")
         .err()
         .ok_or("the rule loaded")?;
@@ -430,8 +415,6 @@ fn a_scope_hakkiri_does_not_define() -> TestResult {
     "})
     .err()
     .ok_or("the rule loaded")?;
-    let message = error.to_string();
-    assert!(message.contains("Team.Rule"), "{message}");
-    assert!(message.contains("chapter"), "{message}");
+    insta::assert_snapshot!(error.to_string(), @"Team/Rule.yml: scope: rule `Team.Rule`: `chapter` is not a scope hakkiri defines");
     Ok(())
 }

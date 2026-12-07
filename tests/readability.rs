@@ -5,9 +5,11 @@
     reason = "A test returns Result for `?` and fails through an assertion."
 )]
 
+#[path = "common/fixture.rs"]
+mod fixture;
+
 use std::error::Error;
 use std::fs;
-use std::path::PathBuf;
 
 use hakkiri::readability::{Counts, syllables};
 use hakkiri::splitter::Model;
@@ -16,9 +18,7 @@ type TestResult = Result<(), Box<dyn Error>>;
 
 /// Reads `tests/fixtures/readability/<name>`.
 fn read(name: &str) -> Result<String, Box<dyn Error>> {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/readability")
-        .join(name);
+    let path = fixture::path("tests/fixtures/readability").join(name);
     Ok(fs::read_to_string(path)?)
 }
 

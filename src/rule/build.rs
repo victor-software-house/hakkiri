@@ -87,16 +87,8 @@ impl Source<'_> {
 
 /// The text a flag-and-word template wraps its alternatives in.
 fn template(word: bool, ignorecase: bool, body: &str) -> String {
-    let wrapped = if word {
-        format!(r"(?m)\b(?:{body})\b")
-    } else {
-        format!("(?m)(?:{body})")
-    };
-    if ignorecase {
-        format!("(?i){wrapped}")
-    } else {
-        wrapped
-    }
+    let wrapped = if word { format!(r"(?m)\b(?:{body})\b") } else { format!("(?m)(?:{body})") };
+    if ignorecase { format!("(?i){wrapped}") } else { wrapped }
 }
 
 /// `pattern`, where each run of spaces between words also matches a line wrap.
@@ -158,11 +150,7 @@ fn literal_term(term: &str) -> bool {
 /// An exception as a pattern: a plain term has its periods escaped, and the
 /// space between its words matches a line wrap too.
 pub(crate) fn term_pattern(term: &str) -> String {
-    let term = if literal_term(term) {
-        term.replace('.', r"\.")
-    } else {
-        term.to_owned()
-    };
+    let term = if literal_term(term) { term.replace('.', r"\.") } else { term.to_owned() };
     wrap_runs(&term)
 }
 
@@ -255,16 +243,8 @@ fn tokens_pattern(
     let raw_text = raw.concat();
     let word = !nonword && !tokens.is_empty();
     let body = template(word, false, &parsed.join("|"));
-    let joined = if append {
-        format!("{body}{raw_text}")
-    } else {
-        format!("{raw_text}{body}")
-    };
-    let pattern = if ignorecase {
-        format!("(?i){joined}")
-    } else {
-        joined
-    };
+    let joined = if append { format!("{body}{raw_text}") } else { format!("{raw_text}{body}") };
+    let pattern = if ignorecase { format!("(?i){joined}") } else { joined };
     let parts: Vec<&str> = parsed
         .iter()
         .map(String::as_str)
@@ -352,11 +332,7 @@ fn substitution(
             }
             // The key as the main pattern reads it, spaces matching a line
             // wrap included, and held to the whole match.
-            let flags = if fields.ignorecase.value() {
-                "(?m)(?i)"
-            } else {
-                "(?m)"
-            };
+            let flags = if fields.ignorecase.value() { "(?m)(?i)" } else { "(?m)" };
             let key = format!(r"{flags}\A(?:{})\z", wrap_spaces(&swap.key));
             source.compile("swap", &key, &[&swap.key]).map(Some)
         })
@@ -498,11 +474,7 @@ fn conditional(source: &Source<'_>, fields: &ConditionalFields) -> Result<Condit
     }
     let ignorecase = fields.ignorecase.value();
     let compile = |field: &str, pattern: &str| {
-        let written = if ignorecase {
-            format!("(?i){pattern}")
-        } else {
-            pattern.to_owned()
-        };
+        let written = if ignorecase { format!("(?i){pattern}") } else { pattern.to_owned() };
         let compiled = source.compile(field, &written, &[pattern])?;
         if matches!(compiled.is_match(""), Ok(true)) {
             return Err(source.problem(
@@ -565,11 +537,7 @@ fn repetition(source: &Source<'_>, fields: &RepetitionFields) -> Result<Repetiti
         .filter(|token| !token.trim().is_empty())
         .collect();
     let group = format!("({})", tokens.join("|"));
-    let pattern = if fields.ignorecase.value() {
-        format!("(?i){group}")
-    } else {
-        group
-    };
+    let pattern = if fields.ignorecase.value() { format!("(?i){group}") } else { group };
     Ok(Repetition {
         pattern: source.compile("tokens", &pattern, &tokens)?,
         max: fields.max.value(),
@@ -641,11 +609,7 @@ fn kept_words(terms: &[String]) -> Vec<String> {
         .into_iter()
         .map(|term| {
             let pattern = term_pattern(term);
-            if pattern.starts_with("(?i)") {
-                pattern
-            } else {
-                format!("(?-i){pattern}")
-            }
+            if pattern.starts_with("(?i)") { pattern } else { format!("(?-i){pattern}") }
         })
         .collect()
 }
@@ -890,11 +854,7 @@ fn sequence_token(
             &[pattern],
         )?)
     };
-    let tag = if tag.is_empty() {
-        None
-    } else {
-        Some(source.compile(&at("tag"), &tag, &[])?)
-    };
+    let tag = if tag.is_empty() { None } else { Some(source.compile(&at("tag"), &tag, &[])?) };
     let required = word.is_some() || tag.is_some();
     Ok(Token {
         word,
@@ -992,11 +952,7 @@ fn sequence(source: &Source<'_>, fields: &SequenceFields) -> Result<Sequence, Lo
             ),
         ));
     }
-    let flag = if fields.ignorecase.value() {
-        "(?i)"
-    } else {
-        ""
-    };
+    let flag = if fields.ignorecase.value() { "(?i)" } else { "" };
     let forms = match (fields.tokens.is_empty(), fields.forms.is_empty()) {
         (false, false) => {
             return Err(source.problem(

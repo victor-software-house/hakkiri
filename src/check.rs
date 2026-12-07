@@ -306,10 +306,8 @@ fn in_form(
     let form = forms
         .entry(expected.to_owned())
         .or_insert_with(|| Pattern::new(&format!("^(?:{expected})$")).ok());
-    match form {
-        Some(form) => form.is_match(observed),
-        None => Ok(expected == observed),
-    }
+    form.as_mut()
+        .map_or_else(|| Ok(expected == observed), |form| form.is_match(observed))
 }
 
 /// Whether `text` starts with a capital letter.
@@ -420,11 +418,7 @@ fn run_metric(metric: &Metric, text: &Text, code_span_size: u8) -> Result<Vec<Hi
 /// The term a text of `conditional` stands for: the text, in lower case when
 /// the rule ignores case.
 fn term(conditional: &Conditional, text: &str) -> String {
-    if conditional.ignorecase {
-        text.to_lowercase()
-    } else {
-        text.to_owned()
-    }
+    if conditional.ignorecase { text.to_lowercase() } else { text.to_owned() }
 }
 
 /// Each match of `first` in `text` that the file has not defined, and no

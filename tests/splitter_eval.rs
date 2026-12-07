@@ -19,6 +19,9 @@
     reason = "A test loads its fixture with `?` and fails through an assertion."
 )]
 
+#[path = "common/fixture.rs"]
+mod fixture;
+
 use std::collections::HashSet;
 use std::error::Error;
 use std::fs;
@@ -82,9 +85,7 @@ impl Tally {
 }
 
 fn fixture_path(name: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/splitter")
-        .join(name)
+    fixture::path("tests/fixtures/splitter").join(name)
 }
 
 /// Reads `tests/fixtures/splitter/<set>.fixture`.

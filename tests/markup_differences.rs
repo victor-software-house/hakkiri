@@ -16,6 +16,8 @@
 )]
 
 mod common;
+#[path = "common/fixture.rs"]
+mod fixture;
 
 use std::error::Error;
 use std::fs;
@@ -31,7 +33,7 @@ type TestResult = Result<(), Box<dyn Error>>;
 type Spot = (String, usize, String, String);
 
 fn fixture() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/markup-differences")
+    fixture::path("tests/fixtures/markup-differences")
 }
 
 /// The file, the line, the rule and the matched text of each of Vale's alerts.

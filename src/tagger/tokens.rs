@@ -162,7 +162,7 @@ fn split(text: &str, span: Range<usize>, found: &mut Vec<Range<usize>>) {
         return;
     }
     let (mut from, mut to) = (span.start, span.end);
-    let mut contractions = Contractions::new(text, span.clone());
+    let mut contractions = Contractions::new(text, span);
     // Suffixes come off the end, so they are collected and appended in order.
     let mut suffixes: Vec<Range<usize>> = Vec::new();
     // Where the run of initials at the current `from` ends.

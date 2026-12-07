@@ -73,10 +73,10 @@ impl Formats {
         }
         let name = path.rsplit('/').next().unwrap_or(path);
         self.entries.iter().find_map(|(key, entry)| {
-            let hit = match &entry.glob {
-                Some(glob) => glob.is_match(path),
-                None => key == name,
-            };
+            let hit = entry
+                .glob
+                .as_ref()
+                .map_or_else(|| key == name, |glob| glob.is_match(path));
             hit.then_some(entry.language)
         })
     }

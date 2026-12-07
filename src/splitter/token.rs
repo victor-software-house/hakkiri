@@ -331,11 +331,7 @@ impl Token<'_> {
             return CODE.to_owned();
         }
         let lower = self.word.to_lowercase();
-        if is_number(&lower) {
-            NUMBER.to_owned()
-        } else {
-            lower
-        }
+        if is_number(&lower) { NUMBER.to_owned() } else { lower }
     }
 
     /// [`Token::kind`] without its final period.
@@ -350,11 +346,7 @@ impl Token<'_> {
     /// [`Token::kind_without_period`] when the token ends a sentence, and
     /// [`Token::kind`] when it does not.
     pub(super) fn kind_without_sentence_period(&self, sentence_break: bool) -> String {
-        if sentence_break {
-            self.kind_without_period()
-        } else {
-            self.kind()
-        }
+        if sentence_break { self.kind_without_period() } else { self.kind() }
     }
 
     /// Whether the token numbers a list item: digits and periods with a final
@@ -388,15 +380,13 @@ impl Token<'_> {
         let mut annotation = Annotation::default();
         match self.mark {
             Mark::None => {}
-            Mark::Strong => annotation.sentence_break = true,
             Mark::Ellipsis => annotation.ellipsis = true,
-            Mark::Period => {
-                if self.word != "." && !self.code && is_abbreviation(self.word, abbreviations) {
-                    annotation.abbreviation = true;
-                } else {
-                    annotation.sentence_break = true;
-                }
+            Mark::Period
+                if self.word != "." && !self.code && is_abbreviation(self.word, abbreviations) =>
+            {
+                annotation.abbreviation = true;
             }
+            Mark::Strong | Mark::Period => annotation.sentence_break = true,
         }
         annotation
     }
@@ -474,7 +464,7 @@ mod tests {
 
     #[test]
     fn counts_line_and_paragraph_starts() {
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         let found = tokens("one\ntwo\n\nthree four", &[]);
         let gaps: Vec<_> = found.iter().map(|token| token.gap).collect();
         assert_eq!(

@@ -15,9 +15,11 @@
     reason = "A test returns Result for `?` and fails through an assertion."
 )]
 
+#[path = "common/fixture.rs"]
+mod fixture;
+
 use std::error::Error;
 use std::fs;
-use std::path::PathBuf;
 
 use hakkiri::engine::lint;
 use hakkiri::rule::Rule;
@@ -32,7 +34,7 @@ fn value_rule(name: &str, formula: &str) -> Result<Rule, Box<dyn Error>> {
         name,
         "Metrics/Value.yml",
         &format!(
-            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
             "extends: metric\nmessage: \"%s\"\nformula: {formula}\ncondition: '> -1000000000'\n"
         ),
     )?)
@@ -63,7 +65,7 @@ fn measure(source: &str) -> Result<[f64; 4], Box<dyn Error>> {
 
 #[test]
 fn flesch_kincaid_matches_vale() -> TestResult {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fk-parity");
+    let root = fixture::path("tests/fixtures/fk-parity");
     let table = fs::read_to_string(root.join("vale-fk.tsv"))?;
     let mut compared = 0;
     let mut differing = Vec::new();
@@ -148,7 +150,7 @@ fn rust_words(source: &str) -> Result<Option<f64>, Box<dyn Error>> {
 
 #[test]
 fn a_rust_input_vale_cannot_measure_is_measured_by_its_comments() -> TestResult {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fk-parity");
+    let root = fixture::path("tests/fixtures/fk-parity");
     let table = fs::read_to_string(root.join("vale-fk.tsv"))?;
     let mut rows: Vec<&str> = table
         .lines()

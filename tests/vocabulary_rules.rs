@@ -28,6 +28,8 @@
 )]
 
 mod common;
+#[path = "common/fixture.rs"]
+mod fixture;
 
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -50,7 +52,7 @@ const CONFIGS: [&str; 9] = [
 type Row = (String, usize, usize, usize, String, String, String, String);
 
 fn fixture() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/vocabulary-rules")
+    fixture::path("tests/fixtures/vocabulary-rules")
 }
 
 /// Copies `from` into `root` at `to`, dropping `.fixture` from each name.
@@ -263,7 +265,7 @@ fn the_style_vale_holds_the_repetition_rule_when_no_vocabulary_holds_a_term() ->
         &suite,
         "none",
         &[("config/vocabularies/Team/accept.txt", "# nothing\n")],
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "packages:\n  - path: styles\nvocab: [Team]\nfiles:\n  '*.md': {styles: [Vale]}\n",
         "Fine, fine and the the.\n",
     );
@@ -286,7 +288,7 @@ fn a_level_for_a_rule_no_term_builds_is_an_error() -> TestResult {
         &suite,
         "level",
         ACCEPT_ONLY,
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "packages:\n  - path: styles\nvocab: [Team]\nfiles:\n  '*.md': {Vale.Avoid: warning}\n",
         "Fine.\n",
     );
@@ -311,33 +313,25 @@ fn a_package_style_named_vale_is_skipped_with_a_warning() -> TestResult {
         &[
             (
                 "Acme/Own.yml",
-                // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+                // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
                 "extends: existence\nmessage: \"x '%s'\"\nlevel: error\ntokens: [x]\n",
             ),
             (
                 "Vale/Own.yml",
-                // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+                // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
                 "extends: existence\nmessage: \"y '%s'\"\nlevel: error\ntokens: [y]\n",
             ),
         ],
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Acme, Vale]}\n",
         "Here x and y.\n",
     );
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 1, "{}{}", result.out, result.err);
-    assert!(result.out.contains("Acme.Own"), "{}", result.out);
-    assert!(!result.out.contains("Vale.Own"), "{}", result.out);
-    let warnings: Vec<&str> = result
-        .err
-        .lines()
-        .filter(|line| line.starts_with("warning "))
-        .collect();
-    assert_eq!(warnings.len(), 1, "{}", result.err);
-    assert!(
-        warnings[0].contains("`styles/Vale` is skipped: the built-in style `Vale` wins"),
-        "{}",
-        result.err
-    );
+    insta::assert_snapshot!(result.out.trim(), @"
+    a.md:1:6: error Acme.Own: x 'x'
+    1 alert in 1 file
+    ");
+    insta::assert_snapshot!(result.err.trim(), @"warning .config/hakkiri.yaml:2: path: `styles/Vale` is skipped: the built-in style `Vale` wins");
     Ok(())
 }

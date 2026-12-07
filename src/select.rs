@@ -435,11 +435,7 @@ fn children<'t>(
         .rev()
         .map(move |(index, child)| Step {
             node: child,
-            chain: if (container || index == 0) && opens(node, child) {
-                chain
-            } else {
-                None
-            },
+            chain: if (container || index == 0) && opens(node, child) { chain } else { None },
             parent: Some(node.scope),
             language,
         })
@@ -535,11 +531,8 @@ pub fn select(
             let segments = segments(node);
             let reads = readings(node);
             let text_for = |blank: &[Inline]| {
-                let replacements = if node.scope == Scope::Raw {
-                    Vec::new()
-                } else {
-                    replacements(node, blank)
-                };
+                let replacements =
+                    if node.scope == Scope::Raw { Vec::new() } else { replacements(node, blank) };
                 Text::build(
                     source,
                     &Parts {

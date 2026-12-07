@@ -53,7 +53,7 @@ enum Node {
     /// A number. The text of the file stores how it was written.
     Number,
     List,
-    Map(Vec<(String, Node)>),
+    Map(Vec<(String, Self)>),
 }
 
 impl<'de> Deserialize<'de> for Node {
@@ -75,8 +75,8 @@ impl<'de> Visitor<'de> for NodeVisitor {
         Ok(Node::Null)
     }
 
-    fn visit_bool<E: de::Error>(self, value: bool) -> Result<Node, E> {
-        Ok(Node::Bool(value))
+    fn visit_bool<E: de::Error>(self, v: bool) -> Result<Node, E> {
+        Ok(Node::Bool(v))
     }
 
     fn visit_i64<E: de::Error>(self, _: i64) -> Result<Node, E> {
@@ -91,8 +91,8 @@ impl<'de> Visitor<'de> for NodeVisitor {
         Ok(Node::Number)
     }
 
-    fn visit_str<E: de::Error>(self, value: &str) -> Result<Node, E> {
-        Ok(Node::Text(value.to_owned()))
+    fn visit_str<E: de::Error>(self, v: &str) -> Result<Node, E> {
+        Ok(Node::Text(v.to_owned()))
     }
 
     fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Node, A::Error> {
@@ -166,11 +166,7 @@ pub(super) fn read(
             }
         }
     }
-    if reading.problems.is_empty() {
-        Ok(lists)
-    } else {
-        Err(reading.problems)
-    }
+    if reading.problems.is_empty() { Ok(lists) } else { Err(reading.problems) }
 }
 
 /// The input and the problems found in it so far.

@@ -22,20 +22,10 @@ decid = "decid"
 [files]
 extend-exclude = [
   "*.lock",
-  "tests/fixtures/readability/syllables.tsv",
+  "tests/fixtures/**",
+  "crates/*/tests/fixtures/**",
+  "tests/snapshots/vale_spelling__*.snap",
   "data/dictionary/en_US-web.aff",
   "data/dictionary/en_US-web.dic",
-  "tests/fixtures/dictionary/vale.tsv",
-  "tests/fixtures/capitalization/vale.tsv",
-  "tests/fixtures/spelling-parity",
-  "tests/fixtures/vale-spelling",
-  "tests/fixtures/vale-styles",
-  "tests/fixtures/vocabularies",
-  "tests/fixtures/vocabulary-rules",
-  "tests/fixtures/yaml-vocabularies",
-  "tests/fixtures/ignores",
-  "tests/fixtures/comment-controls",
-  "tests/fixtures/markdown-corpus",
-  "tests/fixtures/tagger/treebank.tsv",
   "data/entities/html5.tsv",
 ]

@@ -24,6 +24,9 @@
     reason = "A test returns Result for `?` and fails through an assertion."
 )]
 
+#[path = "common/fixture.rs"]
+mod fixture;
+
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::path::{Path, PathBuf};
@@ -73,7 +76,7 @@ fn files_in(dir: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
 /// Compares the alerts of the style `style` on the inputs of `root` with
 /// Vale's.
 fn compare(style: &str, root: &str) -> TestResult {
-    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let fixtures = fixture::path("tests/fixtures");
     let root = fixtures.join(root);
     let mut vale: BTreeSet<Row> = BTreeSet::new();
     for line in fs::read_to_string(root.join("vale.tsv"))?.lines() {
@@ -121,7 +124,7 @@ fn compare(style: &str, root: &str) -> TestResult {
         .collect();
     assert!(
         found == listed,
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "the differences from Vale changed; the list now reads:\n{}",
         found.join("\n")
     );

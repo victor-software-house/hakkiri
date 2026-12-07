@@ -40,11 +40,16 @@ jobs:
       contents: read
       id-token: write
       pull-requests: read
-    uses: victor-software-house/actions/.github/workflows/rust-ci.yml@25b3b3835d5dd29be9c32049ffac77fc6b9d4949 # main, 2026-12-03
+    uses: victor-software-house/actions/.github/workflows/rust-ci.yml@27b77611aec03e547c2bc1582faa5df2c07ebcd9 # main, 2026-12-05
     with:
-      mise-version: 2026.11.16
+      mise-version: 2026.12.4
       advisories: true
       semver: false
+      coverage: true
+      coverage-min-lines: "80"
+      coverage-min-regions: "75"
+      coverage-min-diff: "85"
+      coverage-generated-paths: '["data/splitter/SOURCES.md"]'
       timeout-minutes: 8
       verify-tasks: >-
         [{"name": "Lint", "task": "verify:lint"}, {"name": "Features", "task": "verify:features"},

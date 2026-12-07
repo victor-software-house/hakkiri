@@ -643,11 +643,7 @@ impl Stripped {
             .map(|line| {
                 let end = start + line.len();
                 let first = at(start);
-                let last = if line.is_empty() {
-                    first
-                } else {
-                    at(end - 1) + 1
-                };
+                let last = if line.is_empty() { first } else { at(end - 1) + 1 };
                 start = end + 1;
                 first..last
             })

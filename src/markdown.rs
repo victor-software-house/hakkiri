@@ -1096,11 +1096,7 @@ impl Builder<'_> {
             | Scope::CommentDocBlock => self.lines_of(&span, &cuts),
         };
         let inline_html = Self::reads_inline_html(scope);
-        let flushes = if inline_html {
-            html::flush_tags(self.source, &tags)
-        } else {
-            Vec::new()
-        };
+        let flushes = if inline_html { html::flush_tags(self.source, &tags) } else { Vec::new() };
         let reads = if inline_html {
             let (kept, reads) = html::inline_reads(self.source, span.start, segments, &tags);
             segments = kept;
@@ -1189,11 +1185,7 @@ impl Builder<'_> {
                 if text.starts_with('[') || matches!(node, Mdast::Strong(_)) {
                     let cuts = Self::wrapper(node, &span);
                     let address = self.is_address(node, text, false);
-                    let up = if address {
-                        vec![span.clone()]
-                    } else {
-                        cuts.clone()
-                    };
+                    let up = if address { vec![span.clone()] } else { cuts.clone() };
                     return Markup {
                         span,
                         own: cuts,
@@ -1201,11 +1193,7 @@ impl Builder<'_> {
                     };
                 }
                 let angle = text.starts_with('<') && text.ends_with('>') && text.len() >= 2;
-                let inner = if angle {
-                    span.start + 1..span.end - 1
-                } else {
-                    span.clone()
-                };
+                let inner = if angle { span.start + 1..span.end - 1 } else { span.clone() };
                 if self.is_address(node, text, angle) {
                     return Markup {
                         span: inner,
@@ -1335,11 +1323,7 @@ impl Builder<'_> {
                 Some([Mdast::Text(shown)]) if shown.value == destination
             );
         }
-        let shown = if angle {
-            text.get(1..text.len() - 1).unwrap_or_default()
-        } else {
-            text
-        };
+        let shown = if angle { text.get(1..text.len() - 1).unwrap_or_default() } else { text };
         shown == destination
             && (angle || shown.starts_with("http://") || shown.starts_with("https://"))
     }
@@ -1392,11 +1376,7 @@ impl Builder<'_> {
             && content.starts_with(padding)
             && content.ends_with(padding)
             && !content.chars().all(padding);
-        if padded {
-            start + 1..end - 1
-        } else {
-            start..end
-        }
+        if padded { start + 1..end - 1 } else { start..end }
     }
 
     /// The lines of `span` that no cut covers, one range each.
@@ -1518,11 +1498,8 @@ impl Builder<'_> {
         for (index, line) in text.split('\n').enumerate() {
             let start = part.start + offset;
             offset += line.len() + 1;
-            let line = if index + 1 < count {
-                line.strip_suffix('\r').unwrap_or(line)
-            } else {
-                line
-            };
+            let line =
+                if index + 1 < count { line.strip_suffix('\r').unwrap_or(line) } else { line };
             let opening = if index == 0 { 0 } else { opening_length(line) };
             lines.push(start + opening..start + line.len());
         }
@@ -1843,11 +1820,7 @@ fn trimmed_address(matched: &str) -> usize {
                 .take_while(|c| c.is_ascii_alphanumeric())
                 .count();
             let amp = end - 2 - letters;
-            if letters > 0 && head.get(amp) == Some(&b'&') {
-                amp
-            } else {
-                end
-            }
+            if letters > 0 && head.get(amp) == Some(&b'&') { amp } else { end }
         }
         _ => end,
     }

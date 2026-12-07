@@ -9,56 +9,59 @@
 )]
 
 mod common;
+#[path = "common/fixture.rs"]
+mod fixture;
+mod test_support;
 
 use std::error::Error;
 use std::fs;
 use std::os::unix::fs::symlink;
-use std::path::Path;
 
 use common::{binary, run};
 use ctl_core::fixture::{Root, Suite};
+use ctl_core::indoc;
 use serde_json::Value;
 
 type TestResult = Result<(), Box<dyn Error>>;
 
 /// A rule that warns on `very`, with two cases.
-const FILLER: &str = "\
-extends: existence
-message: \"Remove '%s'.\"
-level: warning
-tokens: [very]
-tests:
-  - name: flags very
-    input: This is very good.
-    want: \"1:9:Team.Filler:Remove 'very'.\"
-  - name: a clean line
-    input: It works.
-    want: ''
-";
+const FILLER: &str = indoc! {"
+    extends: existence
+    message: \"Remove '%s'.\"
+    level: warning
+    tokens: [very]
+    tests:
+      - name: flags very
+        input: This is very good.
+        want: \"1:9:Team.Filler:Remove 'very'.\"
+      - name: a clean line
+        input: It works.
+        want: ''
+"};
 
 /// A rule that warns on `perhaps`, with no case.
 const HEDGE: &str =
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     "extends: existence\nmessage: \"Be direct: '%s'.\"\nlevel: warning\ntokens: [perhaps]\n";
 
 /// A project config with `*.md` under the style `Team`.
-const CONFIG: &str = "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Team]}\n"; // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+const CONFIG: &str = "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Team]}\n"; // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
 
 /// A project config that turns `Team.Filler` off for `*.md`.
 const CONFIG_OFF: &str =
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     "packages:\n  - path: styles\nfiles:\n  '*.md': {styles: [Team], Team.Filler: off}\n";
 
 /// A project config that hides the text between `BEGIN` and `END` from `*.md`.
-const CONFIG_IGNORING: &str = "\
-packages:
-  - path: styles
-files:
-  '*.md':
-    styles: [Team]
-    block_ignores:
-      - \"(?s)BEGIN(.*?)END\"
-";
+const CONFIG_IGNORING: &str = indoc! {"
+    packages:
+      - path: styles
+    files:
+      '*.md':
+        styles: [Team]
+        block_ignores:
+          - \"(?s)BEGIN(.*?)END\"
+"};
 
 /// A project whose style `Team` has a rule with two cases.
 fn styled<'a>(suite: &'a Suite, name: &str) -> Root<'a> {
@@ -73,20 +76,20 @@ fn a_rule_and_a_test_file_run_five_cases() -> TestResult {
     let root = styled(&suite, "five");
     root.file(
         "test/package.test.yml",
-        "\
-- name: one
-  rule: ../styles/Team/Filler.yml
-  input: A very good day.
-  contains: Team.Filler
-- name: two
-  rule: ../styles/Team/Filler.yml
-  input: A good day.
-  absent: Team.Filler
-- name: three
-  rule: ../styles/Team/Filler.yml
-  input: A good day.
-  want: ''
-",
+        indoc! {"
+            - name: one
+              rule: ../styles/Team/Filler.yml
+              input: A very good day.
+              contains: Team.Filler
+            - name: two
+              rule: ../styles/Team/Filler.yml
+              input: A good day.
+              absent: Team.Filler
+            - name: three
+              rule: ../styles/Team/Filler.yml
+              input: A good day.
+              want: ''
+        "},
     );
     let result = run(root.path(), &["test"], &[])?;
     assert_eq!(result.code, 0, "{}{}", result.out, result.err);
@@ -98,11 +101,11 @@ fn a_rule_and_a_test_file_run_five_cases() -> TestResult {
 fn yaml_that_is_not_a_rule_is_not_read() -> TestResult {
     let suite = Suite::new("test-foreign");
     let root = styled(&suite, "foreign");
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     root.file(".github/ci.yml", "name: ci\non: push\n");
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     root.file("ci.yml", "name: ci\non: push\n");
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     root.file("eslint.yml", "extends: standard\nrules: {}\n");
     let result = run(root.path(), &["test"], &[])?;
     assert_eq!(result.code, 0, "{}{}", result.out, result.err);
@@ -127,7 +130,7 @@ fn a_case_that_asserts_nothing_does_not_run() -> TestResult {
     let root = styled(&suite, "nothing");
     root.file(
         "bad.test.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- name: nothing\n  rule: styles/Team/Filler.yml\n  input: A very day.\n",
     );
     let result = run(root.path(), &["test"], &[])?;
@@ -149,27 +152,21 @@ fn a_duplicate_name_and_an_unknown_field_are_refused() -> TestResult {
     let root = styled(&suite, "refused");
     root.file(
         "twice.test.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- {name: same, rule: styles/Team/Filler.yml, want: ''}\n- {name: same, rule: styles/Team/Filler.yml, want: ''}\n",
     );
     root.file(
         "view.test.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- name: view\n  view: Titles\n  rule: styles/Team/Filler.yml\n  want: ''\n",
     );
     let result = run(root.path(), &["test"], &[])?;
     assert_eq!(result.code, 2);
-    assert!(
-        result.out.contains("twice.test.yml: ")
-            && result.out.contains("`same` is used by two cases"),
-        "{}",
-        result.out
-    );
-    assert!(
-        result.out.contains("view.test.yml: ") && result.out.contains("unknown field `view`"),
-        "{}",
-        result.out
-    );
+    insta::assert_snapshot!(result.out.trim(), @"
+    failed twice.test.yml: twice.test.yml:1:3: [0]: the name `same` is used by two cases: give each case its own name
+    failed view.test.yml: view.test.yml:2:3: unknown field `view`, expected one of name, about, input, format, rule, want, contains, absent
+    1 file, 2 passed, 0 failed
+    ");
     Ok(())
 }
 
@@ -177,7 +174,7 @@ fn a_duplicate_name_and_an_unknown_field_are_refused() -> TestResult {
 fn a_failed_case_prints_its_file_name_and_reason() -> TestResult {
     let suite = Suite::new("test-failed");
     let root = suite.scenario("failed");
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     root.file("styles/Team/Filler.yml", FILLER.replace("tests:", "tests:\n  - name: flags filler\n    about: Issue 7.\n    input: It works.\n    contains: Team.Filler"));
     let result = run(root.path(), &["test"], &[])?;
     assert_eq!(result.code, 1, "{}{}", result.out, result.err);
@@ -220,30 +217,26 @@ fn a_case_that_cannot_run_is_reported_with_the_others() -> TestResult {
     let root = styled(&suite, "cannot");
     root.file(
         "mixed.test.yml",
-        "\
-- name: gone
-  rule: Missing.yml
-  input: A very day.
-  contains: Team.Filler
-- name: fails
-  rule: styles/Team/Filler.yml
-  input: A day.
-  contains: Team.Filler
-",
+        indoc! {"
+            - name: gone
+              rule: Missing.yml
+              input: A very day.
+              contains: Team.Filler
+            - name: fails
+              rule: styles/Team/Filler.yml
+              input: A day.
+              contains: Team.Filler
+        "},
     );
     let result = run(root.path(), &["test"], &[])?;
     assert_eq!(result.code, 2);
-    assert!(
-        result.out.contains("could not run mixed.test.yml: gone: "),
-        "{}",
-        result.out
-    );
-    assert!(
-        result.out.contains("failed mixed.test.yml: fails"),
-        "{}",
-        result.out
-    );
-    assert_eq!(result.lines().last(), Some(&"2 files, 2 passed, 2 failed"));
+    insta::assert_snapshot!(result.out.trim(), @r#"
+    could not run mixed.test.yml: gone: Missing.yml: No such file or directory (os error 2)
+    failed mixed.test.yml: fails
+      output does not contain "Team.Filler"
+      got: no alerts
+    2 files, 2 passed, 2 failed
+    "#);
     Ok(())
 }
 
@@ -254,7 +247,7 @@ fn an_isolated_case_ignores_the_config_and_another_follows_it() -> TestResult {
     root.file(".config/hakkiri.yaml", CONFIG_OFF);
     root.file(
         "through.test.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- name: through the config\n  input: A very day.\n  contains: Team.Filler\n",
     );
     let result = run(root.path(), &["test"], &[])?;
@@ -277,7 +270,7 @@ fn a_case_through_the_config_lints_with_its_styles() -> TestResult {
     root.file(".config/hakkiri.yaml", CONFIG);
     root.file(
         "through.test.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- name: through the config\n  input: A very day.\n  contains: Team.Filler\n",
     );
     let result = run(root.path(), &["test"], &[])?;
@@ -297,14 +290,14 @@ fn a_case_whose_front_matter_no_parser_reads_cannot_run() -> TestResult {
     root.file(
         "styles/Team/Embedded.yml",
         format!(
-            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
             "extends: existence\nmessage: \"Remove '%s'.\"\nlevel: warning\ntokens: [very]\ntests:\n  - name: in a rule\n    input: {BROKEN_INPUT}\n    want: ''\n"
         ),
     );
     root.file(
         "broken.test.yml",
         format!(
-            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
             "- name: through the config\n  input: {BROKEN_INPUT}\n  contains: Team.Filler\n- name: by rule key\n  rule: styles/Team/Filler.yml\n  input: {BROKEN_INPUT}\n  contains: Team.Filler\n"
         ),
     );
@@ -329,10 +322,10 @@ fn a_case_through_the_config_reads_the_text_the_config_ignores() -> TestResult {
     root.file(".config/hakkiri.yaml", CONFIG_IGNORING);
     root.file(
         "through.test.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- name: an ignored block\n  input: \"BEGIN\\nA very day.\\nEND\\n\"\n  want: ''\n",
     );
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     root.file("doc.md", "BEGIN\nA very day.\nEND\n");
     let checked = run(root.path(), &["check", "doc.md"], &[])?;
     assert_eq!(checked.code, 0, "{}{}", checked.out, checked.err);
@@ -348,7 +341,7 @@ fn coverage_names_a_rule_no_case_fires() -> TestResult {
     let root = styled(&suite, "coverage");
     root.file(
         "styles/Team/Hedge.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         format!("{HEDGE}tests:\n  - name: nothing flagged\n    input: Perhaps.\n    want: ''\n"),
     );
     let plain = run(root.path(), &["test"], &[])?;
@@ -371,7 +364,7 @@ fn a_walk_skips_node_modules() -> TestResult {
     let root = styled(&suite, "node-modules");
     root.file(
         "node_modules/pkg/vendored.test.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- name: vendored\n  rule: ../../styles/Team/Filler.yml\n  input: A very day.\n  absent: Team.Filler\n",
     );
     let result = run(root.path(), &["test"], &[])?;
@@ -388,7 +381,7 @@ fn a_rule_file_with_a_dotted_name_is_named_as_the_style_loader_names_it() -> Tes
     root.file(".config/hakkiri.yaml", CONFIG);
     root.file(
         "through.test.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- name: through the config\n  input: Say perhaps later.\n  contains: Team.Foo\n  absent: Team.Foo.v2\n",
     );
     let result = run(root.path(), &["test", "--coverage"], &[])?;
@@ -405,7 +398,7 @@ fn a_nested_rule_file_is_named_by_every_folder_under_its_style() -> TestResult {
     root.file(".config/hakkiri.yaml", CONFIG);
     root.file(
         "through.test.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- name: through the config\n  input: Say perhaps later.\n  contains: Team.Sub.Deep.Bar\n\
          - name: alone\n  rule: styles/Team/Sub/Deep/Bar.yml\n  input: Say perhaps later.\n  contains: Team.Sub.Deep.Bar\n",
     );
@@ -416,16 +409,16 @@ fn a_nested_rule_file_is_named_by_every_folder_under_its_style() -> TestResult {
 }
 
 /// A rule on `very` that has one case, so it takes the name of its own file.
-const FOO: &str = "\
-extends: existence
-message: \"Remove '%s'.\"
-level: warning
-tokens: [very]
-tests:
-  - name: flags very
-    input: This is very good.
-    want: \"1:9:Team.Foo:Remove 'very'.\"
-";
+const FOO: &str = indoc! {"
+    extends: existence
+    message: \"Remove '%s'.\"
+    level: warning
+    tokens: [very]
+    tests:
+      - name: flags very
+        input: This is very good.
+        want: \"1:9:Team.Foo:Remove 'very'.\"
+"};
 
 #[test]
 fn a_rule_file_is_named_from_inside_its_style_folder() -> TestResult {
@@ -459,11 +452,11 @@ fn a_symlinked_style_folder_is_named_by_its_link() -> TestResult {
     let root = suite.scenario("symlink");
     root.file("shared/TeamStyle/Foo.yml", HEDGE);
     root.file(".config/hakkiri.yaml", CONFIG);
-    fs::create_dir_all(root.path().join("styles"))?;
+    test_support::mkdir_p(&root.path().join("styles"))?;
     symlink("../shared/TeamStyle", root.path().join("styles/Team"))?;
     root.file(
         "through.test.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- name: through the config\n  input: Say perhaps later.\n  contains: Team.Foo\n  absent: Team.Foo.v2\n",
     );
     let result = run(
@@ -498,12 +491,12 @@ fn an_explicit_node_modules_folder_is_walked() -> TestResult {
     let root = styled(&suite, "explicit-modules");
     root.file(
         "node_modules/pkg/vendored.test.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- name: vendored\n  rule: ../../styles/Team/Filler.yml\n  input: A very day.\n  contains: Team.Filler\n",
     );
     root.file(
         "node_modules/pkg/node_modules/deep/inner.test.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- name: inner\n  rule: ../../../../styles/Team/Filler.yml\n  input: A very day.\n  absent: Team.Filler\n",
     );
     let result = run(root.path(), &["test", "node_modules/pkg"], &[])?;
@@ -519,19 +512,19 @@ fn a_rule_path_through_a_symlink_and_back_out_is_read_from_the_folded_path() -> 
     let root = suite.scenario("fold");
     root.file(
         "Team/Foo.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "extends: existence\nmessage: \"Remove '%s'.\"\nlevel: warning\ntokens: [very]\n",
     );
     root.file(
         "shared/elsewhere/Team/Foo.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "extends: existence\nmessage: \"Be plain: '%s'.\"\nlevel: warning\ntokens: [truly]\n",
     );
     root.file("shared/elsewhere/deeper/.keep", "");
     symlink("shared/elsewhere/deeper", root.path().join("via"))?;
     root.file(
         "fold.test.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- name: through the link and back\n  rule: via/../Team/Foo.yml\n  input: This is very good.\n  want: \"1:9:Team.Foo:Remove 'very'.\"\n",
     );
     let result = run(root.path(), &["test"], &[])?;
@@ -546,7 +539,7 @@ fn an_explicit_node_modules_root_is_walked() -> TestResult {
     let root = styled(&suite, "modules-root");
     root.file(
         "node_modules/vendored.test.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- name: vendored\n  rule: ../styles/Team/Filler.yml\n  input: A very day.\n  contains: Team.Filler\n",
     );
     let result = run(root.path(), &["test", "node_modules"], &[])?;
@@ -614,11 +607,13 @@ fn a_malformed_case_in_a_rule_is_refused_at_load() -> TestResult {
     root.file("a.md", "This is very good.\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2);
-    assert!(result.err.contains("line 10"), "{}", result.err);
-    assert!(
-        result.err.contains("unknown field `inputs`"),
-        "{}",
-        result.err
+    let root_str = root.path().to_string_lossy();
+    insta::assert_snapshot!(
+        result.err.replace(root_str.as_ref(), "<ROOT>").trim(),
+        @"
+    failed <ROOT>/styles/Team/Filler.yml: line 10: unknown field `inputs`, expected one of name, about, input, format, rule, want, contains, absent
+    failed .config/hakkiri.yaml: line 4: styles: `Team` is not a style in any package
+    "
     );
     Ok(())
 }
@@ -626,7 +621,7 @@ fn a_malformed_case_in_a_rule_is_refused_at_load() -> TestResult {
 #[test]
 fn a_style_folder_of_three_rules_covers_every_rule() -> TestResult {
     let result = run(
-        Path::new(env!("CARGO_MANIFEST_DIR")),
+        &fixture::path(""),
         &["test", "--coverage", "tests/fixtures/cases"],
         &[],
     )?;
@@ -639,7 +634,7 @@ fn a_style_folder_of_three_rules_covers_every_rule() -> TestResult {
 /// passes and never fires.
 fn quiet(token: &str) -> String {
     format!(
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "extends: existence\nmessage: \"Remove '%s'.\"\nlevel: warning\ntokens: [{token}]\n\
          tests:\n  - name: quiet\n    input: This is good.\n    absent: Team.Terms\n"
     )
@@ -691,10 +686,10 @@ fn a_project_reached_through_a_link_names_a_nested_rule_as_check_does() -> TestR
     base.file("real/.config/hakkiri.yaml", CONFIG);
     base.file(
         "real/through.test.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- name: through the config\n  input: Say perhaps later.\n  contains: Team.Sub.Bar\n",
     );
-    fs::create_dir_all(base.path().join("real/styles"))?;
+    test_support::mkdir_p(&base.path().join("real/styles"))?;
     symlink("../shared/Team", base.path().join("real/styles/Team"))?;
     symlink("real", base.path().join("link"))?;
     let rule = base.path().join("link/styles/Team/Sub/Bar.yml");
@@ -763,7 +758,7 @@ fn json_lists_an_uncovered_rule_as_an_object_with_files_only_for_a_shared_name()
 fn the_cases_of_two_rules_with_indexed_verbs_pass() -> TestResult {
     let suite = Suite::new("test-indexed");
     let root = suite.scenario("indexed");
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sequence-verbs/rules");
+    let fixture = fixture::path("tests/fixtures/sequence-verbs/rules");
     for name in ["NounStack", "ThingsSpeakNoun"] {
         let rule = fs::read_to_string(fixture.join(format!("{name}.yml")))?;
         root.file(format!("styles/ProseStyle/{name}.yml"), &rule);
@@ -781,10 +776,9 @@ fn the_cases_of_two_rules_with_indexed_verbs_pass() -> TestResult {
 fn the_cases_of_a_rule_that_reads_a_fence_across_a_blank_line_pass() -> TestResult {
     let suite = Suite::new("test-bare-url-comment");
     let root = suite.scenario("bare-url-comment");
-    let rule = fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/fixtures/bare-url-comment/BareURLInComment.yml"),
-    )?;
+    let rule = fs::read_to_string(fixture::path(
+        "tests/fixtures/bare-url-comment/BareURLInComment.yml",
+    ))?;
     root.file("styles/ProseStyle/BareURLInComment.yml", &rule);
     let result = run(root.path(), &["test"], &[])?;
     assert_eq!(result.code, 0, "{}{}", result.out, result.err);
@@ -793,17 +787,17 @@ fn the_cases_of_a_rule_that_reads_a_fence_across_a_blank_line_pass() -> TestResu
 }
 
 /// A rule that warns on `very`, with a case in plain text.
-const FILLER_TEXT: &str = "\
-extends: existence
-message: \"Remove '%s'.\"
-level: warning
-tokens: [very]
-tests:
-  - name: flags very in plain text
-    format: cfg
-    input: This is very good.
-    want: \"1:9:Team.Filler:Remove 'very'.\"
-";
+const FILLER_TEXT: &str = indoc! {"
+    extends: existence
+    message: \"Remove '%s'.\"
+    level: warning
+    tokens: [very]
+    tests:
+      - name: flags very in plain text
+        format: cfg
+        input: This is very good.
+        want: \"1:9:Team.Filler:Remove 'very'.\"
+"};
 
 #[test]
 fn a_case_in_a_format_no_extension_names_reads_as_plain_text() -> TestResult {
@@ -812,12 +806,12 @@ fn a_case_in_a_format_no_extension_names_reads_as_plain_text() -> TestResult {
     root.file("styles/Team/Filler.yml", FILLER_TEXT);
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "packages:\n  - path: styles\nfiles:\n  '*.cfg': {styles: [Team]}\n",
     );
     root.file(
         "through.test.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- name: through the config\n  format: cfg\n  input: A very day.\n  want: \"1:3:Team.Filler:Remove 'very'.\"\n",
     );
     let result = run(root.path(), &["test"], &[])?;
@@ -833,12 +827,12 @@ fn a_formats_entry_picks_the_reader_of_a_case() -> TestResult {
     root.file("styles/Team/Filler.yml", FILLER);
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "formats:\n  cfg: md\npackages:\n  - path: styles\nfiles:\n  '*.cfg': {styles: [Team]}\n",
     );
     root.file(
         "through.test.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- name: a fence is code\n  format: cfg\n  input: |\n    ```\n    very\n    ```\n  want: ''\n",
     );
     let result = run(root.path(), &["test", "through.test.yml"], &[])?;
@@ -853,17 +847,17 @@ fn a_case_has_the_extension_of_the_reader_a_formats_entry_picks() -> TestResult 
     let root = suite.scenario("extension");
     root.file(
         "styles/Team/Alpha.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "extends: existence\nmessage: \"Found '%s'.\"\nlevel: warning\nscope: text.md\ntokens: [alpha]\n",
     );
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "formats:\n  cfg: md\npackages:\n  - path: styles\nfiles:\n  '*.cfg': {styles: [Team]}\n",
     );
     root.file(
         "through.test.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- name: text.md reads a mapped case\n  format: cfg\n  input: An alpha day.\n  want: \"1:4:Team.Alpha:Found 'alpha'.\"\n",
     );
     let result = run(root.path(), &["test", "through.test.yml"], &[])?;
@@ -879,13 +873,13 @@ fn unknown_project<'a>(suite: &'a Suite, name: &str, word: &str) -> Root<'a> {
     root.file(
         ".config/hakkiri.yaml",
         format!(
-            // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+            // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
             "on_unknown: {word}\npackages:\n  - path: styles\nfiles:\n  '*.cfg': {{styles: [Team]}}\n"
         ),
     );
     root.file(
         "through.test.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- name: a very day\n  format: cfg\n  input: A very day.\n  want: ''\n",
     );
     root

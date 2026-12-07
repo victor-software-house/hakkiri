@@ -22,10 +22,9 @@ pub(super) trait Checked {
     reason = "garde calls a custom rule with a reference to its context."
 )]
 pub(super) fn valid<T: Checked>(value: &T, _: &()) -> garde::Result {
-    match value.problem() {
-        Some(problem) => Err(garde::Error::new(problem)),
-        None => Ok(()),
-    }
+    value
+        .problem()
+        .map_or(Ok(()), |problem| Err(garde::Error::new(problem)))
 }
 
 /// The text of a scalar, as a rule file wrote it.
@@ -68,27 +67,27 @@ impl<'de> Deserialize<'de> for Text {
                 formatter.write_str("text")
             }
 
-            fn visit_str<E: de::Error>(self, value: &str) -> Result<Text, E> {
+            fn visit_str<E: de::Error>(self, v: &str) -> Result<Text, E> {
                 Ok(Text {
-                    value: value.to_owned(),
+                    value: v.to_owned(),
                     problem: None,
                 })
             }
 
-            fn visit_bool<E: de::Error>(self, value: bool) -> Result<Text, E> {
-                self.visit_str(&value.to_string())
+            fn visit_bool<E: de::Error>(self, v: bool) -> Result<Text, E> {
+                self.visit_str(&v.to_string())
             }
 
-            fn visit_i64<E: de::Error>(self, value: i64) -> Result<Text, E> {
-                self.visit_str(&value.to_string())
+            fn visit_i64<E: de::Error>(self, v: i64) -> Result<Text, E> {
+                self.visit_str(&v.to_string())
             }
 
-            fn visit_u64<E: de::Error>(self, value: u64) -> Result<Text, E> {
-                self.visit_str(&value.to_string())
+            fn visit_u64<E: de::Error>(self, v: u64) -> Result<Text, E> {
+                self.visit_str(&v.to_string())
             }
 
-            fn visit_f64<E: de::Error>(self, value: f64) -> Result<Text, E> {
-                self.visit_str(&value.to_string())
+            fn visit_f64<E: de::Error>(self, v: f64) -> Result<Text, E> {
+                self.visit_str(&v.to_string())
             }
 
             fn visit_unit<E: de::Error>(self) -> Result<Text, E> {
@@ -183,27 +182,27 @@ impl<'de> Deserialize<'de> for Texts {
                 Ok(Texts::default())
             }
 
-            fn visit_str<E: de::Error>(self, value: &str) -> Result<Texts, E> {
+            fn visit_str<E: de::Error>(self, v: &str) -> Result<Texts, E> {
                 Ok(Texts {
-                    values: vec![value.to_owned()],
+                    values: vec![v.to_owned()],
                     problem: None,
                 })
             }
 
-            fn visit_bool<E: de::Error>(self, value: bool) -> Result<Texts, E> {
-                self.visit_str(&value.to_string())
+            fn visit_bool<E: de::Error>(self, v: bool) -> Result<Texts, E> {
+                self.visit_str(&v.to_string())
             }
 
-            fn visit_i64<E: de::Error>(self, value: i64) -> Result<Texts, E> {
-                self.visit_str(&value.to_string())
+            fn visit_i64<E: de::Error>(self, v: i64) -> Result<Texts, E> {
+                self.visit_str(&v.to_string())
             }
 
-            fn visit_u64<E: de::Error>(self, value: u64) -> Result<Texts, E> {
-                self.visit_str(&value.to_string())
+            fn visit_u64<E: de::Error>(self, v: u64) -> Result<Texts, E> {
+                self.visit_str(&v.to_string())
             }
 
-            fn visit_f64<E: de::Error>(self, value: f64) -> Result<Texts, E> {
-                self.visit_str(&value.to_string())
+            fn visit_f64<E: de::Error>(self, v: f64) -> Result<Texts, E> {
+                self.visit_str(&v.to_string())
             }
         }
 
@@ -251,9 +250,9 @@ impl<'de> Deserialize<'de> for Count {
                 formatter.write_str("a whole number")
             }
 
-            fn visit_u64<E: de::Error>(self, value: u64) -> Result<Count, E> {
-                Ok(usize::try_from(value).map_or_else(
-                    |_| Count::found(&format!("`{value}`")),
+            fn visit_u64<E: de::Error>(self, v: u64) -> Result<Count, E> {
+                Ok(usize::try_from(v).map_or_else(
+                    |_| Count::found(&format!("`{v}`")),
                     |value| Count {
                         value,
                         problem: None,
@@ -261,24 +260,24 @@ impl<'de> Deserialize<'de> for Count {
                 ))
             }
 
-            fn visit_i64<E: de::Error>(self, value: i64) -> Result<Count, E> {
-                Ok(u64::try_from(value).map_or_else(
-                    |_| Count::found(&format!("`{value}`")),
+            fn visit_i64<E: de::Error>(self, v: i64) -> Result<Count, E> {
+                Ok(u64::try_from(v).map_or_else(
+                    |_| Count::found(&format!("`{v}`")),
                     |value| self.visit_u64::<E>(value).unwrap_or_default(),
                 ))
             }
 
-            fn visit_f64<E: de::Error>(self, value: f64) -> Result<Count, E> {
-                Ok(Count::found(&format!("`{value}`")))
+            fn visit_f64<E: de::Error>(self, v: f64) -> Result<Count, E> {
+                Ok(Count::found(&format!("`{v}`")))
             }
 
-            fn visit_bool<E: de::Error>(self, value: bool) -> Result<Count, E> {
-                Ok(Count::found(&format!("`{value}`")))
+            fn visit_bool<E: de::Error>(self, v: bool) -> Result<Count, E> {
+                Ok(Count::found(&format!("`{v}`")))
             }
 
-            fn visit_str<E: de::Error>(self, value: &str) -> Result<Count, E> {
-                Ok(value.trim().parse::<usize>().map_or_else(
-                    |_| Count::found(&format!("`{value}`")),
+            fn visit_str<E: de::Error>(self, v: &str) -> Result<Count, E> {
+                Ok(v.trim().parse::<usize>().map_or_else(
+                    |_| Count::found(&format!("`{v}`")),
                     |value| Count {
                         value,
                         problem: None,
@@ -359,33 +358,32 @@ impl<'de> Deserialize<'de> for Number {
                 formatter.write_str("a number")
             }
 
-            fn visit_f64<E: de::Error>(self, value: f64) -> Result<Number, E> {
-                Ok(Number::of(value))
+            fn visit_f64<E: de::Error>(self, v: f64) -> Result<Number, E> {
+                Ok(Number::of(v))
             }
 
-            fn visit_i64<E: de::Error>(self, value: i64) -> Result<Number, E> {
-                Ok(i32::try_from(value).map_or_else(
-                    |_| Number::found(&format!("`{value}`")),
+            fn visit_i64<E: de::Error>(self, v: i64) -> Result<Number, E> {
+                Ok(i32::try_from(v).map_or_else(
+                    |_| Number::found(&format!("`{v}`")),
                     |value| Number::of(f64::from(value)),
                 ))
             }
 
-            fn visit_u64<E: de::Error>(self, value: u64) -> Result<Number, E> {
-                Ok(u32::try_from(value).map_or_else(
-                    |_| Number::found(&format!("`{value}`")),
+            fn visit_u64<E: de::Error>(self, v: u64) -> Result<Number, E> {
+                Ok(u32::try_from(v).map_or_else(
+                    |_| Number::found(&format!("`{v}`")),
                     |value| Number::of(f64::from(value)),
                 ))
             }
 
-            fn visit_bool<E: de::Error>(self, value: bool) -> Result<Number, E> {
-                Ok(Number::found(&format!("`{value}`")))
+            fn visit_bool<E: de::Error>(self, v: bool) -> Result<Number, E> {
+                Ok(Number::found(&format!("`{v}`")))
             }
 
-            fn visit_str<E: de::Error>(self, value: &str) -> Result<Number, E> {
-                Ok(value
-                    .trim()
+            fn visit_str<E: de::Error>(self, v: &str) -> Result<Number, E> {
+                Ok(v.trim()
                     .parse::<f64>()
-                    .map_or_else(|_| Number::found(&format!("`{value}`")), Number::of))
+                    .map_or_else(|_| Number::found(&format!("`{v}`")), Number::of))
             }
 
             fn visit_unit<E: de::Error>(self) -> Result<Number, E> {
@@ -457,34 +455,34 @@ impl<'de> Deserialize<'de> for Flag {
                 formatter.write_str("true or false")
             }
 
-            fn visit_bool<E: de::Error>(self, value: bool) -> Result<Flag, E> {
+            fn visit_bool<E: de::Error>(self, v: bool) -> Result<Flag, E> {
                 Ok(Flag {
-                    value,
+                    value: v,
                     problem: None,
                 })
             }
 
-            fn visit_str<E: de::Error>(self, value: &str) -> Result<Flag, E> {
-                Ok(match value.trim().to_ascii_lowercase().as_str() {
+            fn visit_str<E: de::Error>(self, v: &str) -> Result<Flag, E> {
+                Ok(match v.trim().to_ascii_lowercase().as_str() {
                     "true" => Flag {
                         value: true,
                         problem: None,
                     },
                     "false" => Flag::default(),
-                    _ => Flag::found(&format!("`{value}`")),
+                    _ => Flag::found(&format!("`{v}`")),
                 })
             }
 
-            fn visit_i64<E: de::Error>(self, value: i64) -> Result<Flag, E> {
-                Ok(Flag::found(&format!("`{value}`")))
+            fn visit_i64<E: de::Error>(self, v: i64) -> Result<Flag, E> {
+                Ok(Flag::found(&format!("`{v}`")))
             }
 
-            fn visit_u64<E: de::Error>(self, value: u64) -> Result<Flag, E> {
-                Ok(Flag::found(&format!("`{value}`")))
+            fn visit_u64<E: de::Error>(self, v: u64) -> Result<Flag, E> {
+                Ok(Flag::found(&format!("`{v}`")))
             }
 
-            fn visit_f64<E: de::Error>(self, value: f64) -> Result<Flag, E> {
-                Ok(Flag::found(&format!("`{value}`")))
+            fn visit_f64<E: de::Error>(self, v: f64) -> Result<Flag, E> {
+                Ok(Flag::found(&format!("`{v}`")))
             }
 
             fn visit_unit<E: de::Error>(self) -> Result<Flag, E> {
@@ -559,16 +557,16 @@ impl<'de> Deserialize<'de> for Pairs {
                         None => entries.push((key.value, value.value)),
                     }
                 }
-                Ok(match problem {
-                    Some(found) => Pairs {
-                        entries: Vec::new(),
-                        problem: Some(found),
-                    },
-                    None => Pairs {
+                Ok(problem.map_or_else(
+                    || Pairs {
                         entries,
                         problem: None,
                     },
-                })
+                    |found| Pairs {
+                        entries: Vec::new(),
+                        problem: Some(found),
+                    },
+                ))
             }
 
             fn visit_unit<E: de::Error>(self) -> Result<Pairs, E> {
@@ -579,24 +577,24 @@ impl<'de> Deserialize<'de> for Pairs {
                 Ok(Pairs::default())
             }
 
-            fn visit_str<E: de::Error>(self, value: &str) -> Result<Pairs, E> {
-                Ok(Self::found(&format!("`{value}`")))
+            fn visit_str<E: de::Error>(self, v: &str) -> Result<Pairs, E> {
+                Ok(Self::found(&format!("`{v}`")))
             }
 
-            fn visit_bool<E: de::Error>(self, value: bool) -> Result<Pairs, E> {
-                Ok(Self::found(&format!("`{value}`")))
+            fn visit_bool<E: de::Error>(self, v: bool) -> Result<Pairs, E> {
+                Ok(Self::found(&format!("`{v}`")))
             }
 
-            fn visit_i64<E: de::Error>(self, value: i64) -> Result<Pairs, E> {
-                Ok(Self::found(&format!("`{value}`")))
+            fn visit_i64<E: de::Error>(self, v: i64) -> Result<Pairs, E> {
+                Ok(Self::found(&format!("`{v}`")))
             }
 
-            fn visit_u64<E: de::Error>(self, value: u64) -> Result<Pairs, E> {
-                Ok(Self::found(&format!("`{value}`")))
+            fn visit_u64<E: de::Error>(self, v: u64) -> Result<Pairs, E> {
+                Ok(Self::found(&format!("`{v}`")))
             }
 
-            fn visit_f64<E: de::Error>(self, value: f64) -> Result<Pairs, E> {
-                Ok(Self::found(&format!("`{value}`")))
+            fn visit_f64<E: de::Error>(self, v: f64) -> Result<Pairs, E> {
+                Ok(Self::found(&format!("`{v}`")))
             }
 
             fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Pairs, A::Error> {

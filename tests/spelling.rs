@@ -8,6 +8,9 @@
     reason = "A test returns Result for `?` and fails through an assertion."
 )]
 
+#[path = "common/fixture.rs"]
+mod fixture;
+
 use std::error::Error;
 use std::path::PathBuf;
 
@@ -15,17 +18,18 @@ use hakkiri::alert::Alert;
 use hakkiri::engine::lint;
 use hakkiri::rule::Rule;
 use hakkiri::{Language, parse};
+use rstest::rstest;
 
 type TestResult = Result<(), Box<dyn Error>>;
 
 /// The package the rules are read in.
 fn package() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spelling")
+    fixture::path("tests/fixtures/spelling")
 }
 
 /// A `spelling` rule file with `extra` lines after its message.
 fn rule(extra: &str) -> String {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     format!("extends: spelling\nmessage: \"Did you really mean '%s'?\"\n{extra}")
 }
 
@@ -151,7 +155,7 @@ fn a_word_with_a_curly_quote_is_reported_whole() -> TestResult {
 
 #[test]
 fn a_team_dictionary_beside_the_built_in_one() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let text = rule("dictionaries: [team]\nappend: true\n");
     assert_eq!(matched(&text, "Run hakkiri on blorft.\n")?, ["blorft"]);
     Ok(())
@@ -169,7 +173,7 @@ fn a_team_dictionary_alone() -> TestResult {
 
 #[test]
 fn a_dictionary_by_its_two_files() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let text = rule("aff: team.aff\ndic: team.dic\n");
     assert_eq!(
         matched(&text, "Run hakkiri on mail.\n")?,
@@ -202,9 +206,7 @@ fn a_missing_dictionary_is_refused() -> TestResult {
     )
     .err()
     .ok_or("the rule loaded")?;
-    let message = refused.to_string();
-    assert!(message.contains("Team.Spelling"), "{message}");
-    assert!(message.contains("absent"), "{message}");
+    insta::assert_snapshot!(refused.to_string(), @"Team/Spelling.yml: dictionaries: rule `Team.Spelling`: dictionary `absent`: `absent.aff` is not in `config/dictionaries`");
     Ok(())
 }
 
@@ -213,7 +215,7 @@ fn a_path_that_leaves_the_package_is_refused() -> TestResult {
     for extra in [
         "dictionaries: ['../x']\n",
         "ignore: ['../../Cargo.toml']\n",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "aff: ../../Cargo.toml\ndic: ../../Cargo.toml\n",
         "dicpath: ..\n",
     ] {
@@ -231,28 +233,33 @@ fn a_path_that_leaves_the_package_is_refused() -> TestResult {
     Ok(())
 }
 
+#[rstest]
+#[case::exceptions(
+    "exceptions: [blorft]\n",
+    "Team/Spelling.yml: exceptions: rule `Team.Spelling`: `exceptions` has no effect on a spelling rule; to accept a word, list it in a dictionary, or match it with `filters`"
+)]
+#[case::threshold(
+    "threshold: 90\n",
+    "Team/Spelling.yml: threshold: rule `Team.Spelling`: `threshold` has no effect on a spelling rule; remove it"
+)]
+fn a_field_that_has_no_effect_is_refused(
+    #[case] extra: &str,
+    #[case] expected: &str,
+) -> TestResult {
+    let refused = Rule::from_text_in(
+        "Team.Spelling",
+        "Team/Spelling.yml",
+        &rule(extra),
+        &package(),
+    )
+    .err()
+    .ok_or("the rule loaded")?;
+    assert_eq!(refused.to_string(), expected);
+    Ok(())
+}
+
 #[test]
-fn a_field_that_has_no_effect_is_refused() -> TestResult {
-    for (extra, field) in [
-        ("exceptions: [blorft]\n", "exceptions"),
-        ("threshold: 90\n", "threshold"),
-    ] {
-        let refused = Rule::from_text_in(
-            "Team.Spelling",
-            "Team/Spelling.yml",
-            &rule(extra),
-            &package(),
-        )
-        .err()
-        .ok_or("the rule loaded")?;
-        let message = refused.to_string();
-        assert!(message.contains("Team.Spelling"), "{extra}: {message}");
-        assert!(
-            message.contains(&format!("`{field}` has no effect")),
-            "{extra}: {message}"
-        );
-    }
-    // A threshold of 0 reads as unset.
+fn a_threshold_of_zero_reads_as_unset() -> TestResult {
     Rule::from_text_in(
         "Team.Spelling",
         "Team/Spelling.yml",

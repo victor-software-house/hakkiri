@@ -232,7 +232,7 @@ pub struct Node {
     /// It is empty when every segment reads as written.
     pub reads: Vec<Reading>,
     /// The nodes inside this one, in file order.
-    pub children: Vec<Node>,
+    pub children: Vec<Self>,
     /// Whether the node is the first thing inside the list item, quote or
     /// table row around it.
     /// Fenced blocks, thematic breaks and other elements with no prose do not
@@ -438,11 +438,7 @@ impl Node {
                 });
             }
         }
-        self.reads = if self.reads.is_empty() {
-            Vec::new()
-        } else {
-            reads
-        };
+        self.reads = if self.reads.is_empty() { Vec::new() } else { reads };
         self.segments = segments;
         if let (Some(first), Some(last)) = (self.segments.first(), self.segments.last()) {
             self.span = first.start..last.end;

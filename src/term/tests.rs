@@ -21,7 +21,7 @@ fn a_pattern_is_shown_as_the_spelling_the_text_matches() {
 
 #[test]
 fn a_phrase_that_wraps_counts_as_one_space() {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     assert_eq!(recase_to_term("mea culpa", "mea\nCulpa"), "mea culpa");
 }
 

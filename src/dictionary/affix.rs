@@ -377,11 +377,7 @@ impl AffixFile {
                 };
             }
             "PFX" | "SFX" => {
-                let kind = if *name == "PFX" {
-                    Kind::Prefix
-                } else {
-                    Kind::Suffix
-                };
+                let kind = if *name == "PFX" { Kind::Prefix } else { Kind::Suffix };
                 file.affix_line(kind, parts, number, &mut read.written)?;
             }
             _ => {}
@@ -420,11 +416,7 @@ impl AffixFile {
         }
         let Some(add) = parts.get(3) else {
             // A line with a missing field is not a rule.
-            return if parts.len() >= 4 {
-                Err(short(directive, number))
-            } else {
-                Ok(())
-            };
+            return if parts.len() >= 4 { Err(short(directive, number)) } else { Ok(()) };
         };
         let flag = self.single_flag(name);
         let Some(class) = self.classes.get_mut(&flag) else {
@@ -443,16 +435,8 @@ impl AffixFile {
         let add: &str = add;
         let (text, cont) = add.split_once('/').unwrap_or((add, ""));
         class.rules.push(Rule {
-            strip: if *second == "0" {
-                String::new()
-            } else {
-                (*second).to_owned()
-            },
-            text: if text == "0" {
-                String::new()
-            } else {
-                text.to_owned()
-            },
+            strip: if *second == "0" { String::new() } else { (*second).to_owned() },
+            text: if text == "0" { String::new() } else { text.to_owned() },
             cont: Vec::new(),
             condition,
         });

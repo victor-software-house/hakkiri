@@ -9,6 +9,9 @@
     reason = "A test returns Result for `?` and fails through an assertion."
 )]
 
+#[path = "common/fixture.rs"]
+mod fixture;
+
 use std::error::Error;
 use std::fs;
 use std::path::Path;
@@ -49,7 +52,7 @@ fn texts(blocks: &[Block]) -> Vec<&str> {
 
 #[test]
 fn heading_selects_every_level() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let found = blocks(&["heading"], "a.md", "# A marker\n\n### Another marker\n")?;
     assert_eq!(texts(&found), ["A marker", "Another marker"]);
     assert_eq!(found[0].scope, Scope::Heading1);
@@ -62,7 +65,7 @@ fn text_comment_selects_every_comment() -> TestResult {
     let found = blocks(
         &["text.comment"],
         "a.rs",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "// A marker.\n\n/// Another marker.\n",
     )?;
     assert_eq!(texts(&found), ["A marker.", "Another marker."]);
@@ -73,7 +76,7 @@ fn text_comment_selects_every_comment() -> TestResult {
 
 #[test]
 fn a_comment_reads_without_its_markers() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let source = "fn f() {}\n    /// A marker.\n";
     let found = blocks(&["text.comment"], "a.rs", source)?;
     let block = &found[0];
@@ -91,7 +94,7 @@ fn a_comment_reads_without_its_markers() -> TestResult {
 
 #[test]
 fn text_selects_the_prose_leaves() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let found = blocks(&["text"], "a.md", "# A marker\n\nA marker.\n\n- A marker\n")?;
     assert_eq!(texts(&found), ["A marker", "A marker.", "A marker"]);
     Ok(())
@@ -152,8 +155,12 @@ fn title_and_link_select_only_the_title_of_a_link() -> TestResult {
         ["a link marker", "an image marker", "a definition marker"]
     );
     // The element around a title is no scope of the title itself.
-    assert!(found("link")?.iter().all(|text| !text.contains("marker")));
-    assert!(found("image")?.iter().all(|text| !text.contains("marker")));
+    let leaked: Vec<String> = ["link", "image"]
+        .into_iter()
+        .flat_map(|scope| found(scope).unwrap_or_default())
+        .filter(|text| text.contains("marker"))
+        .collect();
+    assert_eq!(leaked, Vec::<String>::new());
     Ok(())
 }
 
@@ -258,8 +265,12 @@ fn title_and_link_select_the_title_of_an_html_a_tag_and_title_and_image_that_of_
         ["an a marker", "an img marker", "a div marker"]
     );
     // The tag around a title is no scope of the title itself.
-    assert!(found("link")?.iter().all(|text| !text.contains("marker")));
-    assert!(found("image")?.iter().all(|text| !text.contains("marker")));
+    let leaked: Vec<String> = ["link", "image"]
+        .into_iter()
+        .flat_map(|scope| found(scope).unwrap_or_default())
+        .filter(|text| text.contains("marker"))
+        .collect();
+    assert_eq!(leaked, Vec::<String>::new());
     Ok(())
 }
 
@@ -322,7 +333,7 @@ fn title_selects_the_title_attribute_of_inline_html_and_of_a_jsx_element() -> Te
     let mdx = "A <Foo title=\"a jsx marker\" /> and <Bar title=\"a block marker\">text</Bar>.\n";
     let found = blocks(&["title"], "a.mdx", mdx)?;
     assert_eq!(texts(&found), ["a jsx marker", "a block marker"]);
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let rust = "/// A <a title=\"a doc marker\" href=\"u\">x</a> here.\nfn f() {}\n";
     let found = blocks(&["title"], "a.rs", rust)?;
     assert_eq!(texts(&found), ["a doc marker"]);
@@ -381,17 +392,19 @@ fn no_prose_scope_reads_a_title() -> TestResult {
         "[ref]: u.html (a definition marker)",
         "",
     ]);
+    let mut leaked = Vec::new();
     for scope in ["text", "paragraph", "link", "alt", "sentence"] {
         for block in blocks(&[scope], "a.md", &source)? {
-            assert!(
-                !block.text.as_str().contains("title marker")
-                    && !block.text.as_str().contains("image marker")
-                    && !block.text.as_str().contains("definition marker"),
-                "scope {scope} read {:?}",
-                block.text.as_str()
-            );
+            let text = block.text.as_str();
+            if ["title marker", "image marker", "definition marker"]
+                .into_iter()
+                .any(|marker| text.contains(marker))
+            {
+                leaked.push((scope, text.to_owned()));
+            }
         }
     }
+    assert_eq!(leaked, Vec::<(&str, String)>::new());
     Ok(())
 }
 
@@ -416,7 +429,7 @@ fn text_reaches_a_paragraph_in_a_comment() -> TestResult {
 
 #[test]
 fn an_unset_scope_reads_as_text() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let found = blocks(&[], "a.md", "| Name |\n|:--|\n| marker |\n")?;
     assert_eq!(texts(&found), ["Name", "marker"]);
     Ok(())
@@ -427,7 +440,7 @@ fn paragraph_leaves_out_list_items_and_quotes() -> TestResult {
     let found = blocks(
         &["paragraph"],
         "a.md",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "- A marker item.\n\nA marker.\n\n> A quoted marker.\n",
     )?;
     assert_eq!(texts(&found), ["A marker."]);
@@ -436,7 +449,7 @@ fn paragraph_leaves_out_list_items_and_quotes() -> TestResult {
 
 #[test]
 fn paragraph_skips_a_heading() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let source = "# A marker\n\nAnother marker.\n";
     let found = blocks(&["paragraph"], "a.md", source)?;
     assert_eq!(texts(&found), ["Another marker."]);
@@ -455,7 +468,7 @@ fn sentence_selects_each_sentence() -> TestResult {
 
 #[test]
 fn a_part_selects_the_sentences_inside_it() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let found = blocks(&["sentence & list"], "a.md", "One two.\n\n- Three four.\n")?;
     assert_eq!(texts(&found), ["Three four."]);
     Ok(())
@@ -573,7 +586,7 @@ fn a_word_count_with_a_link() -> TestResult {
 
 #[test]
 fn a_list_of_scopes() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let source = "# A marker heading\n\n| marker |\n|:--|\n| cell |\n\nA marker.\n";
     let found = blocks(&["heading", "table.header"], "a.md", source)?;
     assert_eq!(texts(&found), ["A marker heading", "marker"]);
@@ -585,14 +598,14 @@ fn an_exclusion_leaves_out_blocks_of_that_scope() -> TestResult {
     let found = blocks(
         &["sentence & ~blockquote"],
         "a.md",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "A marker here.\n\n> - A marker in a list.\n",
     )?;
     assert_eq!(texts(&found), ["A marker here."]);
     let found = blocks(
         &["sentence & ~blockquote"],
         "a.md",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "A marker here.\n\n> Quote text.\n>\n> - A marker in a list.\n",
     )?;
     assert_eq!(texts(&found), ["A marker here.", "A marker in a list."]);
@@ -606,7 +619,7 @@ fn a_block_comment_and_a_doc_comment() -> TestResult {
     let found = blocks(
         &["text.comment.doc"],
         "a.rs",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "// A marker here.\n/// A marker there.\n",
     )?;
     assert_eq!(texts(&found), ["A marker there."]);
@@ -615,9 +628,7 @@ fn a_block_comment_and_a_doc_comment() -> TestResult {
 
 #[test]
 fn a_url_in_a_comment_is_a_link() -> TestResult {
-    let source = fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/url-comments.rs.fixture"),
-    )?;
+    let source = fs::read_to_string(fixture::path("tests/fixtures/url-comments.rs.fixture"))?;
     let found = blocks(&["link"], "a.rs", &source)?;
     assert_eq!(texts(&found), ["https://bare.example"]);
     Ok(())
@@ -628,7 +639,7 @@ fn a_string_literal_is_never_prose() -> TestResult {
     let found = blocks(
         &["raw"],
         "a.rs",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "let s = \"basically fine\";\n// basically fine\n",
     )?;
     assert_eq!(texts(&found), ["// basically fine"]);
@@ -681,7 +692,7 @@ fn a_pipe_in_a_link_destination_outside_a_table_reads_as_nothing() -> TestResult
 
 #[test]
 fn a_negated_part_for_another_language() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let source = "# Head\n\nBody.\n";
     let found = blocks(&["text & ~heading.rs"], "a.md", source)?;
     assert_eq!(texts(&found), ["Head", "Body."]);
@@ -692,7 +703,7 @@ fn a_negated_part_for_another_language() -> TestResult {
 
 #[test]
 fn an_item_that_names_only_another_language() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let source = "# Head\n\nBody.\n";
     let found = blocks(&["~heading.rs"], "a.md", source)?;
     assert_eq!(texts(&found), Vec::<&str>::new());
@@ -703,7 +714,7 @@ fn an_item_that_names_only_another_language() -> TestResult {
 
 #[test]
 fn an_exclusion_belongs_to_its_item() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let source = "# See [the guide](u.md) now\n\nSee [the guide](u.md) now.\n";
     let found = blocks(&["heading", "paragraph & ~link"], "a.md", source)?;
     assert_eq!(texts(&found), ["See the guide now", "See           now."]);
@@ -712,7 +723,7 @@ fn an_exclusion_belongs_to_its_item() -> TestResult {
 
 #[test]
 fn a_later_paragraph_of_an_item_is_a_paragraph() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let source = "- First.\n\n  A marker here.\n";
     let found = blocks(&["list"], "a.md", source)?;
     assert_eq!(texts(&found), ["First."]);
@@ -723,7 +734,7 @@ fn a_later_paragraph_of_an_item_is_a_paragraph() -> TestResult {
 
 #[test]
 fn a_heading_inside_a_quote_is_a_heading() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let source = "> A quote.\n>\n> # A heading\n";
     let found = blocks(&["blockquote"], "a.md", source)?;
     assert_eq!(texts(&found), ["A quote."]);
@@ -734,7 +745,7 @@ fn a_heading_inside_a_quote_is_a_heading() -> TestResult {
 
 #[test]
 fn a_quote_that_opens_an_item_is_the_item() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let source = "- > Opens the item.\n\n- First.\n\n  > Second quote.\n";
     let found = blocks(&["list"], "a.md", source)?;
     assert_eq!(texts(&found), ["Opens the item.", "First."]);
@@ -745,7 +756,7 @@ fn a_quote_that_opens_an_item_is_the_item() -> TestResult {
 
 #[test]
 fn a_dotted_sentence_is_a_sentence_in_the_scope() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let source = "A paragraph.\n\n- An item.\n";
     let found = blocks(&["sentence.list"], "a.md", source)?;
     assert_eq!(texts(&found), ["An item."]);
@@ -754,7 +765,7 @@ fn a_dotted_sentence_is_a_sentence_in_the_scope() -> TestResult {
 
 #[test]
 fn table_selects_cells_and_not_rows() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let source = "| H1 | H2 |\n|:--|:--|\n| B1 | B2 |\n";
     let found = blocks(&["table"], "a.md", source)?;
     assert_eq!(texts(&found), ["H1", "H2", "B1", "B2"]);
@@ -765,7 +776,7 @@ fn table_selects_cells_and_not_rows() -> TestResult {
 
 #[test]
 fn a_paragraph_after_a_fenced_block_in_an_item_is_a_paragraph() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let source = "- ```text\n  code\n  ```\n\n  After the fence.\n";
     let found = blocks(&["paragraph"], "a.md", source)?;
     assert_eq!(texts(&found), ["After the fence."]);
@@ -776,7 +787,7 @@ fn a_paragraph_after_a_fenced_block_in_an_item_is_a_paragraph() -> TestResult {
 
 #[test]
 fn a_paragraph_after_a_fenced_block_in_a_quote_is_a_paragraph() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let source = "> ```text\n> code\n> ```\n>\n> After the fence.\n";
     let found = blocks(&["paragraph"], "a.md", source)?;
     assert_eq!(texts(&found), ["After the fence."]);
@@ -787,7 +798,7 @@ fn a_paragraph_after_a_fenced_block_in_a_quote_is_a_paragraph() -> TestResult {
 
 #[test]
 fn a_quote_in_a_list_item_gives_its_first_paragraph_to_the_item() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let source = "- > Para one.\n  >\n  > Para two.\n";
     let found = blocks(&["list"], "a.md", source)?;
     assert_eq!(texts(&found), ["Para one."]);
@@ -800,7 +811,7 @@ fn a_quote_in_a_list_item_gives_its_first_paragraph_to_the_item() -> TestResult 
 
 #[test]
 fn a_front_matter_part_ends_in_the_extension_of_a_language() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let source = "---\ntitle: A very good start.\n---\n\nBody.\n";
     let markdown = blocks(&["frontmatter.title.md"], "a.md", source)?;
     let mdx = blocks(&["frontmatter.title.md"], "a.mdx", source)?;
@@ -813,7 +824,7 @@ fn a_front_matter_part_ends_in_the_extension_of_a_language() -> TestResult {
 
 #[test]
 fn a_front_matter_part_that_names_markdown_limits_every_value() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let source = "---\ntitle: A start.\nsummary: An end.\n---\n\nBody.\n";
     let markdown = blocks(&["frontmatter.md"], "a.md", source)?;
     let mdx = blocks(&["frontmatter.md"], "a.mdx", source)?;
@@ -824,7 +835,7 @@ fn a_front_matter_part_that_names_markdown_limits_every_value() -> TestResult {
 
 #[test]
 fn a_front_matter_key_that_is_an_extension_stays_a_key() -> TestResult {
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let source = "---\ntoc: A very good start.\n---\n\nBody.\n";
     let found = blocks(&["frontmatter.toc"], "a.md", source)?;
     assert_eq!(found.len(), 1, "the value of the key toc");
@@ -865,21 +876,16 @@ fn the_alt_text_of_an_inline_img_is_an_alt_block() -> TestResult {
         assert_eq!(range.start - line_start + 1, column, "{word}");
     }
     let links = blocks(&["link"], "a.md", &source)?;
-    assert!(
-        links
-            .iter()
-            .all(|block| !block.text.as_str().contains("badge")),
-        "{:?}",
-        texts(&links)
-    );
+    let link_leaks: Vec<&str> = texts(&links)
+        .into_iter()
+        .filter(|text| text.contains("badge"))
+        .collect();
+    assert_eq!(link_leaks, Vec::<&str>::new());
     let sentences = blocks(&["sentence"], "a.md", &source)?;
-    assert!(
-        sentences
-            .iter()
-            .all(|block| !block.text.as_str().contains("badge")
-                && !block.text.as_str().contains("logo")),
-        "{:?}",
-        texts(&sentences)
-    );
+    let sentence_leaks: Vec<&str> = texts(&sentences)
+        .into_iter()
+        .filter(|text| text.contains("badge") || text.contains("logo"))
+        .collect();
+    assert_eq!(sentence_leaks, Vec::<&str>::new());
     Ok(())
 }

@@ -25,6 +25,8 @@
 )]
 
 mod common;
+#[path = "common/fixture.rs"]
+mod fixture;
 
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -45,7 +47,7 @@ const CONFIGS: [&str; 4] = ["none", "all", "bool-yes", "empty-entry"];
 type Row = (String, usize, usize, usize, String, String, String, String);
 
 fn fixture() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/yaml-vocabularies")
+    fixture::path("tests/fixtures/yaml-vocabularies")
 }
 
 /// Copies `from` into `root` at `to`, dropping `.fixture` from each name.
@@ -208,12 +210,12 @@ fn small<'a>(suite: &'a Suite, name: &str, body: &str, text: &str) -> Root<'a> {
     root.file("styles/config/vocabularies/Team/vocab.yml", body);
     root.file(
         "styles/Team/Probe.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "extends: existence\nmessage: \"Found '%s'.\"\nlevel: warning\ntokens: ['foo(?:zz|qq)?', Beta, Gamma]\n",
     );
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "packages:\n  - path: styles\nvocab: [Team]\nfiles:\n  'a.md': {styles: [Team]}\n",
     );
     root.file("a.md", text);
@@ -226,7 +228,7 @@ fn every_faulty_entry_of_a_file_is_reported_at_once() -> TestResult {
     let root = small(
         &suite,
         "many",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "accept:\n  - ' '\n  - a:\n      regx: true\n  - 'b(':\n      regex: true\n  - Beta\n",
         "Fine.\n",
     );
@@ -253,7 +255,7 @@ fn a_key_the_file_does_not_define_is_refused_on_its_line() -> TestResult {
     let root = small(
         &suite,
         "unknown",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "accept:\n  - Beta\naccpt:\n  - Gamma\n",
         "Fine.\n",
     );
@@ -275,15 +277,15 @@ fn the_affix_file_is_looked_up_in_the_holder_first_then_the_other_packages() -> 
     let root = small(
         &suite,
         "affix",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "affix: custom\naccept:\n  - foo:\n      flags: X\n",
         "foo foozz fooqq.\n",
     );
-    // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+    // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
     let aff = |suffix: &str| format!("SET UTF-8\nSFX X Y 1\nSFX X 0 {suffix} .\n");
     root.file(
         ".config/hakkiri.yaml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "packages:\n  - path: other\n  - path: styles\nvocab: [Team]\nfiles:\n  'a.md': {styles: [Team]}\n",
     );
     root.file("other/config/dictionaries/custom.aff", aff("qq"));
@@ -308,7 +310,7 @@ fn an_affix_name_is_a_file_name() -> TestResult {
     let root = small(
         &suite,
         "name",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "affix: ../outside\naccept:\n  - Beta\n",
         "Fine.\n",
     );
@@ -330,13 +332,13 @@ fn a_period_in_a_term_with_ignorecase_is_literal() -> TestResult {
     let root = small(
         &suite,
         "ignorecase-period",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "accept:\n  - Node.js:\n      ignorecase: true\n",
         "Use Nodexjs.\n",
     );
     root.file(
         "styles/Team/Probe.yml",
-        // ast-grep-ignore: no-escaped-newline (TODO(`HKR-081`))
+        // ast-grep-ignore: no-escaped-newline (TODO(HKR-081))
         "extends: existence\nmessage: \"Found '%s'.\"\nlevel: warning\ntokens: [Nodexjs, 'node\\.js']\n",
     );
     let result = run(root.path(), &["check", "--format", "json"], &[])?;
