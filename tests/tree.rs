@@ -25,12 +25,12 @@ struct Fixture {
     tree: Tree,
 }
 
-/// Reads `tests/fixtures/<name>.fixture`.
+/// Reads `tests/fixtures/<name>`.
 ///
 /// The suffix keeps the Markdown and prose linters from reading the fixture,
 /// and `name` keeps the extension that picks its language.
 fn load(name: &str) -> Result<Fixture, Box<dyn Error>> {
-    let path = fixture::path("tests/fixtures").join(format!("{name}.fixture"));
+    let path = fixture::path("tests/fixtures").join(name);
     let source = fs::read_to_string(path)?;
     let language =
         Language::from_path(Path::new(name)).ok_or("a fixture with an unknown extension")?;

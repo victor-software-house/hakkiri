@@ -628,7 +628,7 @@ fn a_block_comment_and_a_doc_comment() -> TestResult {
 
 #[test]
 fn a_url_in_a_comment_is_a_link() -> TestResult {
-    let source = fs::read_to_string(fixture::path("tests/fixtures/url-comments.rs.fixture"))?;
+    let source = fs::read_to_string(fixture::path("tests/fixtures/url-comments.rs"))?;
     let found = blocks(&["link"], "a.rs", &source)?;
     assert_eq!(texts(&found), ["https://bare.example"]);
     Ok(())

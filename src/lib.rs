@@ -8,6 +8,7 @@
 
 mod assets;
 #[cfg(test)]
+#[path = "../tests/common/fixture.rs"]
 mod fixture;
 
 pub mod alert;

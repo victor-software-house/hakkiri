@@ -12,4 +12,12 @@
 "src/rule/build.rs" = 1238
 
 [directories]
-"src" = 48
+"src" = 49
+
+[test_files]
+"tests/alerts.rs" = 1046
+"tests/check.rs" = 1962
+"tests/package_settings.rs" = 1151
+"tests/select.rs" = 891
+"tests/test_command.rs" = 926
+"tests/tree.rs" = 1070

@@ -60,7 +60,7 @@ fn scores_match_prose() -> TestResult {
         let [id, words, sentences, characters, scores @ ..] = cells.as_slice() else {
             return Err("a short row".into());
         };
-        let text = read(&format!("{id}.txt.fixture"))?;
+        let text = read(&format!("{id}.txt"))?;
         let counts = Counts::of(&text, model);
         assert_eq!(counts.words.to_string(), *words, "{id} words");
         assert_eq!(

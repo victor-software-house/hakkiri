@@ -78,14 +78,10 @@ fn report(source: &str) -> String {
 
 #[test]
 fn cases_report_their_block_values_fault_and_body() {
-    insta::glob!(
-        "../../tests/fixtures/front-matter/cases",
-        "*.md.fixture",
-        |path| {
-            let source = fs::read_to_string(path).unwrap();
-            insta::assert_snapshot!(report(&source));
-        }
-    );
+    insta::glob!("../../tests/fixtures/front-matter/cases", "*.md", |path| {
+        let source = fs::read_to_string(path).unwrap();
+        insta::assert_snapshot!(report(&source));
+    });
 }
 
 #[test]
