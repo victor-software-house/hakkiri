@@ -237,7 +237,7 @@ fn a_config_value_that_is_not_a_boolean_is_refused() -> TestResult {
     assert!(
         result
             .err
-            .contains("failed .config/hakkiri.yaml: line 1: invalid boolean"),
+            .contains("failed .config/hakkiri.yaml: line 1: expected true or false"),
         "{}",
         result.err
     );

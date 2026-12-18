@@ -237,6 +237,39 @@ fn a_package_that_sets_a_run_option_is_an_error(
 }
 
 #[test]
+fn a_package_settings_yml_is_discovered_and_dual_files_fail() -> TestResult {
+    let suite = Suite::new("package-settings-yml");
+    let root = project(
+        &suite,
+        "yml",
+        indoc! {"
+        packages:
+          - path: pkg/styles
+    "},
+    );
+    root.file(
+        "pkg/.config/hakkiri.yml",
+        indoc! {"
+            files:
+              '*.md': {styles: [Team]}
+        "},
+    );
+    root.file("a.md", TEXT);
+    let (code, lines, err) = check(&root)?;
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(lines, [very("a.md", "warning"), "1 alert in 1 file".into()]);
+    root.file("pkg/.config/hakkiri.yaml", "files: {}\n");
+    let result = run(root.path(), &["check"], &[])?;
+    assert_eq!(result.code, 2, "{}{}", result.out, result.err);
+    assert!(
+        result.err.contains("multiple config files found"),
+        "{}",
+        result.err
+    );
+    Ok(())
+}
+
+#[test]
 fn a_package_maps_extensions_and_the_project_overrides_it() -> TestResult {
     let suite = Suite::new("package-settings-formats");
     let root = project(

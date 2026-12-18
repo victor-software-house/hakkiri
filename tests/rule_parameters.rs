@@ -334,7 +334,7 @@ fn a_rule_written_twice_under_params_is_refused() -> TestResult {
     assert!(
         result
             .err
-            .contains("failed .config/hakkiri.yaml: line 6: duplicate mapping key"),
+            .contains("failed .config/hakkiri.yaml: line 6: duplicate key `Vale.Repetition`"),
         "{}",
         result.err
     );

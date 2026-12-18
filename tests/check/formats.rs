@@ -398,7 +398,8 @@ fn json_holds_no_escape_byte_under_forced_colour(
         result.out,
         result.err
     );
-    let json: Value = serde_json::from_str(&result.out)?;
+    let payload = if expected_code == 2 { &result.err } else { &result.out };
+    let json: Value = serde_json::from_str(payload)?;
     assert_eq!(result.code, expected_code);
     if expected_code == 0 {
         let alerts = json["alerts"].as_array().ok_or("no alerts array")?;
@@ -609,5 +610,77 @@ fn a_file_outside_the_root_draws_a_warning() -> TestResult {
     assert_eq!(result.code, 0, "{}", result.err);
     assert_eq!(result.lines().last(), Some(&"1 alert in 1 file"));
     assert_eq!(result.err, OUTSIDE_WARNING);
+    Ok(())
+}
+
+#[test]
+fn upward_discovery_from_subdir_finds_config_and_lints_subdir() -> TestResult {
+    let suite = Suite::new("check-upward-subdir");
+    let root = project(
+        &suite,
+        "upward",
+        indoc! {"
+            packages:
+              - path: styles
+            files:
+              '**/*.md': {styles: [Team]}
+        "},
+    );
+    root.file("docs/sub/a.md", "This is very good.\n");
+    root.file("root.md", "This is very good.\n");
+    let result = run(&root.path().join("docs/sub"), &["check"], &[])?;
+    assert_eq!(result.code, 0, "{}{}", result.out, result.err);
+    assert_eq!(
+        result.lines(),
+        [
+            "a.md:1:9: warning Team.Filler: Remove 'very'.",
+            "1 alert in 1 file",
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn config_yml_extension_is_discovered() -> TestResult {
+    let suite = Suite::new("check-config-yml");
+    let root = suite.scenario("yml");
+    root.file("styles/Team/Filler.yml", FILLER);
+    root.file(".config/hakkiri.yml", CONFIG);
+    root.file("a.md", "This is very good.\n");
+    let result = run(root.path(), &["check"], &[])?;
+    assert_eq!(result.code, 0, "{}{}", result.out, result.err);
+    assert_eq!(result.lines(), ONLY_A);
+    Ok(())
+}
+
+#[test]
+fn dual_config_yaml_and_yml_fails_closed() -> TestResult {
+    let suite = Suite::new("check-dual-config");
+    let root = project(&suite, "dual", CONFIG);
+    root.file(".config/hakkiri.yml", CONFIG);
+    root.file("a.md", "Fine.\n");
+    let result = run(root.path(), &["check"], &[])?;
+    assert_eq!(result.code, 2, "{}{}", result.out, result.err);
+    assert!(
+        result.err.contains("multiple config files found"),
+        "{}",
+        result.err
+    );
+    Ok(())
+}
+
+#[test]
+fn upward_discovery_stops_at_git_boundary() -> TestResult {
+    let suite = Suite::new("check-git-boundary");
+    let root = project(&suite, "boundary", CONFIG);
+    root.file("child/.git/HEAD", "ref: refs/heads/main\n");
+    root.file("child/a.md", "This is very good.\n");
+    let result = run(&root.path().join("child"), &["check"], &[])?;
+    assert_eq!(result.code, 2, "{}{}", result.out, result.err);
+    assert!(
+        result.err.contains(".config/hakkiri.yaml"),
+        "{}",
+        result.err
+    );
     Ok(())
 }

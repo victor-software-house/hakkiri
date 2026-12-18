@@ -336,7 +336,7 @@ fn a_vocab_that_is_not_a_list_is_an_error() -> TestResult {
         "{}{}",
         glob_result.out, glob_result.err
     );
-    insta::assert_snapshot!(top_result.err.trim(), @"failed .config/hakkiri.yaml: line 3: expected sequence start");
+    insta::assert_snapshot!(top_result.err.trim(), @"failed .config/hakkiri.yaml: line 3: expected a sequence, found a scalar");
     insta::assert_snapshot!(glob_result.err.trim(), @"failed .config/hakkiri.yaml: line 6: vocab: is a list of vocabulary names");
     Ok(())
 }

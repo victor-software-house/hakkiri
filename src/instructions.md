@@ -206,6 +206,7 @@ Every long option reads `HAKKIRI_<LONG>`.
 - `HAKKIRI_FAIL_LEVEL` sets the level.
 - `HAKKIRI_COVERAGE` turns coverage on for `test`.
 - `HAKKIRI_FORMAT=json` selects JSON.
+- `--json` (`HAKKIRI_JSON`) selects JSON, and `--stream` (`HAKKIRI_STREAM`) writes newline-delimited JSON.
 - `HAKKIRI_COLOR` and `HAKKIRI_QUIET` set the shared flags `--color` and `--quiet`, and `--no-color` has no variable.
 - `HAKKIRI_GITIGNORE` takes `true` or `false`, so `HAKKIRI_GITIGNORE=false` reads the files git ignores.
   `--no-gitignore` has no variable.
@@ -233,7 +234,8 @@ files:
 
 ### Config file and root
 
-The config is `.config/hakkiri.yaml` in the current directory, or the file given by `--config`.
+The config is `.config/hakkiri.yaml` or `.config/hakkiri.yml`, searched upward from the current directory to the repository boundary (`.git`), or the file given by `--config`.
+Two config files in the same `.config` directory fail the run with exit 2.
 Every `path` and glob is relative to the project root, the folder that contains `.config`.
 
 A file outside the root matches no glob, and a path given outside the root draws a warning on standard error.

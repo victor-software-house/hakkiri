@@ -1,5 +1,5 @@
 a-list	8	max: takes one value: a number, `true` or `false`, or text	[internal]:E100:1 error(s) decoding:
-an-action	8	rule `Team.Exist`: expected mapping start	styles/Team/Exist.yml:0:E201:expected a map, got 'string'
+an-action	8	rule `Team.Exist`: expected a mapping, found a scalar	styles/Team/Exist.yml:0:E201:expected a map, got 'string'
 bad-scope	8	scope: rule `Team.Exist`: `bogus` is not a scope hakkiri defines	(no error)
 decimal	8	max: rule `Vale.Repetition`: must be a whole number of 0 or more, found `1.5`	[internal]:E100:1 error(s) decoding:
 flag-number	8	ignorecase: rule `Team.Exist`: must be true or false, found `1`	(no error)

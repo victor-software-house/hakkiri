@@ -15,10 +15,10 @@ mod raw;
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::{fs, io, mem, path, slice};
 
-use ctl_core::input::{FieldPath, Input, Tagged};
+use ctl_core::input::{CONFIG_DIR, ConfigSearch, FieldPath, Input, Tagged, project_root_of};
 use garde::Validate;
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 use hakkiri::Language;
@@ -36,8 +36,8 @@ use crate::formats::Formats;
 use crate::package;
 use crate::vocabulary::{self, SETTINGS_FOLDER, Vocabulary};
 
-/// Where the config is when no flag or variable names another file.
-pub(crate) const DEFAULT: &str = ".config/hakkiri.yaml";
+/// File stem of the project config under `.config/`.
+pub(crate) const STEM: &str = "hakkiri";
 
 /// The most packages one chain may hold: a package the project lists, the
 /// packages it lists, and so on.
@@ -1051,14 +1051,57 @@ struct Held {
 /// resolved.
 fn project_root(config: &Path) -> io::Result<PathBuf> {
     let real = fs::canonicalize(config)?;
-    let folder = real
-        .parent()
-        .ok_or_else(|| io::Error::other("the config file has no folder"))?;
-    let root = match folder.file_name() {
-        Some(name) if name == ".config" => folder.parent().unwrap_or(folder),
-        _ => folder,
+    if real.parent().is_none() {
+        return Err(io::Error::other("the config file has no folder"));
+    }
+    Ok(project_root_of(&real))
+}
+
+/// Resolves an explicit config path or discovers `.config/hakkiri.{yaml,yml}`
+/// upward to the repository boundary.
+///
+/// # Errors
+///
+/// Returns every fault reported by [`Input::resolve_config`].
+pub(crate) fn resolve(explicit: Option<&Path>) -> Result<PathBuf, LoadError> {
+    let located = Input::resolve_config(
+        explicit,
+        Path::new("."),
+        STEM,
+        ConfigSearch::config_dir_only(),
+    )
+    .map_err(|mut error| {
+        if error.name.starts_with("./") {
+            error.name.drain(..2);
+        }
+        LoadError::from(error)
+    })?;
+    if explicit.is_some() {
+        return Ok(located.path().to_path_buf());
+    }
+    Ok(display_path(located.path(), located.root()))
+}
+
+/// Formats a discovered config path relative to the current directory when
+/// it lives inside `cwd` or an ancestor project root.
+fn display_path(path: &Path, root: &Path) -> PathBuf {
+    let Ok(cwd) = fs::canonicalize(".") else {
+        return path.to_path_buf();
     };
-    Ok(root.to_path_buf())
+    if let Ok(rel) = path.strip_prefix(&cwd) {
+        return rel.to_path_buf();
+    }
+    if let (Ok(up), Ok(rel)) = (cwd.strip_prefix(root), path.strip_prefix(root)) {
+        let mut out = PathBuf::new();
+        for part in up.components() {
+            if matches!(part, Component::Normal(_)) {
+                out.push("..");
+            }
+        }
+        out.push(rel);
+        return out;
+    }
+    path.to_path_buf()
 }
 
 /// One config file whose settings apply: a package's, or the project's.
@@ -1202,11 +1245,18 @@ impl<'a> Walk<'a> {
         let Some(top) = self.top_of(styles) else {
             return;
         };
-        let path = top.join(DEFAULT);
-        if !path.is_file() {
+        let path = match Input::discover_config(&top, STEM) {
+            Ok(Some(path)) => path,
+            Ok(None) => return,
+            Err(error) => {
+                self.problems.extend(LoadError::from(error).problems);
+                return;
+            }
+        };
+        let Some(file_name) = path.file_name() else {
             return;
-        }
-        let name = shown.join(DEFAULT).display().to_string();
+        };
+        let name = shown.join(CONFIG_DIR).join(file_name).display().to_string();
         let text = match fs::read_to_string(&path) {
             Ok(text) => text,
             Err(error) => {

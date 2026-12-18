@@ -86,7 +86,7 @@ fn a_rule_with_no_message() -> TestResult {
         extends: existence
         tokens: [very]
     "})?;
-    insta::assert_snapshot!(message, @"Team/Rule.yml:2:1: missing field `message`");
+    insta::assert_snapshot!(message, @"Team/Rule.yml:1:1: missing field `message`");
     Ok(())
 }
 
@@ -130,7 +130,7 @@ fn token_in_an_existence_rule() -> TestResult {
         message: m
         token: very
     "})?;
-    insta::assert_snapshot!(message, @"Team/Rule.yml:3:1: unknown field `token`, expected one of extends, message, level, scope, link, description, limit, action, matchcase, tests, raw, tokens, affix, exceptions, append, ignorecase, nonword, vocab");
+    insta::assert_snapshot!(message, @"Team/Rule.yml:3:1: unknown field `token`, expected one of `extends`, `message`, `level`, `scope`, `link`, `description`, `limit`, `action`, `matchcase`, `tests`, `raw`, `tokens`, `affix`, `exceptions`, `append`, `ignorecase`, `nonword`, `vocab`");
     Ok(())
 }
 

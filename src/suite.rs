@@ -10,7 +10,7 @@ use hakkiri::rule::{self, LoadError, Rule, TestCase, alert_lines, cases_from_tex
 use hakkiri::{Language, engine, parse, parse_ignoring};
 
 use crate::cli::{OnUnknown, TestArgs};
-use crate::config::{self, DEFAULT, Project};
+use crate::config::{self, Project};
 use crate::files::{FIRST_LINE, file_language, is_skipped, languages_of};
 use crate::report::{CaseResult, Failure, Tests, Uncovered};
 use crate::run::lint_planned;
@@ -22,10 +22,7 @@ const TEST_FILE: &str = ".test.yml";
 pub(crate) fn test(args: &TestArgs) -> Tests {
     let (files, mut failures) = find(&args.paths, &|_| false, &|_| true);
     let mut runner = Runner {
-        config: args
-            .config
-            .clone()
-            .unwrap_or_else(|| PathBuf::from(DEFAULT)),
+        config: args.config.clone(),
         cache_dir: args.cache_dir.clone(),
         project: None,
         rules: HashMap::new(),
@@ -217,7 +214,7 @@ enum Setup<'a> {
 
 /// What a run has done so far.
 struct Runner {
-    config: PathBuf,
+    config: Option<PathBuf>,
     /// The folder that keeps fetched packages, or the per-user default.
     cache_dir: Option<PathBuf>,
     /// The project config, read when the first case needs it.
@@ -411,10 +408,12 @@ impl Runner {
 
     /// The project config, read once.
     fn project(&mut self) -> Result<&Project, String> {
-        let (config, cache_dir) = (&self.config, self.cache_dir.as_deref());
+        let (config, cache_dir) = (self.config.as_deref(), self.cache_dir.as_deref());
         self.project
             .get_or_insert_with(|| {
-                config::load(config, cache_dir).map_err(|error| one_line(&error))
+                config::resolve(config)
+                    .and_then(|path| config::load(&path, cache_dir))
+                    .map_err(|error| one_line(&error))
             })
             .as_ref()
             .map_err(Clone::clone)
