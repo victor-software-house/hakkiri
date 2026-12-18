@@ -73,7 +73,6 @@ fn copy_into(root: &Root<'_>, from: &Path, to: &Path) -> TestResult {
 /// A scenario folder that has the fixture's styles, text and configs.
 fn project<'a>(suite: &'a Suite, name: &str) -> Result<Root<'a>, Box<dyn Error>> {
     let root = suite.scenario(name);
-    copy_into(&root, &fixture().join("styles"), Path::new("styles"))?;
     root.file(
         "styles/config/vocabularies/Rep/accept.txt",
         indoc! {"

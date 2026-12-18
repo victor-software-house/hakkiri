@@ -237,7 +237,7 @@ fn a_walk_from_another_folder_skips_the_package_folders() -> TestResult {
 
 #[test]
 fn a_file_named_two_ways_is_linted_once() -> TestResult {
-    let suite = Suite::new("check-twice");
+    let suite = Suite::new("check-twice-path");
     let root = project(&suite, "twice", CONFIG);
     root.file("docs/a.md", "This is very good.\n");
     root.file("docs/sub/.keep", "");

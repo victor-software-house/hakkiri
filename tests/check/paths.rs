@@ -30,7 +30,7 @@ fn a_package_entry_with_a_path_and_a_url_is_refused() -> TestResult {
 
 #[test]
 fn one_style_in_two_folders_is_refused() -> TestResult {
-    let suite = Suite::new("check-twice");
+    let suite = Suite::new("check-twice-style");
     let root = suite.scenario("twice");
     root.file("a/Team/Filler.yml", FILLER);
     root.file("b/Team/Filler.yml", FILLER);

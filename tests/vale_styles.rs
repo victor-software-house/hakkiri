@@ -124,7 +124,7 @@ fn all(result: &Run) -> String {
     "}
 )]
 fn a_chain_vale_refuses_is_refused(#[case] name: &str, #[case] child: &str) -> TestResult {
-    let suite = Suite::new("vale-faults");
+    let suite = Suite::new(&format!("vale-faults-{name}"));
     let root = project(&suite, name, child, KID);
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{name}: {}", all(&result));
@@ -149,7 +149,7 @@ fn an_extends_that_is_no_rule_name_is_refused_and_reads_nothing_outside(
     #[case] name: &str,
     #[case] extends: &str,
 ) -> TestResult {
-    let suite = Suite::new("vale-escape");
+    let suite = Suite::new(&format!("vale-escape-{name}"));
     let root = project(&suite, name, &format!("extends: '{extends}'\n"), KID);
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{name}: {}", all(&result));
@@ -199,7 +199,7 @@ fn a_rule_hakkiri_cannot_run_fails_the_run_while_the_rest_of_its_style_runs(
     #[case] name: &str,
     #[case] rule: &str,
 ) -> TestResult {
-    let suite = Suite::new("vale-script");
+    let suite = Suite::new(&format!("vale-script-{name}"));
     let root = cannot(&suite, name, rule, KID);
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{name}: {}", all(&result));

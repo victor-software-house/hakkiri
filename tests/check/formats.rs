@@ -376,14 +376,14 @@ fn a_clean_run() -> TestResult {
 }
 
 #[rstest]
-#[case::valid(&["check", "--format", "json"], 0)]
-#[case::bogus(&["check", "--bogus", "--format", "json"], 2)]
+#[case::valid("valid", &["check", "--format", "json"], 0)]
+#[case::bogus("bogus", &["check", "--bogus", "--format", "json"], 2)]
 fn json_holds_no_escape_byte_under_forced_colour(
+    #[case] name: &str,
     #[case] args: &[&str],
     #[case] expected_code: i32,
 ) -> TestResult {
-    let tag = if expected_code == 0 { "valid" } else { "bogus" };
-    let suite = Suite::new(&format!("check-json-{tag}"));
+    let suite = Suite::new(&format!("check-json-{name}"));
     let root = project(&suite, "json", CONFIG);
     root.file("a.md", "This is very good.\n");
     let forced = [
