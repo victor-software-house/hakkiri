@@ -1,5 +1,10 @@
 # Changelog
 
+## hakkiri [0.2.1](https://github.com/victor-software-house/hakkiri/compare/v0.2.0...v0.2.1) - 2026-12-18
+
+- Upgrade `ctl-core` to `0.9.0-rc.7`.
+  Search up to the repo root for `.config/hakkiri.yaml` or `.config/hakkiri.yml` ([`c16f250`](https://github.com/victor-software-house/hakkiri/commit/c16f250cafd84fd441fa3c2235b7a14eba2d9336)).
+
 ## hakkiri 0.2.0
 
 - Read `.config/hakkiri.yaml` in place of `.ctl/hakkiri.yaml` for project configs and package settings.
