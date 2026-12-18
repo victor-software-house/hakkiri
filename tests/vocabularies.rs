@@ -342,10 +342,10 @@ fn a_vocab_that_is_not_a_list_is_an_error() -> TestResult {
 }
 
 #[rstest]
-#[case::github("text/a.md:1:8: warning Team.Filler: Remove 'GitHub'.")]
-#[case::harness("text/a.md:1:19: warning Team.Filler: Remove 'harness'.")]
-fn a_config_with_no_vocab_loads_as_before(#[case] line: &str) -> TestResult {
-    let suite = Suite::new("vocabularies-none");
+#[case::github("github", "text/a.md:1:8: warning Team.Filler: Remove 'GitHub'.")]
+#[case::harness("harness", "text/a.md:1:19: warning Team.Filler: Remove 'harness'.")]
+fn a_config_with_no_vocab_loads_as_before(#[case] name: &str, #[case] line: &str) -> TestResult {
+    let suite = Suite::new(&format!("vocabularies-none-{name}"));
     let root = small(&suite, "none", "", "We use GitHub and harness.\n")?;
     let result = run(root.path(), &["check", "text/a.md"], &[])?;
     assert_eq!(result.code, 0, "{}{}", result.out, result.err);

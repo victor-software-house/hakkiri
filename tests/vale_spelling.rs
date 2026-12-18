@@ -302,10 +302,10 @@ fn each_package_adds_its_dictionaries_and_word_lists(
     let words = misspelt(&root, ".config/both.yaml", "text/prose.md")?;
     match expected {
         SpellingExpectation::Ignored => {
-            assert!(!words.contains(word), "{word} was reported: {words:?}")
+            assert!(!words.contains(word), "{word} was reported: {words:?}");
         }
         SpellingExpectation::Reported => {
-            assert!(words.contains(word), "{word} was not reported: {words:?}")
+            assert!(words.contains(word), "{word} was not reported: {words:?}");
         }
     }
     Ok(())
@@ -336,10 +336,10 @@ fn a_project_with_no_package_uses_the_built_in_dictionary_alone(
     let words = misspelt(&root, ".config/none.yaml", "text/prose.md")?;
     match expected {
         SpellingExpectation::Ignored => {
-            assert!(!words.contains(word), "{word} was reported: {words:?}")
+            assert!(!words.contains(word), "{word} was reported: {words:?}");
         }
         SpellingExpectation::Reported => {
-            assert!(words.contains(word), "{word} was not reported: {words:?}")
+            assert!(words.contains(word), "{word} was not reported: {words:?}");
         }
     }
     Ok(())

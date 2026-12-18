@@ -382,7 +382,8 @@ fn json_holds_no_escape_byte_under_forced_colour(
     #[case] args: &[&str],
     #[case] expected_code: i32,
 ) -> TestResult {
-    let suite = Suite::new("check-json");
+    let tag = if expected_code == 0 { "valid" } else { "bogus" };
+    let suite = Suite::new(&format!("check-json-{tag}"));
     let root = project(&suite, "json", CONFIG);
     root.file("a.md", "This is very good.\n");
     let forced = [

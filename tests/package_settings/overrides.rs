@@ -290,12 +290,13 @@ fn a_package_maps_extensions_and_the_project_overrides_it() -> TestResult {
 }
 
 #[rstest]
-#[case::fail_level("line 2: fail_level: belongs to the project's config")]
-#[case::packages("line 5: path: is not allowed in a package's settings")]
+#[case::fail_level("fail-level", "line 2: fail_level: belongs to the project's config")]
+#[case::packages("packages", "line 5: path: is not allowed in a package's settings")]
 fn a_refused_key_of_a_package_file_names_its_own_line_whatever_its_value_spans(
+    #[case] name: &str,
     #[case] expected: &str,
 ) -> TestResult {
-    let suite = Suite::new("package-settings-refused-key-lines");
+    let suite = Suite::new(&format!("package-settings-refused-key-lines-{name}"));
     let root = project(
         &suite,
         "refused",

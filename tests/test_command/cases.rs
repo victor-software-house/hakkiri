@@ -48,18 +48,20 @@ fn a_nested_rule_file_is_named_by_every_folder_under_its_style() -> TestResult {
 }
 
 #[rstest]
-#[case::plain(&["test", "Foo.yml"], "1 file, 1 passed, 0 failed")]
-#[case::dot_slash(&["test", "./Foo.yml"], "1 file, 1 passed, 0 failed")]
-#[case::coverage_dot(&["test", "--coverage", "."], "1 file, 1 passed, 0 failed, 0 uncovered")]
+#[case::plain("plain", &["test", "Foo.yml"], "1 file, 1 passed, 0 failed")]
+#[case::dot_slash("dot-slash", &["test", "./Foo.yml"], "1 file, 1 passed, 0 failed")]
+#[case::coverage_dot("coverage-dot", &["test", "--coverage", "."], "1 file, 1 passed, 0 failed, 0 uncovered")]
 #[case::coverage_parent(
+    "coverage-parent",
     &["test", "--coverage", "../Team/Foo.yml"],
     "1 file, 1 passed, 0 failed, 0 uncovered"
 )]
 fn a_rule_file_is_named_from_inside_its_style_folder(
+    #[case] name: &str,
     #[case] args: &[&str],
     #[case] count: &str,
 ) -> TestResult {
-    let suite = Suite::new("test-inside");
+    let suite = Suite::new(&format!("test-inside-{name}"));
     let root = suite.scenario("inside");
     root.file("styles/Team/Foo.yml", FOO);
     let folder = root.path().join("styles/Team");
@@ -201,10 +203,13 @@ fn an_explicit_node_modules_root_is_walked() -> TestResult {
 }
 
 #[rstest]
-#[case::valid(&["test", "--format", "json"])]
-#[case::bogus(&["test", "--bogus", "--format", "json"])]
-fn json_holds_no_escape_byte_under_forced_colour(#[case] args: &[&str]) -> TestResult {
-    let suite = Suite::new("test-json");
+#[case::valid("valid", &["test", "--format", "json"])]
+#[case::bogus("bogus", &["test", "--bogus", "--format", "json"])]
+fn json_holds_no_escape_byte_under_forced_colour(
+    #[case] name: &str,
+    #[case] args: &[&str],
+) -> TestResult {
+    let suite = Suite::new(&format!("test-json-{name}"));
     let root = styled(&suite, "json");
     let output = binary()
         .current_dir(root.path())

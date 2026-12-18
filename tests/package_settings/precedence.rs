@@ -173,13 +173,18 @@ fn a_forced_level_beats_a_more_specific_off() -> TestResult {
 
 #[rstest]
 #[case::code_span_size(
+    "code-span-size",
     "failed pkg/.config/hakkiri.yaml: line 1: code_span_size: `!override` is not allowed in a package's settings"
 )]
 #[case::rule(
+    "rule",
     "failed pkg/.config/hakkiri.yaml: line 4: Team.Filler: `!override` is not allowed in a package's settings"
 )]
-fn a_package_that_forces_a_value_is_an_error_naming_its_line(#[case] expected: &str) -> TestResult {
-    let suite = Suite::new("package-settings-package-forces");
+fn a_package_that_forces_a_value_is_an_error_naming_its_line(
+    #[case] name: &str,
+    #[case] expected: &str,
+) -> TestResult {
+    let suite = Suite::new(&format!("package-settings-package-forces-{name}"));
     let root = project(
         &suite,
         "forces",
@@ -205,13 +210,18 @@ fn a_package_that_forces_a_value_is_an_error_naming_its_line(#[case] expected: &
 
 #[rstest]
 #[case::code_span_size(
+    "code-span-size",
     "failed .config/hakkiri.yaml: line 3: code_span_size: `!important` is not a tag hakkiri reads"
 )]
 #[case::rule(
+    "rule",
     "failed .config/hakkiri.yaml: line 6: Team.Filler: `!important` is not a tag hakkiri reads"
 )]
-fn a_tag_other_than_override_is_an_error_naming_its_line(#[case] expected: &str) -> TestResult {
-    let suite = Suite::new("package-settings-other-tag");
+fn a_tag_other_than_override_is_an_error_naming_its_line(
+    #[case] name: &str,
+    #[case] expected: &str,
+) -> TestResult {
+    let suite = Suite::new(&format!("package-settings-other-tag-{name}"));
     let root = project(
         &suite,
         "tag",

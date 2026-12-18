@@ -493,7 +493,7 @@ fn a_rule_in_a_folder_under_a_style_is_named_by_every_folder() -> TestResult {
 fn two_files_with_one_rule_name_are_refused(
     #[values("Team.Terms", "Terms.yml", "Terms.custom.yml")] part: &str,
 ) -> TestResult {
-    let suite = Suite::new("check-clash");
+    let suite = Suite::new(&format!("check-clash-{}", part.replace('.', "-")));
     let root = suite.scenario("clash");
     root.file("styles/Team/Terms.yml", FILLER);
     root.file("styles/Team/Terms.custom.yml", HARSH);

@@ -339,7 +339,10 @@ fn front_matter_no_parser_reads_leaves_body_linted(
     #[case] file: &str,
     #[case] line: usize,
 ) -> TestResult {
-    let suite = Suite::new("front-matter-broken-body");
+    let suite = Suite::new(&format!(
+        "front-matter-broken-body-{}",
+        file.replace(['/', '.'], "-")
+    ));
     let root = suite.scenario("broken");
     for dir in ["styles", ".config"] {
         copy_into(&root, &fixture().join(dir), Path::new(dir))?;

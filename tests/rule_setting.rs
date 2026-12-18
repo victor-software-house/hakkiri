@@ -584,13 +584,14 @@ fn a_word_that_is_no_level_is_refused_with_its_line() -> TestResult {
 /// and `{`, and one setting key that contains a `.`.
 /// Each is written as one key of the config.
 #[rstest]
-#[case::glob_hint("line 4: Team.Hint: `yes` is not a level")]
-#[case::sub_hint("line 7: Team.Hint: `maybe` is not a level")]
-#[case::styles("line 8: styles: `Nope` is not a style in any package")]
+#[case::glob_hint("glob-hint", "line 4: Team.Hint: `yes` is not a level")]
+#[case::sub_hint("sub-hint", "line 7: Team.Hint: `maybe` is not a level")]
+#[case::styles("styles", "line 8: styles: `Nope` is not a style in any package")]
 fn a_fault_under_a_glob_key_with_dots_stars_and_slashes_lands_on_its_own_line(
+    #[case] name: &str,
     #[case] expected: &str,
 ) -> TestResult {
-    let suite = Suite::new("rule-setting-glob-lines");
+    let suite = Suite::new(&format!("rule-setting-glob-lines-{name}"));
     let root = project(
         &suite,
         "glob-lines",
@@ -609,12 +610,13 @@ fn a_fault_under_a_glob_key_with_dots_stars_and_slashes_lands_on_its_own_line(
 }
 
 #[rstest]
-#[case::hint("line 4: Team.Hint: `yes` is not a level")]
-#[case::styles("line 4: styles: `Nope` is not a style in any package")]
+#[case::hint("hint", "line 4: Team.Hint: `yes` is not a level")]
+#[case::styles("styles", "line 4: styles: `Nope` is not a style in any package")]
 fn a_fault_in_a_glob_written_in_flow_style_still_names_its_line(
+    #[case] name: &str,
     #[case] expected: &str,
 ) -> TestResult {
-    let suite = Suite::new("rule-setting-flow-lines");
+    let suite = Suite::new(&format!("rule-setting-flow-lines-{name}"));
     let root = project(
         &suite,
         "flow-lines",
@@ -656,14 +658,16 @@ fn a_fault_about_a_later_style_names_the_line_of_that_style() -> TestResult {
 /// The fault is about the key, so it points to the key's line and not the line
 /// below it.
 #[rstest]
-#[case::bad_glob("line 4: [a: is not a glob")]
+#[case::bad_glob("bad-glob", "line 4: [a: is not a glob")]
 #[case::unknown_rule(
+    "unknown-rule",
     "line 7: Nope.Rule: is neither `styles` nor a rule in any style the config loads"
 )]
 fn a_fault_about_a_key_with_a_block_value_names_the_line_of_the_key(
+    #[case] name: &str,
     #[case] expected: &str,
 ) -> TestResult {
-    let suite = Suite::new("rule-setting-key-lines");
+    let suite = Suite::new(&format!("rule-setting-key-lines-{name}"));
     let root = project(
         &suite,
         "key-lines",

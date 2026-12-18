@@ -262,9 +262,9 @@ fn a_case_through_a_config_that_lists_a_rule_hakkiri_cannot_run_is_not_run() -> 
 #[test]
 fn voices_and_std_pass_their_own_cases() -> TestResult {
     let suite = Suite::new("vale-upstream-cases");
-    let root = upstream_project(&suite, "cases", "  '*.md': {styles: []}\n");
+    let root = upstream_project(&suite, "cases", "  '*.md': {styles: []}\n")?;
     let base = upstream();
-    let voices = base.join("voices");
+    let voices = root.path().join("voices");
     let std = base.join("upstream/Std");
     let result = run(
         root.path(),
