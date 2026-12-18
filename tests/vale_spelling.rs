@@ -80,7 +80,7 @@ fn copy_into(root: &Root<'_>, from: &Path, to: &Path) -> TestResult {
 /// A scenario folder that has the fixture's packages, text and configs.
 fn project<'a>(suite: &'a Suite, name: &str) -> Result<Root<'a>, Box<dyn Error>> {
     let root = suite.scenario(name);
-    for folder in ["plain", "lists", "dicts", "text", ".config"] {
+    for folder in ["lists", "dicts", "text", ".config"] {
         copy_into(&root, &fixture().join(folder), Path::new(folder))?;
     }
     root.file(
