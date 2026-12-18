@@ -1,5 +1,7 @@
 //! Split integration tests for `tree`.
 
+use rstest::rstest;
+
 use super::*;
 
 #[test]
@@ -51,15 +53,21 @@ fn a_table() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn a_url_in_a_fenced_block() -> TestResult {
+#[rstest]
+#[case::example("https://example.com")]
+#[case::definition("https://definition.example")]
+fn a_url_in_a_fenced_block(#[case] url: &str) -> TestResult {
     let fixture = load("code-and-markup.md")?;
-    for url in ["https://example.com", "https://definition.example"] {
-        assert!(
-            !fixture.prose().iter().any(|text| text.contains(url)),
-            "{url} reached a prose node"
-        );
-    }
+    assert!(
+        !fixture.prose().iter().any(|text| text.contains(url)),
+        "{url} reached a prose node"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_fenced_block_keeps_its_url_in_raw_scope() -> TestResult {
+    let fixture = load("code-and-markup.md")?;
     let raw = fixture.nodes(Scope::Raw);
     assert_eq!(raw.len(), 1);
     assert_eq!(raw[0].span, 0..fixture.source.len());
@@ -104,26 +112,27 @@ fn spans_are_bytes_not_characters() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn a_jsx_element_with_text() -> TestResult {
+#[rstest]
+fn a_jsx_element_with_text(
+    #[values(
+        "import",
+        "export",
+        "title=\"t\"",
+        "<Note",
+        "</Note>",
+        "<b>",
+        "<Callout>"
+    )]
+    markup: &str,
+) -> TestResult {
     let fixture = load("mdx.mdx")?;
     let paragraphs = fixture.texts(Scope::Paragraph);
     assert!(paragraphs.iter().any(|text| text == "Read this."));
     for text in fixture.prose() {
-        for markup in [
-            "import",
-            "export",
-            "title=\"t\"",
-            "<Note",
-            "</Note>",
-            "<b>",
-            "<Callout>",
-        ] {
-            assert!(
-                !text.contains(markup),
-                "{markup} reached the prose node {text:?}"
-            );
-        }
+        assert!(
+            !text.contains(markup),
+            "{markup} reached the prose node {text:?}"
+        );
     }
     assert!(paragraphs.iter().any(|text| text == "A paragraph inside."));
     // Vale reads an expression as code, in a heading and in a line of text.
@@ -287,20 +296,17 @@ fn a_paragraph_over_indented_doc_lines() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn code_html_and_definitions_are_gaps() -> TestResult {
+#[rstest]
+#[case::example("https://example.com")]
+#[case::def("https://def.example")]
+#[case::html("https://h.example")]
+#[case::inline("https://x.example")]
+fn code_html_and_definitions_are_gaps(#[case] url: &str) -> TestResult {
     let fixture = load("cuts.md")?;
-    for url in [
-        "https://example.com",
-        "https://def.example",
-        "https://h.example",
-        "https://x.example",
-    ] {
-        assert!(
-            !fixture.prose().iter().any(|text| text.contains(url)),
-            "{url} reached a prose node"
-        );
-    }
+    assert!(
+        !fixture.prose().iter().any(|text| text.contains(url)),
+        "{url} reached a prose node"
+    );
     assert_eq!(fixture.texts(Scope::Paragraph), ["An item", "Click here."]);
     assert_eq!(fixture.texts(Scope::List), ["An item"]);
     Ok(())
@@ -345,8 +351,10 @@ fn table_rows_without_outer_pipes_and_in_a_quote() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn jsdoc_types_names_and_examples_are_not_prose() -> TestResult {
+#[rstest]
+fn jsdoc_types_names_and_examples_are_not_prose(
+    #[values("const x", "@Component", "class A", "{number}", "{string}")] code: &str,
+) -> TestResult {
     let fixture = load("jsdoc-more.ts")?;
     assert_eq!(
         fixture.texts(Scope::Paragraph),
@@ -362,9 +370,7 @@ fn jsdoc_types_names_and_examples_are_not_prose() -> TestResult {
         ]
     );
     let prose = fixture.prose().join("\n");
-    for code in ["const x", "@Component", "class A", "{number}", "{string}"] {
-        assert!(!prose.contains(code), "{code} reached the prose");
-    }
+    assert!(!prose.contains(code), "{code} reached the prose");
     Ok(())
 }
 
@@ -384,19 +390,25 @@ fn a_banner_leaves_no_punctuation() -> TestResult {
     Ok(())
 }
 
+#[rstest]
+#[case::crlf_rs("crlf.rs")]
+#[case::tabs_rs("tabs.rs")]
+#[case::tabs_md("tabs.md")]
+fn line_endings_and_tabs_stay_out_of_the_text(#[case] name: &str) -> TestResult {
+    let fixture = load(name)?;
+    let paragraphs = fixture.texts(Scope::Paragraph);
+    assert!(!paragraphs.is_empty(), "{name} gave no paragraph");
+    let bad: Vec<&str> = paragraphs
+        .iter()
+        .map(String::as_str)
+        .filter(|text| text.contains('\r') || text.contains("///"))
+        .collect();
+    assert_eq!(bad, Vec::<&str>::new(), "{name}");
+    Ok(())
+}
+
 #[test]
-fn line_endings_and_tabs_stay_out_of_the_text() -> TestResult {
-    for name in ["crlf.rs", "tabs.rs", "tabs.md"] {
-        let fixture = load(name)?;
-        let paragraphs = fixture.texts(Scope::Paragraph);
-        assert!(!paragraphs.is_empty(), "{name} gave no paragraph");
-        let bad: Vec<&str> = paragraphs
-            .iter()
-            .map(String::as_str)
-            .filter(|text| text.contains('\r') || text.contains("///"))
-            .collect();
-        assert_eq!(bad, Vec::<&str>::new(), "{name}");
-    }
+fn crlf_paragraphs_strip_carriage_returns() -> TestResult {
     assert_eq!(
         load("crlf.md")?.texts(Scope::Paragraph),
         [

@@ -144,39 +144,42 @@ fn a_rule_hakkiri_cannot_run_is_ignored_in_a_style_no_glob_lists() -> TestResult
     Ok(())
 }
 
-#[test]
-fn a_level_or_on_does_not_make_a_rule_hakkiri_cannot_run_run() -> TestResult {
-    let suite = Suite::new("vale-script-level");
-    for (name, setting) in [("level", "warning"), ("on", "on")] {
-        let root = cannot(
-            &suite,
-            name,
-            SCRIPT,
-            &formatdoc!(
-                "
-                    packages:
-                      - path: styles
-                    files:
-                      '*.md': {{styles: [Other], Kid.Cannot: {setting}}}
-                "
-            ),
-        );
-        root.file(
-            "styles/Other/Plain.yml",
-            indoc! {"
-                extends: existence
-                message: Plain
-                tokens: [swapme]
-            "},
-        );
-        let result = run(root.path(), &["check"], &[])?;
-        assert_eq!(result.code, 2, "{name}: {}", all(&result));
-        assert!(
-            all(&result).contains("set `Kid.Cannot: off` under `files` to leave it out"),
-            "{name}: {}",
-            all(&result)
-        );
-    }
+#[rstest]
+#[case::level("level", "warning")]
+#[case::on("on", "on")]
+fn a_level_or_on_does_not_make_a_rule_hakkiri_cannot_run_run(
+    #[case] name: &str,
+    #[case] setting: &str,
+) -> TestResult {
+    let suite = Suite::new(&format!("vale-script-level-{name}"));
+    let root = cannot(
+        &suite,
+        name,
+        SCRIPT,
+        &formatdoc!(
+            "
+                packages:
+                  - path: styles
+                files:
+                  '*.md': {{styles: [Other], Kid.Cannot: {setting}}}
+            "
+        ),
+    );
+    root.file(
+        "styles/Other/Plain.yml",
+        indoc! {"
+            extends: existence
+            message: Plain
+            tokens: [swapme]
+        "},
+    );
+    let result = run(root.path(), &["check"], &[])?;
+    assert_eq!(result.code, 2, "{name}: {}", all(&result));
+    assert!(
+        all(&result).contains("set `Kid.Cannot: off` under `files` to leave it out"),
+        "{name}: {}",
+        all(&result)
+    );
     Ok(())
 }
 
@@ -259,9 +262,9 @@ fn a_case_through_a_config_that_lists_a_rule_hakkiri_cannot_run_is_not_run() -> 
 #[test]
 fn voices_and_std_pass_their_own_cases() -> TestResult {
     let suite = Suite::new("vale-upstream-cases");
-    let root = upstream_project(&suite, "cases", "  '*.md': {styles: []}\n");
+    let root = upstream_project(&suite, "cases", "  '*.md': {styles: []}\n")?;
     let base = upstream();
-    let voices = base.join("voices");
+    let voices = root.path().join("voices");
     let std = base.join("upstream/Std");
     let result = run(
         root.path(),

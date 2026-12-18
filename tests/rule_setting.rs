@@ -20,6 +20,7 @@ mod common;
 
 use common::run;
 use ctl_core::fixture::{Root, Suite};
+use rstest::rstest;
 
 type TestResult = Result<(), Box<dyn Error>>;
 
@@ -582,9 +583,15 @@ fn a_word_that_is_no_level_is_refused_with_its_line() -> TestResult {
 /// The three faults below sit under glob keys that contain `.`, `*`, `/`, `[`
 /// and `{`, and one setting key that contains a `.`.
 /// Each is written as one key of the config.
-#[test]
-fn a_fault_under_a_glob_key_with_dots_stars_and_slashes_lands_on_its_own_line() -> TestResult {
-    let suite = Suite::new("rule-setting-glob-lines");
+#[rstest]
+#[case::glob_hint("glob-hint", "line 4: Team.Hint: `yes` is not a level")]
+#[case::sub_hint("sub-hint", "line 7: Team.Hint: `maybe` is not a level")]
+#[case::styles("styles", "line 8: styles: `Nope` is not a style in any package")]
+fn a_fault_under_a_glob_key_with_dots_stars_and_slashes_lands_on_its_own_line(
+    #[case] name: &str,
+    #[case] expected: &str,
+) -> TestResult {
+    let suite = Suite::new(&format!("rule-setting-glob-lines-{name}"));
     let root = project(
         &suite,
         "glob-lines",
@@ -598,19 +605,18 @@ fn a_fault_under_a_glob_key_with_dots_stars_and_slashes_lands_on_its_own_line() 
     );
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
-    for expected in [
-        "line 4: Team.Hint: `yes` is not a level",
-        "line 7: Team.Hint: `maybe` is not a level",
-        "line 8: styles: `Nope` is not a style in any package",
-    ] {
-        assert!(result.err.contains(expected), "{expected}: {}", result.err);
-    }
+    assert!(result.err.contains(expected), "{expected}: {}", result.err);
     Ok(())
 }
 
-#[test]
-fn a_fault_in_a_glob_written_in_flow_style_still_names_its_line() -> TestResult {
-    let suite = Suite::new("rule-setting-flow-lines");
+#[rstest]
+#[case::hint("hint", "line 4: Team.Hint: `yes` is not a level")]
+#[case::styles("styles", "line 4: styles: `Nope` is not a style in any package")]
+fn a_fault_in_a_glob_written_in_flow_style_still_names_its_line(
+    #[case] name: &str,
+    #[case] expected: &str,
+) -> TestResult {
+    let suite = Suite::new(&format!("rule-setting-flow-lines-{name}"));
     let root = project(
         &suite,
         "flow-lines",
@@ -618,12 +624,7 @@ fn a_fault_in_a_glob_written_in_flow_style_still_names_its_line() -> TestResult 
     );
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
-    for expected in [
-        "line 4: Team.Hint: `yes` is not a level",
-        "line 4: styles: `Nope` is not a style in any package",
-    ] {
-        assert!(result.err.contains(expected), "{expected}: {}", result.err);
-    }
+    assert!(result.err.contains(expected), "{expected}: {}", result.err);
     Ok(())
 }
 
@@ -656,9 +657,17 @@ fn a_fault_about_a_later_style_names_the_line_of_that_style() -> TestResult {
 /// with a block value.
 /// The fault is about the key, so it points to the key's line and not the line
 /// below it.
-#[test]
-fn a_fault_about_a_key_with_a_block_value_names_the_line_of_the_key() -> TestResult {
-    let suite = Suite::new("rule-setting-key-lines");
+#[rstest]
+#[case::bad_glob("bad-glob", "line 4: [a: is not a glob")]
+#[case::unknown_rule(
+    "unknown-rule",
+    "line 7: Nope.Rule: is neither `styles` nor a rule in any style the config loads"
+)]
+fn a_fault_about_a_key_with_a_block_value_names_the_line_of_the_key(
+    #[case] name: &str,
+    #[case] expected: &str,
+) -> TestResult {
+    let suite = Suite::new(&format!("rule-setting-key-lines-{name}"));
     let root = project(
         &suite,
         "key-lines",
@@ -672,11 +681,6 @@ fn a_fault_about_a_key_with_a_block_value_names_the_line_of_the_key() -> TestRes
     );
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
-    for expected in [
-        "line 4: [a: is not a glob",
-        "line 7: Nope.Rule: is neither `styles` nor a rule in any style the config loads",
-    ] {
-        assert!(result.err.contains(expected), "{expected}: {}", result.err);
-    }
+    assert!(result.err.contains(expected), "{expected}: {}", result.err);
     Ok(())
 }

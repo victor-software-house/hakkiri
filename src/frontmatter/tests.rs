@@ -8,6 +8,7 @@ use std::fmt::Write as _;
 use std::fs;
 
 use ctl_core::{formatdoc, indoc};
+use rstest::rstest;
 
 use super::{blank, fault, leading, span};
 use crate::markdown::{Flavor, build};
@@ -107,28 +108,25 @@ fn an_opening_fence_may_carry_blanks_after_it() {
     assert_eq!(read(&leading(toml), toml), [pair("title", "A very title")]);
 }
 
-#[test]
-fn a_file_whose_fence_carries_blanks_has_its_values_in_the_tree() {
-    for source in [
-        indoc! {"
-            --- \t
-            title: A very title
-            ---
+#[rstest]
+#[case::yaml(indoc! {"
+    --- \t
+    title: A very title
+    ---
 
-            Body.
-        "},
-        indoc! {"
-            +++ 
-            title = \"A very title\"
-            +++
+    Body.
+"})]
+#[case::toml(indoc! {"
+    +++ 
+    title = \"A very title\"
+    +++
 
-            Body.
-        "},
-    ] {
-        let built = build(source, Flavor::Markdown).unwrap();
-        let values = built.nodes.iter().filter(|node| node.label.is_some());
-        assert_eq!(read(values, source), [pair("title", "A very title")]);
-    }
+    Body.
+"})]
+fn a_file_whose_fence_carries_blanks_has_its_values_in_the_tree(#[case] source: &str) {
+    let built = build(source, Flavor::Markdown).unwrap();
+    let values = built.nodes.iter().filter(|node| node.label.is_some());
+    assert_eq!(read(values, source), [pair("title", "A very title")]);
 }
 
 #[test]

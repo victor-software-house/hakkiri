@@ -2,7 +2,7 @@
 //!
 //! `tests/fixtures/sequence/rules` contains one rule file for each shape of
 //! token the check reads.
-//! `inputs.txt` contains the texts to read: hand-written headings and
+//! `inputs.md` contains the texts to read: hand-written headings and
 //! sentences, and every third line of "The Adventures of Sherlock Holmes", a
 //! public domain text.
 //!
@@ -17,7 +17,7 @@
 //!
 //! Vale cuts each text again with prose's segmenter and tags each part apart.
 //! hakkiri tags the sentence its own splitter gave, whole.
-//! `inputs.txt` contains the texts that the segmenter reads as one sentence,
+//! `inputs.md` contains the texts that the segmenter reads as one sentence,
 //! so both tag the same words.
 
 #![expect(
@@ -65,7 +65,7 @@ fn alerts(name: &str, text: &str, sentence: &str) -> Result<Vec<(String, String)
 /// from Vale's rows in it.
 fn compare(directory: &str) -> Result<(usize, Vec<String>), Box<dyn Error>> {
     let root = fixture::path("tests/fixtures").join(directory);
-    let inputs = fs::read_to_string(root.join("inputs.txt"))?;
+    let inputs = fs::read_to_string(root.join("inputs.md"))?;
     let fixture = fs::read_to_string(root.join("vale.tsv"))?;
     let mut expected: HashMap<(&str, &str), Vec<(String, String)>> = HashMap::new();
     for line in fixture.lines() {

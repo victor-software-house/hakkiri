@@ -1,5 +1,7 @@
 //! Split integration tests for `alerts`.
 
+use rstest::rstest;
+
 use super::*;
 
 #[test]
@@ -451,24 +453,26 @@ fn a_match_across_a_code_span_is_a_match() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn a_match_that_starts_or_ends_on_a_code_span_is_no_match() -> TestResult {
-    for token in [r"[^ ]+ now", r"Run [^ ]+"] {
-        let rule = formatdoc!(
-            "
-            extends: existence
-            message: m
-            nonword: true
-            tokens: ['{token}']
+#[rstest]
+#[case::starts_in_code(r"[^ ]+ now")]
+#[case::ends_in_code(r"Run [^ ]+")]
+fn a_match_that_starts_or_ends_on_a_code_span_is_no_match(#[case] token: &str) -> TestResult {
+    let rule = formatdoc!(
         "
-        );
-        assert_eq!(markdown(&rule, "Run `cargo` now.")?, Vec::<Alert>::new());
-    }
+        extends: existence
+        message: m
+        nonword: true
+        tokens: ['{token}']
+    "
+    );
+    assert_eq!(markdown(&rule, "Run `cargo` now.")?, Vec::<Alert>::new());
     Ok(())
 }
 
-#[test]
-fn an_occurrence_counts_no_code_span() -> TestResult {
+#[rstest]
+#[case::three_spans("Run `a`, `b`, `c` and `one two three` today.\n")]
+#[case::four_word_span("Two words `four word span` more.\n")]
+fn an_occurrence_counts_no_code_span(#[case] source: &str) -> TestResult {
     let rule = |token: &str| {
         formatdoc!(
             "
@@ -480,18 +484,14 @@ fn an_occurrence_counts_no_code_span() -> TestResult {
         "
         )
     };
-    let count = |token: &str, source: &str| -> Result<Vec<String>, Box<dyn Error>> {
+    let count = |token: &str| -> Result<Vec<String>, Box<dyn Error>> {
         Ok(markdown(&rule(token), source)?
             .into_iter()
             .map(|alert| alert.message)
             .collect())
     };
-    let first = "Run `a`, `b`, `c` and `one two three` today.\n";
-    let second = "Two words `four word span` more.\n";
-    for source in [first, second] {
-        assert_eq!(count(r"(?:\b\w+\b|\*+)", source)?, ["3"]);
-        assert_eq!(count(r"\b\w+\b", source)?, ["3"]);
-    }
+    assert_eq!(count(r"(?:\b\w+\b|\*+)")?, ["3"]);
+    assert_eq!(count(r"\b\w+\b")?, ["3"]);
     Ok(())
 }
 

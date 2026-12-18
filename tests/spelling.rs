@@ -104,7 +104,7 @@ fn a_filter_of_the_rule() -> TestResult {
 #[test]
 fn a_project_term_in_an_ignore_list() -> TestResult {
     assert_eq!(
-        matched(&rule("ignore: [terms.txt]\n"), "Run hakkiri now.\n")?,
+        matched(&rule("ignore: [terms.words]\n"), "Run hakkiri now.\n")?,
         NONE
     );
     assert_eq!(matched(&rule(""), "Run hakkiri now.\n")?, ["hakkiri"]);
@@ -219,28 +219,25 @@ fn a_missing_dictionary_is_refused() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn a_path_that_leaves_the_package_is_refused() -> TestResult {
-    for extra in [
-        "dictionaries: ['../x']\n",
-        "ignore: ['../../Cargo.toml']\n",
-        indoc! {"
-            aff: ../../Cargo.toml
-            dic: ../../Cargo.toml
-        "},
-        "dicpath: ..\n",
-    ] {
-        let refused = Rule::from_text_in(
-            "Team.Spelling",
-            "Team/Spelling.yml",
-            &rule(extra),
-            &package(),
-        )
-        .err()
-        .ok_or("the rule loaded")?;
-        let message = refused.to_string();
-        assert!(message.contains("leaves the package"), "{extra}: {message}");
-    }
+#[rstest]
+#[case::dictionaries("dictionaries: ['../x']\n")]
+#[case::ignore("ignore: ['../../Cargo.toml']\n")]
+#[case::aff_dic(indoc! {"
+    aff: ../../Cargo.toml
+    dic: ../../Cargo.toml
+"})]
+#[case::dicpath("dicpath: ..\n")]
+fn a_path_that_leaves_the_package_is_refused(#[case] extra: &str) -> TestResult {
+    let refused = Rule::from_text_in(
+        "Team.Spelling",
+        "Team/Spelling.yml",
+        &rule(extra),
+        &package(),
+    )
+    .err()
+    .ok_or("the rule loaded")?;
+    let message = refused.to_string();
+    assert!(message.contains("leaves the package"), "{extra}: {message}");
     Ok(())
 }
 

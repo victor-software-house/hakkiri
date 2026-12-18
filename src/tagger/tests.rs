@@ -23,6 +23,8 @@ use std::error::Error;
 use std::fs;
 use std::time::{Duration, Instant};
 
+use rstest::rstest;
+
 use super::tokens::{CONTRACTIONS, Contractions, is_emoticon, is_special};
 use super::{FormatError, Tagger, treebank};
 use crate::{assets, fixture};
@@ -67,31 +69,24 @@ fn file_is_a_noun_after_an_imperative() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn contractions_curly_quotes_and_marks_split_off() -> TestResult {
-    let cases: [(&str, &[&str]); 6] = [
-        (
-            "They'll save and invest more.",
-            &["They", "'ll", "save", "and", "invest", "more", "."],
-        ),
-        ("Don't stop.", &["Do", "n't", "stop", "."]),
-        ("$100 well spent.", &["$", "100", "well", "spent", "."]),
-        ("Well) done", &["Well", ")", "done"]),
-        (
-            "He said \u{201c}hi\u{201d} now.",
-            &["He", "said", "\u{201c}", "hi", "\u{201d}", "now", "."],
-        ),
-        ("It\u{2019}s fine.", &["It", "\u{2019}s", "fine", "."]),
-    ];
-    for (sentence, expected) in cases {
-        let tagger = english()?;
-        let found: Vec<&str> = tagger
-            .tag(sentence)
-            .into_iter()
-            .filter_map(|tagged| sentence.get(tagged.range))
-            .collect();
-        assert_eq!(found, expected, "{sentence}");
-    }
+#[rstest]
+#[case::they_ll("They'll save and invest more.", &["They", "'ll", "save", "and", "invest", "more", "."])]
+#[case::dont("Don't stop.", &["Do", "n't", "stop", "."])]
+#[case::dollar("$100 well spent.", &["$", "100", "well", "spent", "."])]
+#[case::paren("Well) done", &["Well", ")", "done"])]
+#[case::curly_quotes("He said \u{201c}hi\u{201d} now.", &["He", "said", "\u{201c}", "hi", "\u{201d}", "now", "."])]
+#[case::curly_apostrophe("It\u{2019}s fine.", &["It", "\u{2019}s", "fine", "."])]
+fn contractions_curly_quotes_and_marks_split_off(
+    #[case] sentence: &str,
+    #[case] expected: &[&str],
+) -> TestResult {
+    let tagger = english()?;
+    let found: Vec<&str> = tagger
+        .tag(sentence)
+        .into_iter()
+        .filter_map(|tagged| sentence.get(tagged.range))
+        .collect();
+    assert_eq!(found, expected, "{sentence}");
     Ok(())
 }
 
@@ -136,77 +131,76 @@ fn tag_of(sentence: &str, word: &str) -> Result<String, Box<dyn Error>> {
         .ok_or_else(|| format!("{word} is no token of {sentence}").into())
 }
 
-#[test]
-fn a_modal_in_capitals_is_a_modal() -> TestResult {
-    for modal in ["SHALL", "MUST", "MAY", "SHOULD", "WILL", "CAN"] {
-        let sentence = format!("The loop {modal} keep its context.");
-        assert_eq!(tag_of(&sentence, modal)?, "MD", "{sentence}");
-    }
+#[rstest]
+fn a_modal_in_capitals_is_a_modal(
+    #[values("SHALL", "MUST", "MAY", "SHOULD", "WILL", "CAN")] modal: &str,
+) -> TestResult {
+    let sentence = format!("The loop {modal} keep its context.");
+    assert_eq!(tag_of(&sentence, modal)?, "MD", "{sentence}");
     Ok(())
 }
 
-#[test]
-fn a_word_in_capitals_is_a_proper_noun() -> TestResult {
+#[rstest]
+fn a_word_in_capitals_is_a_proper_noun(#[values("CSS", "SSH", "UTC")] word: &str) -> TestResult {
     let sentence = "The CSS file reads the SSH keys at UTC.";
-    for word in ["CSS", "SSH", "UTC"] {
-        assert_eq!(tag_of(sentence, word)?, "NNP", "{word}");
-    }
+    assert_eq!(tag_of(sentence, word)?, "NNP", "{word}");
     Ok(())
 }
 
-#[test]
-fn a_function_word_or_a_unit_in_capitals_keeps_its_tag() -> TestResult {
+#[rstest]
+#[case::not("The file MUST NOT be read.", "NOT")]
+#[case::and("THE ANSWER AND THE QUESTION.", "AND")]
+#[case::unit("Read the first 10 MB of the file.", "MB")]
+fn a_function_word_or_a_unit_in_capitals_keeps_its_tag(
+    #[case] sentence: &str,
+    #[case] word: &str,
+) -> TestResult {
     let tagger = english()?;
-    for (sentence, word) in [
-        ("The file MUST NOT be read.", "NOT"),
-        ("THE ANSWER AND THE QUESTION.", "AND"),
-        ("Read the first 10 MB of the file.", "MB"),
-    ] {
-        let ranges = super::tokens::tokens(sentence);
-        let words: Vec<&str> = ranges
-            .iter()
-            .map(|range| sentence.get(range.clone()).unwrap_or_default())
-            .collect();
-        let model = tagger.model_tags(&words);
-        let index = words.iter().position(|each| *each == word).ok_or(word)?;
-        assert_eq!(
-            tag_of(sentence, word)?,
-            model.get(index).copied().unwrap_or_default()
-        );
-        assert_ne!(tag_of(sentence, word)?, "NNP", "{word}");
-    }
+    let ranges = super::tokens::tokens(sentence);
+    let words: Vec<&str> = ranges
+        .iter()
+        .map(|range| sentence.get(range.clone()).unwrap_or_default())
+        .collect();
+    let model = tagger.model_tags(&words);
+    let index = words.iter().position(|each| *each == word).ok_or(word)?;
+    assert_eq!(
+        tag_of(sentence, word)?,
+        model.get(index).copied().unwrap_or_default()
+    );
+    assert_ne!(tag_of(sentence, word)?, "NNP", "{word}");
     Ok(())
 }
 
-#[test]
-fn a_letter_in_capitals_and_a_word_in_mixed_case_keep_the_model_tag() -> TestResult {
+#[rstest]
+#[case::capitals("Open the Css file as A.")]
+#[case::lowercase("Read the file in the repo.")]
+fn a_letter_in_capitals_and_a_word_in_mixed_case_keep_the_model_tag(
+    #[case] sentence: &str,
+) -> TestResult {
     let tagger = english()?;
-    for sentence in ["Open the Css file as A.", "Read the file in the repo."] {
-        let ranges = super::tokens::tokens(sentence);
-        let words: Vec<&str> = ranges
-            .iter()
-            .map(|range| sentence.get(range.clone()).unwrap_or_default())
-            .collect();
-        assert_eq!(
-            tagger.tag_words(&words),
-            tagger.model_tags(&words),
-            "{sentence}"
-        );
-    }
+    let ranges = super::tokens::tokens(sentence);
+    let words: Vec<&str> = ranges
+        .iter()
+        .map(|range| sentence.get(range.clone()).unwrap_or_default())
+        .collect();
+    assert_eq!(
+        tagger.tag_words(&words),
+        tagger.model_tags(&words),
+        "{sentence}"
+    );
     Ok(())
 }
 
-#[test]
-fn the_possessive_after_a_noun_is_a_possessive() -> TestResult {
-    for sentence in [
-        "The checkpoint's pages per window show that cost.",
-        "Copy the session's subagent and advisor.",
-        "Read the operator\u{2019}s own plan.",
-        "Each flow's pid is in the log.",
-    ] {
-        let ending = if sentence.contains('\u{2019}') { "\u{2019}s" } else { "'s" };
-        assert_eq!(tag_of(sentence, ending)?, "POS", "{sentence}");
-    }
+#[rstest]
+#[case::pages("The checkpoint's pages per window show that cost.", "'s")]
+#[case::session("Copy the session's subagent and advisor.", "'s")]
+#[case::curly("Read the operator\u{2019}s own plan.", "\u{2019}s")]
+#[case::flow("Each flow's pid is in the log.", "'s")]
+fn the_possessive_after_a_noun_is_a_possessive(
+    #[case] sentence: &str,
+    #[case] ending: &str,
+) -> TestResult {
+    assert_eq!(tag_of(sentence, ending)?, "POS", "{sentence}");
     Ok(())
 }
 
@@ -231,18 +225,18 @@ fn a_semicolon_is_a_colon_tag() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn a_plural_noun_after_a_noun_phrase_is_the_verb() -> TestResult {
-    for (sentence, verb) in [
-        ("The freshness harness reads stdout.", "reads"),
-        ("Each entry names its line.", "names"),
-        ("A role owns one coherent host.", "owns"),
-        ("A request line names its repository first.", "names"),
-        ("The client draws the count of new rows.", "draws"),
-        ("The log holds no such line.", "holds"),
-    ] {
-        assert_eq!(tag_of(sentence, verb)?, "VBZ", "{sentence}");
-    }
+#[rstest]
+#[case::reads("The freshness harness reads stdout.", "reads")]
+#[case::names_line("Each entry names its line.", "names")]
+#[case::owns("A role owns one coherent host.", "owns")]
+#[case::names_repo("A request line names its repository first.", "names")]
+#[case::draws("The client draws the count of new rows.", "draws")]
+#[case::holds("The log holds no such line.", "holds")]
+fn a_plural_noun_after_a_noun_phrase_is_the_verb(
+    #[case] sentence: &str,
+    #[case] verb: &str,
+) -> TestResult {
+    assert_eq!(tag_of(sentence, verb)?, "VBZ", "{sentence}");
     Ok(())
 }
 
@@ -332,35 +326,29 @@ fn a_plural_noun_at_the_start_before_a_determiner_is_the_verb() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn asks_is_a_noun_after_a_preposition_a_gerund_or_an_imperative() -> TestResult {
-    for sentence in [
-        "Compact the idle session for the name asks that wait.",
-        "Answering the name asks that wait.",
-        "Answers the name asks it leaves, which no run will answer.",
-        "The person's text from the name asks it answers, joined.",
-        "Each ask waits.",
-    ] {
-        let tag = tag_of(
-            sentence,
-            if sentence.contains("Each") { "ask" } else { "asks" },
-        )?;
-        assert!(tag.starts_with("NN"), "{sentence}: {tag}");
-    }
+#[rstest]
+#[case::preposition("Compact the idle session for the name asks that wait.", "asks")]
+#[case::gerund("Answering the name asks that wait.", "asks")]
+#[case::imperative("Answers the name asks it leaves, which no run will answer.", "asks")]
+#[case::possessive("The person's text from the name asks it answers, joined.", "asks")]
+#[case::singular("Each ask waits.", "ask")]
+fn asks_is_a_noun_after_a_preposition_a_gerund_or_an_imperative(
+    #[case] sentence: &str,
+    #[case] word: &str,
+) -> TestResult {
+    let tag = tag_of(sentence, word)?;
+    assert!(tag.starts_with("NN"), "{sentence}: {tag}");
     Ok(())
 }
 
-#[test]
-fn asks_is_a_verb_in_the_clause_of_its_subject() -> TestResult {
-    for sentence in [
-        "A request asks for the rows.",
-        "As the name asks, the file is read.",
-        "The name asks for.",
-        "Starts the compaction name asks for, unless the connection holds one.",
-        "The test asks whether the file exists.",
-    ] {
-        assert_eq!(tag_of(sentence, "asks")?, "VBZ", "{sentence}");
-    }
+#[rstest]
+#[case::request("A request asks for the rows.")]
+#[case::as_clause("As the name asks, the file is read.")]
+#[case::simple("The name asks for.")]
+#[case::starts("Starts the compaction name asks for, unless the connection holds one.")]
+#[case::whether("The test asks whether the file exists.")]
+fn asks_is_a_verb_in_the_clause_of_its_subject(#[case] sentence: &str) -> TestResult {
+    assert_eq!(tag_of(sentence, "asks")?, "VBZ", "{sentence}");
     Ok(())
 }
 
@@ -396,42 +384,43 @@ fn pull_before_request_is_a_noun() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn a_technical_noun_in_a_pull_request_title_is_a_noun() -> TestResult {
-    for (sentence, word) in [
-        ("The queue load split pull request ended it.", "split"),
-        ("The final mask round pull request fixed it.", "round"),
-        ("Before the fade removal pull request removed it.", "fade"),
-        ("It is merged (the prompt template pull request).", "prompt"),
-    ] {
-        assert_eq!(tag_of(sentence, word)?, "NN", "{sentence}");
-    }
+#[rstest]
+#[case::split("The queue load split pull request ended it.", "split")]
+#[case::round("The final mask round pull request fixed it.", "round")]
+#[case::fade("Before the fade removal pull request removed it.", "fade")]
+#[case::prompt("It is merged (the prompt template pull request).", "prompt")]
+fn a_technical_noun_in_a_pull_request_title_is_a_noun(
+    #[case] sentence: &str,
+    #[case] word: &str,
+) -> TestResult {
+    assert_eq!(tag_of(sentence, word)?, "NN", "{sentence}");
     Ok(())
 }
 
-#[test]
-fn a_technical_noun_after_a_determiner_or_a_compound_is_a_noun() -> TestResult {
-    for (sentence, word) in [
-        (
-            "The patch and its notes stay as the thinking mode fields decision set them.",
-            "thinking",
-        ),
-        ("Review the peer user id check against real files.", "check"),
-    ] {
-        assert_eq!(tag_of(sentence, word)?, "NN", "{sentence}");
-    }
+#[rstest]
+#[case::thinking(
+    "The patch and its notes stay as the thinking mode fields decision set them.",
+    "thinking"
+)]
+#[case::check("Review the peer user id check against real files.", "check")]
+fn a_technical_noun_after_a_determiner_or_a_compound_is_a_noun(
+    #[case] sentence: &str,
+    #[case] word: &str,
+) -> TestResult {
+    assert_eq!(tag_of(sentence, word)?, "NN", "{sentence}");
     Ok(())
 }
 
-#[test]
-fn a_technical_word_that_is_a_verb_stays_a_verb() -> TestResult {
-    for (sentence, word, tag) in [
-        ("The tests check the cache against the spec.", "check", "VB"),
-        ("The gas stations had repair shops in town.", "had", "VBD"),
-        ("The final mask round pull request fixed it.", "final", "JJ"),
-    ] {
-        assert_eq!(tag_of(sentence, word)?, tag, "{sentence}");
-    }
+#[rstest]
+#[case::check_verb("The tests check the cache against the spec.", "check", "VB")]
+#[case::had_verb("The gas stations had repair shops in town.", "had", "VBD")]
+#[case::final_adj("The final mask round pull request fixed it.", "final", "JJ")]
+fn a_technical_word_that_is_a_verb_stays_a_verb(
+    #[case] sentence: &str,
+    #[case] word: &str,
+    #[case] tag: &str,
+) -> TestResult {
+    assert_eq!(tag_of(sentence, word)?, tag, "{sentence}");
     Ok(())
 }
 

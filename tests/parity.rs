@@ -84,7 +84,8 @@ fn flesch_kincaid_matches_vale() -> TestResult {
         if *status != "measured" {
             continue;
         }
-        let source = fs::read_to_string(root.join(format!("inputs/{id}.{format}")))?;
+        let extension = if *format == "txt" { "md" } else { *format };
+        let source = fs::read_to_string(root.join(format!("inputs/{id}.{extension}")))?;
         let [got_score, got_words, got_sentences, got_syllables] = measure(&source)?;
         let vale = [words, sentences, syllables].map(|cell| cell.parse::<f64>());
         let [Ok(vale_words), Ok(vale_sentences), Ok(vale_syllables)] = vale else {

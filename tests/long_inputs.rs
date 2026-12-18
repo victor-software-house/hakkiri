@@ -36,6 +36,7 @@ use hakkiri::alert::Alert;
 use hakkiri::engine::lint;
 use hakkiri::rule::Rule;
 use hakkiri::{Language, parse};
+use rstest::rstest;
 
 type TestResult = Result<(), Box<dyn Error>>;
 
@@ -237,29 +238,29 @@ const SPELLING_RULES: [(&str, &str); 3] = [
     ),
 ];
 
-#[test]
-fn spelling_and_affix_over_a_line_of_fifty_thousand_characters() -> TestResult {
+#[rstest]
+fn spelling_and_affix_over_a_line_of_fifty_thousand_characters(
+    #[values("Team.Spelling", "Team.Existence", "Team.Substitution")] name: &str,
+) -> TestResult {
     let unit = "We utilize it, then blorft the approved one. ";
     let repeats = 50_000 / unit.len() + 1;
     let source = format!("{}\n", unit.repeat(repeats));
     let (alerts, _) = lint_rules(&SPELLING_RULES, &source)?;
-    for (name, _) in SPELLING_RULES {
-        assert_eq!(count(&alerts, name), repeats, "{name}");
-    }
+    assert_eq!(count(&alerts, name), repeats, "{name}");
     Ok(())
 }
 
-#[test]
-fn spelling_and_affix_over_a_file_of_sixty_thousand_lines() -> TestResult {
+#[rstest]
+fn spelling_and_affix_over_a_file_of_sixty_thousand_lines(
+    #[values("Team.Spelling", "Team.Existence", "Team.Substitution")] name: &str,
+) -> TestResult {
     let source = indoc! {"
         We utilize it.
         Then blorft the approved one.
     "}
     .repeat(30_000);
     let (alerts, _) = lint_rules(&SPELLING_RULES, &source)?;
-    for (name, _) in SPELLING_RULES {
-        assert_eq!(count(&alerts, name), 30_000, "{name}");
-    }
+    assert_eq!(count(&alerts, name), 30_000, "{name}");
     Ok(())
 }
 

@@ -30,12 +30,10 @@ use std::path::{Path, PathBuf};
 use common::run;
 use ctl_core::fixture::{Root, Suite};
 use ctl_core::{formatdoc, indoc};
+use rstest::rstest;
 use serde_json::Value;
 
 type TestResult = Result<(), Box<dyn Error>>;
-
-/// The configs of the fixture, by name.
-const CONFIGS: [&str; 5] = ["none", "top", "glob", "union", "two"];
 
 /// A file, a line, the first and last column, the level, the rule, the
 /// message and the matched text.
@@ -64,6 +62,26 @@ fn copy_into(root: &Root<'_>, from: &Path, to: &Path) -> TestResult {
 fn project<'a>(suite: &'a Suite, name: &str) -> Result<Root<'a>, Box<dyn Error>> {
     let root = suite.scenario(name);
     copy_into(&root, &fixture().join("styles"), Path::new("styles"))?;
+    root.file("styles/config/vocabularies/Docs/accept.txt", "Zebra\n");
+    let padded = "  padded  ";
+    root.file(
+        "styles/config/vocabularies/Team/accept.txt",
+        formatdoc! {"
+            # a comment
+            GitHub
+            Node.js
+            harness(?:es)?
+            mea culpa
+            kubectl
+            zorbl
+            API
+            Kubernetes
+            Terraform
+            #nocomment
+            {padded}
+
+        "},
+    );
     copy_into(&root, &fixture().join("text"), Path::new("text"))?;
     Ok(root)
 }
@@ -129,33 +147,33 @@ fn rows_of(out: &str) -> Result<BTreeSet<Row>, Box<dyn Error>> {
     Ok(rows)
 }
 
-#[test]
-fn every_config_gives_the_alerts_vale_gives() -> TestResult {
-    let suite = Suite::new("vocabularies-parity");
+#[rstest]
+fn every_config_gives_the_alerts_vale_gives(
+    #[values("none", "top", "glob", "union", "two")] name: &str,
+) -> TestResult {
+    let suite = Suite::new(&format!("vocabularies-parity-{name}"));
     let root = project(&suite, "parity")?;
     copy_into(&root, &fixture().join(".config"), Path::new(".config"))?;
-    for name in CONFIGS {
-        let config = format!(".config/{name}.yaml");
-        let result = run(
-            root.path(),
-            &["check", "--config", &config, "--format", "json", "text"],
-            &[],
-        )?;
-        assert!(
-            result.code == 0 || result.code == 1,
-            "{name}: {}{}",
-            result.out,
-            result.err
-        );
-        let ours = rows_of(&result.out)?;
-        let vale = vale_rows(name)?;
-        let only_vale: Vec<_> = vale.difference(&ours).collect();
-        let only_ours: Vec<_> = ours.difference(&vale).collect();
-        assert!(
-            only_vale.is_empty() && only_ours.is_empty(),
-            "{name}: only Vale gave {only_vale:#?}, only hakkiri gave {only_ours:#?}"
-        );
-    }
+    let config = format!(".config/{name}.yaml");
+    let result = run(
+        root.path(),
+        &["check", "--config", &config, "--format", "json", "text"],
+        &[],
+    )?;
+    assert!(
+        result.code == 0 || result.code == 1,
+        "{name}: {}{}",
+        result.out,
+        result.err
+    );
+    let ours = rows_of(&result.out)?;
+    let vale = vale_rows(name)?;
+    let only_vale: Vec<_> = vale.difference(&ours).collect();
+    let only_ours: Vec<_> = ours.difference(&vale).collect();
+    assert!(
+        only_vale.is_empty() && only_ours.is_empty(),
+        "{name}: only Vale gave {only_vale:#?}, only hakkiri gave {only_ours:#?}"
+    );
     Ok(())
 }
 
@@ -323,19 +341,16 @@ fn a_vocab_that_is_not_a_list_is_an_error() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn a_config_with_no_vocab_loads_as_before() -> TestResult {
-    let suite = Suite::new("vocabularies-none");
+#[rstest]
+#[case::github("github", "text/a.md:1:8: warning Team.Filler: Remove 'GitHub'.")]
+#[case::harness("harness", "text/a.md:1:19: warning Team.Filler: Remove 'harness'.")]
+fn a_config_with_no_vocab_loads_as_before(#[case] name: &str, #[case] line: &str) -> TestResult {
+    let suite = Suite::new(&format!("vocabularies-none-{name}"));
     let root = small(&suite, "none", "", "We use GitHub and harness.\n")?;
     let result = run(root.path(), &["check", "text/a.md"], &[])?;
     assert_eq!(result.code, 0, "{}{}", result.out, result.err);
     let lines = result.lines();
-    for line in [
-        "text/a.md:1:8: warning Team.Filler: Remove 'GitHub'.",
-        "text/a.md:1:19: warning Team.Filler: Remove 'harness'.",
-    ] {
-        assert!(lines.contains(&line), "{line} is missing from {lines:#?}");
-    }
+    assert!(lines.contains(&line), "{line} is missing from {lines:#?}");
     Ok(())
 }
 
@@ -449,35 +464,35 @@ fn unaccepted(
     Ok(rows_of(&result.out)?.into_iter().map(|row| row.7).collect())
 }
 
-#[test]
-fn each_accepted_term_matches_only_itself_in_spelling() -> TestResult {
-    let suite = Suite::new("vocabularies-grouped");
+#[rstest]
+#[case::flag_first(
+    "flag-first",
+    indoc! {"
+        (?-i)blorft
+        zibble|zobble
+        snorp
+    "}
+)]
+#[case::flag_last(
+    "flag-last",
+    indoc! {"
+        snorp
+        zibble|zobble
+        (?-i)blorft
+    "}
+)]
+fn each_accepted_term_matches_only_itself_in_spelling(
+    #[case] name: &str,
+    #[case] terms: &str,
+) -> TestResult {
+    let suite = Suite::new(&format!("vocabularies-grouped-{name}"));
     let text = "blorft Blorft zibble zibbled azobble zobble snorp Snorp.\n";
     let flagged = BTreeSet::from([
         "Blorft".to_owned(),
         "zibbled".to_owned(),
         "azobble".to_owned(),
     ]);
-    for (name, terms) in [
-        (
-            "flag-first",
-            indoc! {"
-            (?-i)blorft
-            zibble|zobble
-            snorp
-        "},
-        ),
-        (
-            "flag-last",
-            indoc! {"
-            snorp
-            zibble|zobble
-            (?-i)blorft
-        "},
-        ),
-    ] {
-        assert_eq!(unaccepted(&suite, name, terms, text)?, flagged, "{name}");
-    }
+    assert_eq!(unaccepted(&suite, name, terms, text)?, flagged, "{name}");
     Ok(())
 }
 

@@ -16,6 +16,7 @@ use std::fs;
 use std::process::Command;
 
 use regex::Regex;
+use rstest::rstest;
 
 type TestResult = Result<(), Box<dyn Error>>;
 
@@ -50,8 +51,10 @@ fn the_command_prints_the_instructions_file() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn both_documents_name_every_flag_variable_and_exit_code() -> TestResult {
+#[rstest]
+#[case::instructions("src/instructions.md")]
+#[case::skill("skills/hakkiri/SKILL.md")]
+fn both_documents_name_every_flag_variable_and_exit_code(#[case] file: &str) -> TestResult {
     let help = [output(&["check", "--help"])?, output(&["test", "--help"])?].join("\n");
     let names = Regex::new(r"--[a-z][a-z-]*|HAKKIRI_[A-Z_]+")?;
     let wanted: BTreeSet<&str> = names
@@ -61,20 +64,18 @@ fn both_documents_name_every_flag_variable_and_exit_code() -> TestResult {
         .collect();
     let required = BTreeSet::from(["--fail-level", "HAKKIRI_CONFIG"]);
     assert!(required.is_subset(&wanted), "{help}");
-    for file in ["src/instructions.md", "skills/hakkiri/SKILL.md"] {
-        let text = crate_file(file)?;
-        let missing_names: Vec<&str> = wanted
-            .iter()
-            .copied()
-            .filter(|name| !text.contains(name))
-            .collect();
-        assert_eq!(missing_names, Vec::<&str>::new(), "{file}");
-        let missing_codes: Vec<&str> = ["| 0 |", "| 1 |", "| 2 |"]
-            .into_iter()
-            .filter(|code| !text.contains(code))
-            .collect();
-        assert_eq!(missing_codes, Vec::<&str>::new(), "{file}");
-    }
+    let text = crate_file(file)?;
+    let missing_names: Vec<&str> = wanted
+        .iter()
+        .copied()
+        .filter(|name| !text.contains(name))
+        .collect();
+    assert_eq!(missing_names, Vec::<&str>::new(), "{file}");
+    let missing_codes: Vec<&str> = ["| 0 |", "| 1 |", "| 2 |"]
+        .into_iter()
+        .filter(|code| !text.contains(code))
+        .collect();
+    assert_eq!(missing_codes, Vec::<&str>::new(), "{file}");
     Ok(())
 }
 

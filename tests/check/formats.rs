@@ -1,5 +1,7 @@
 //! Split integration tests for `check`.
 
+use rstest::rstest;
+
 use super::*;
 
 #[test]
@@ -373,9 +375,15 @@ fn a_clean_run() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn json_holds_no_escape_byte_under_forced_colour() -> TestResult {
-    let suite = Suite::new("check-json");
+#[rstest]
+#[case::valid("valid", &["check", "--format", "json"], 0)]
+#[case::bogus("bogus", &["check", "--bogus", "--format", "json"], 2)]
+fn json_holds_no_escape_byte_under_forced_colour(
+    #[case] name: &str,
+    #[case] args: &[&str],
+    #[case] expected_code: i32,
+) -> TestResult {
+    let suite = Suite::new(&format!("check-json-{name}"));
     let root = project(&suite, "json", CONFIG);
     root.file("a.md", "This is very good.\n");
     let forced = [
@@ -383,24 +391,16 @@ fn json_holds_no_escape_byte_under_forced_colour() -> TestResult {
         ("FORCE_COLOR", "3"),
         ("COLORTERM", "truecolor"),
     ];
-    let cases: [&[&str]; 2] = [
-        &["check", "--format", "json"],
-        &["check", "--bogus", "--format", "json"],
-    ];
-    for args in cases {
-        let result = run(root.path(), args, &forced)?;
-        assert!(
-            !result.out.contains('\u{1b}') && !result.err.contains('\u{1b}'),
-            "{args:?}: {}{}",
-            result.out,
-            result.err
-        );
-        let json: Value = serde_json::from_str(&result.out)?;
-        if args.contains(&"--bogus") {
-            assert_eq!(result.code, 2);
-            continue;
-        }
-        assert_eq!(result.code, 0);
+    let result = run(root.path(), args, &forced)?;
+    assert!(
+        !result.out.contains('\u{1b}') && !result.err.contains('\u{1b}'),
+        "{args:?}: {}{}",
+        result.out,
+        result.err
+    );
+    let json: Value = serde_json::from_str(&result.out)?;
+    assert_eq!(result.code, expected_code);
+    if expected_code == 0 {
         let alerts = json["alerts"].as_array().ok_or("no alerts array")?;
         assert_eq!(alerts.len(), 1);
         assert_eq!(alerts[0]["path"], "a.md");

@@ -47,28 +47,27 @@ fn a_nested_rule_file_is_named_by_every_folder_under_its_style() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn a_rule_file_is_named_from_inside_its_style_folder() -> TestResult {
-    let suite = Suite::new("test-inside");
+#[rstest]
+#[case::plain("plain", &["test", "Foo.yml"], "1 file, 1 passed, 0 failed")]
+#[case::dot_slash("dot-slash", &["test", "./Foo.yml"], "1 file, 1 passed, 0 failed")]
+#[case::coverage_dot("coverage-dot", &["test", "--coverage", "."], "1 file, 1 passed, 0 failed, 0 uncovered")]
+#[case::coverage_parent(
+    "coverage-parent",
+    &["test", "--coverage", "../Team/Foo.yml"],
+    "1 file, 1 passed, 0 failed, 0 uncovered"
+)]
+fn a_rule_file_is_named_from_inside_its_style_folder(
+    #[case] name: &str,
+    #[case] args: &[&str],
+    #[case] count: &str,
+) -> TestResult {
+    let suite = Suite::new(&format!("test-inside-{name}"));
     let root = suite.scenario("inside");
     root.file("styles/Team/Foo.yml", FOO);
     let folder = root.path().join("styles/Team");
-    for (args, count) in [
-        (&["test", "Foo.yml"][..], "1 file, 1 passed, 0 failed"),
-        (&["test", "./Foo.yml"][..], "1 file, 1 passed, 0 failed"),
-        (
-            &["test", "--coverage", "."][..],
-            "1 file, 1 passed, 0 failed, 0 uncovered",
-        ),
-        (
-            &["test", "--coverage", "../Team/Foo.yml"][..],
-            "1 file, 1 passed, 0 failed, 0 uncovered",
-        ),
-    ] {
-        let result = run(&folder, args, &[])?;
-        assert_eq!(result.code, 0, "{args:?}: {}{}", result.out, result.err);
-        assert_eq!(result.lines(), [count], "{args:?}");
-    }
+    let result = run(&folder, args, &[])?;
+    assert_eq!(result.code, 0, "{args:?}: {}{}", result.out, result.err);
+    assert_eq!(result.lines(), [count], "{args:?}");
     Ok(())
 }
 
@@ -203,24 +202,31 @@ fn an_explicit_node_modules_root_is_walked() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn json_holds_no_escape_byte_under_forced_colour() -> TestResult {
-    let suite = Suite::new("test-json");
+#[rstest]
+#[case::valid("valid", &["test", "--format", "json"])]
+#[case::bogus("bogus", &["test", "--bogus", "--format", "json"])]
+fn json_holds_no_escape_byte_under_forced_colour(
+    #[case] name: &str,
+    #[case] args: &[&str],
+) -> TestResult {
+    let suite = Suite::new(&format!("test-json-{name}"));
     let root = styled(&suite, "json");
-    for args in [
-        &["test", "--format", "json"][..],
-        &["test", "--bogus", "--format", "json"][..],
-    ] {
-        let output = binary()
-            .current_dir(root.path())
-            .args(args)
-            .env("CLICOLOR_FORCE", "1")
-            .env("FORCE_COLOR", "3")
-            .env("COLORTERM", "truecolor")
-            .output()?;
-        assert!(!output.stdout.contains(&0x1b), "{args:?}");
-        assert!(!output.stderr.contains(&0x1b), "{args:?}");
-    }
+    let output = binary()
+        .current_dir(root.path())
+        .args(args)
+        .env("CLICOLOR_FORCE", "1")
+        .env("FORCE_COLOR", "3")
+        .env("COLORTERM", "truecolor")
+        .output()?;
+    assert!(!output.stdout.contains(&0x1b), "{args:?}");
+    assert!(!output.stderr.contains(&0x1b), "{args:?}");
+    Ok(())
+}
+
+#[test]
+fn json_reports_test_results_under_forced_colour() -> TestResult {
+    let suite = Suite::new("test-json-results");
+    let root = styled(&suite, "json");
     let output = binary()
         .current_dir(root.path())
         .args(["test", "--format", "json"])
@@ -551,15 +557,15 @@ fn on_unknown_error_stops_a_case_in_a_format_no_reader_reads() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn on_unknown_warn_and_ignore_give_a_case_no_alerts() -> TestResult {
-    let suite = Suite::new("test-on-unknown-skip");
-    for word in ["warn", "ignore"] {
-        let root = unknown_project(&suite, word, word);
-        let result = run(root.path(), &["test", "through.test.yml"], &[])?;
-        assert_eq!(result.code, 0, "{word}: {}{}", result.out, result.err);
-        assert_eq!(result.lines(), ["1 file, 1 passed, 0 failed"], "{word}");
-    }
+#[rstest]
+#[case::warn("warn")]
+#[case::ignore("ignore")]
+fn on_unknown_warn_and_ignore_give_a_case_no_alerts(#[case] word: &str) -> TestResult {
+    let suite = Suite::new(&format!("test-on-unknown-skip-{word}"));
+    let root = unknown_project(&suite, word, word);
+    let result = run(root.path(), &["test", "through.test.yml"], &[])?;
+    assert_eq!(result.code, 0, "{word}: {}{}", result.out, result.err);
+    assert_eq!(result.lines(), ["1 file, 1 passed, 0 failed"], "{word}");
     Ok(())
 }
 

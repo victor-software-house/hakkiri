@@ -2,6 +2,8 @@
 
 use std::path::Path;
 
+use rstest::rstest;
+
 use super::Language;
 
 #[test]
@@ -49,12 +51,21 @@ fn from_path_reads_the_langdex_language_of_the_path() {
     assert_eq!(of("README"), None);
 }
 
+#[rstest]
+#[case::md("md")]
+#[case::markdown("markdown")]
+#[case::title_markdown("Markdown")]
+fn from_reader_reads_markdown_aliases(#[case] name: &str) {
+    assert_eq!(
+        Language::from_reader(name),
+        Some(Language::Markdown),
+        "{name}"
+    );
+}
+
 #[test]
 fn from_reader_reads_any_name_of_a_reader() {
     let of = Language::from_reader;
-    for name in ["md", "markdown", "Markdown"] {
-        assert_eq!(of(name), Some(Language::Markdown), "{name}");
-    }
     assert_eq!(of("text"), Some(Language::Text));
     assert_eq!(of("txt"), Some(Language::Text));
     assert_eq!(of("ts"), Some(Language::TypeScript));

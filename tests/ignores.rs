@@ -42,14 +42,10 @@ use std::path::{Path, PathBuf};
 use common::run;
 use ctl_core::fixture::{Root, Suite};
 use ctl_core::indoc;
+use rstest::rstest;
 use serde_json::Value;
 
 type TestResult = Result<(), Box<dyn Error>>;
-
-/// The configs of the fixture, by name.
-const CONFIGS: [&str; 10] = [
-    "plain", "heads", "tokens", "blocks", "group", "both", "rust", "mdx", "global", "twoglobs",
-];
 
 /// A file, a line, the first and last column, the level, the rule, the
 /// message and the matched text.
@@ -161,38 +157,41 @@ fn hide_in_comments(vale: &mut BTreeSet<Row>) {
     assert_eq!(before - vale.len(), 2, "Vale gives both alerts");
 }
 
-#[test]
-fn every_config_gives_the_alerts_vale_gives() -> TestResult {
-    let suite = Suite::new("ignores-parity");
+#[rstest]
+fn every_config_gives_the_alerts_vale_gives(
+    #[values(
+        "plain", "heads", "tokens", "blocks", "group", "both", "rust", "mdx", "global", "twoglobs"
+    )]
+    name: &str,
+) -> TestResult {
+    let suite = Suite::new(&format!("ignores-parity-{name}"));
     let root = suite.scenario("parity");
     copy_into(&root, &fixture().join("styles"), Path::new("styles"))?;
     copy_into(&root, &fixture().join("text"), Path::new("text"))?;
     copy_into(&root, &fixture().join(".config"), Path::new(".config"))?;
-    for name in CONFIGS {
-        let config = format!(".config/{name}.yaml");
-        let result = run(
-            root.path(),
-            &["check", "--config", &config, "--format", "json", "text"],
-            &[],
-        )?;
-        assert!(
-            result.code == 0 || result.code == 1,
-            "{name}: {}{}",
-            result.out,
-            result.err
-        );
-        let ours = rows_of(&result.out)?;
-        let mut vale = vale_rows(name)?;
-        if name == "rust" {
-            hide_in_comments(&mut vale);
-        }
-        let only_vale: Vec<_> = vale.difference(&ours).collect();
-        let only_ours: Vec<_> = ours.difference(&vale).collect();
-        assert!(
-            only_vale.is_empty() && only_ours.is_empty(),
-            "{name}: only Vale gave {only_vale:#?}, only hakkiri gave {only_ours:#?}"
-        );
+    let config = format!(".config/{name}.yaml");
+    let result = run(
+        root.path(),
+        &["check", "--config", &config, "--format", "json", "text"],
+        &[],
+    )?;
+    assert!(
+        result.code == 0 || result.code == 1,
+        "{name}: {}{}",
+        result.out,
+        result.err
+    );
+    let ours = rows_of(&result.out)?;
+    let mut vale = vale_rows(name)?;
+    if name == "rust" {
+        hide_in_comments(&mut vale);
     }
+    let only_vale: Vec<_> = vale.difference(&ours).collect();
+    let only_ours: Vec<_> = ours.difference(&vale).collect();
+    assert!(
+        only_vale.is_empty() && only_ours.is_empty(),
+        "{name}: only Vale gave {only_vale:#?}, only hakkiri gave {only_ours:#?}"
+    );
     Ok(())
 }
 

@@ -28,6 +28,7 @@ use std::path::{Path, PathBuf};
 
 use common::run;
 use ctl_core::fixture::{Root, Suite};
+use rstest::rstest;
 use serde_json::Value;
 
 type TestResult = Result<(), Box<dyn Error>>;
@@ -226,43 +227,39 @@ fn leave_out_the_block_as_paragraph(vale: &mut BTreeSet<Row>, ours: &BTreeSet<Ro
     }
 }
 
-/// The configs of the fixture: no pattern, a token pattern with no group and a
-/// token pattern with a group. Vale reads the metadata before it rewrites the
-/// body, so the patterns change no value of the front matter.
-const CONFIGS: [&str; 3] = ["all", "nogroup", "group"];
-
-#[test]
-fn every_config_gives_the_alerts_vale_gives() -> TestResult {
-    let suite = Suite::new("front-matter-parity");
+/// Runs `front-matter-parity` for config `name` and checks Vale parity.
+#[rstest]
+fn every_config_gives_the_alerts_vale_gives(
+    #[values("all", "nogroup", "group")] name: &str,
+) -> TestResult {
+    let suite = Suite::new(&format!("front-matter-parity-{name}"));
     let root = suite.scenario("parity");
     for dir in ["styles", "text", ".config"] {
         copy_into(&root, &fixture().join(dir), Path::new(dir))?;
     }
-    for name in CONFIGS {
-        let config = format!(".config/{name}.yaml");
-        let result = run(
-            root.path(),
-            &["check", "--config", &config, "--format", "json", "text"],
-            &[],
-        )?;
-        assert!(
-            result.code == 0 || result.code == 1,
-            "{name}: {}{}",
-            result.out,
-            result.err
-        );
-        assert!(!result.lines().is_empty(), "{}", result.out);
-        let mut ours = rows_of(&result.out)?;
-        let mut vale = vale_rows(name)?;
-        leave_out_the_misplaced(&mut vale, &mut ours);
-        leave_out_the_block_as_paragraph(&mut vale, &ours);
-        let only_vale: Vec<_> = vale.difference(&ours).collect();
-        let only_ours: Vec<_> = ours.difference(&vale).collect();
-        assert!(
-            only_vale.is_empty() && only_ours.is_empty(),
-            "{name}: only Vale gave {only_vale:#?}, only hakkiri gave {only_ours:#?}"
-        );
-    }
+    let config = format!(".config/{name}.yaml");
+    let result = run(
+        root.path(),
+        &["check", "--config", &config, "--format", "json", "text"],
+        &[],
+    )?;
+    assert!(
+        result.code == 0 || result.code == 1,
+        "{name}: {}{}",
+        result.out,
+        result.err
+    );
+    assert!(!result.lines().is_empty(), "{}", result.out);
+    let mut ours = rows_of(&result.out)?;
+    let mut vale = vale_rows(name)?;
+    leave_out_the_misplaced(&mut vale, &mut ours);
+    leave_out_the_block_as_paragraph(&mut vale, &ours);
+    let only_vale: Vec<_> = vale.difference(&ours).collect();
+    let only_ours: Vec<_> = ours.difference(&vale).collect();
+    assert!(
+        only_vale.is_empty() && only_ours.is_empty(),
+        "{name}: only Vale gave {only_vale:#?}, only hakkiri gave {only_ours:#?}"
+    );
     Ok(())
 }
 
@@ -318,27 +315,6 @@ fn front_matter_no_parser_reads_fails_the_file_and_leaves_the_rest_linted() -> T
         ])
     );
     let rows = rows_of(&result.out)?;
-    let body = |file: &str, line: usize| {
-        (
-            file.to_owned(),
-            line,
-            6,
-            9,
-            "warning".to_owned(),
-            "Team.Para".to_owned(),
-            "Para 'very'".to_owned(),
-            "very".to_owned(),
-        )
-    };
-    for (file, line) in [
-        ("text/ok.md", 5),
-        ("text/yaml.md", 6),
-        ("text/toml.md", 5),
-        ("text/json.md", 5),
-        ("text/seq.md", 7),
-    ] {
-        assert!(rows.contains(&body(file, line)), "{file}: {rows:#?}");
-    }
     let after = (
         "text/seq.md".to_owned(),
         4,
@@ -350,6 +326,53 @@ fn front_matter_no_parser_reads_fails_the_file_and_leaves_the_rest_linted() -> T
         "very".to_owned(),
     );
     assert!(rows.contains(&after), "{rows:#?}");
+    Ok(())
+}
+
+#[rstest]
+#[case::ok("text/ok.md", 5)]
+#[case::yaml("text/yaml.md", 6)]
+#[case::toml("text/toml.md", 5)]
+#[case::json("text/json.md", 5)]
+#[case::seq("text/seq.md", 7)]
+fn front_matter_no_parser_reads_leaves_body_linted(
+    #[case] file: &str,
+    #[case] line: usize,
+) -> TestResult {
+    let suite = Suite::new(&format!(
+        "front-matter-broken-body-{}",
+        file.replace(['/', '.'], "-")
+    ));
+    let root = suite.scenario("broken");
+    for dir in ["styles", ".config"] {
+        copy_into(&root, &fixture().join(dir), Path::new(dir))?;
+    }
+    copy_into(&root, &fixture().join("broken"), Path::new("text"))?;
+    let result = run(
+        root.path(),
+        &[
+            "check",
+            "--config",
+            ".config/all.yaml",
+            "--format",
+            "json",
+            "text",
+        ],
+        &[],
+    )?;
+    assert_eq!(result.code, 2, "{}{}", result.out, result.err);
+    let rows = rows_of(&result.out)?;
+    let expected = (
+        file.to_owned(),
+        line,
+        6,
+        9,
+        "warning".to_owned(),
+        "Team.Para".to_owned(),
+        "Para 'very'".to_owned(),
+        "very".to_owned(),
+    );
+    assert!(rows.contains(&expected), "{file}: {rows:#?}");
     Ok(())
 }
 

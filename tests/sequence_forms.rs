@@ -2,7 +2,7 @@
 //!
 //! `tests/fixtures/sequence-forms` contains a rule with three forms,
 //! `ThingsSpeak.yml`, the same three lists as the one-list rules of `single`,
-//! and `inputs.txt`, one sentence a line.
+//! and `inputs.md`, one sentence a line.
 //! A one-list rule reads `tokens` as Vale does.
 //! The `sequence` tests compare such a rule with Vale's alerts.
 //! So the three rules together give the alerts the rule with three forms must
@@ -100,7 +100,7 @@ fn the_forms_give_the_alerts_of_their_lists_apart() -> TestResult {
         .iter()
         .map(|name| fs::read_to_string(fixture().join(format!("single/{name}.yml"))))
         .collect::<Result<_, _>>()?;
-    let inputs = fs::read_to_string(fixture().join("inputs.txt"))?;
+    let inputs = fs::read_to_string(fixture().join("inputs.md"))?;
     let mut with_alerts = 0;
     for sentence in inputs.lines() {
         let source = format!("{sentence}\n");

@@ -36,6 +36,7 @@ use std::{io, iter, thread};
 use common::run;
 use ctl_core::fixture::{Root, Suite};
 use ctl_core::{formatdoc, indoc};
+use rstest::rstest;
 use sha2::{Digest, Sha256};
 use zip::write::SimpleFileOptions;
 
@@ -498,51 +499,52 @@ fn the_projects_level_wins_and_the_packages_applies_when_the_project_has_none() 
     Ok(())
 }
 
-#[test]
-fn a_later_package_wins_over_an_earlier_one() -> TestResult {
-    let suite = Suite::new("package-settings-order");
-    for (name, order, level) in [
-        ("first-a", "pkg, a, b", "suggestion"),
-        ("first-b", "pkg, b, a", "error"),
-    ] {
-        let packages = indented(
-            &order
-                .split(", ")
-                .map(|folder| format!("- path: {folder}/styles"))
-                .collect::<Vec<_>>(),
-        );
-        let root = project(
-            &suite,
-            name,
-            &formatdoc!(
-                "
-            packages:
-            {packages}"
-            ),
-        );
-        root.file("a/styles/.keep", "");
-        root.file("b/styles/.keep", "");
-        root.file(
-            "a/.config/hakkiri.yaml",
-            indoc! {"
-                files:
-                  '*.md': {Team.Filler: error}
-            "},
-        );
-        root.file(
-            "b/.config/hakkiri.yaml",
-            indoc! {"
-                files:
-                  '*.md': {Team.Filler: suggestion}
-            "},
-        );
-        let (code, lines, err) = check(&root)?;
-        assert_eq!(code, i32::from(level == "error"), "{name}: {err}");
-        assert_eq!(
-            lines.first().map(String::as_str),
-            Some(very("a.md", level).as_str()),
-            "{name}: {lines:?}"
-        );
-    }
+#[rstest]
+#[case::first_a("first-a", "pkg, a, b", "suggestion")]
+#[case::first_b("first-b", "pkg, b, a", "error")]
+fn a_later_package_wins_over_an_earlier_one(
+    #[case] name: &str,
+    #[case] order: &str,
+    #[case] level: &str,
+) -> TestResult {
+    let suite = Suite::new(&format!("package-settings-order-{name}"));
+    let packages = indented(
+        &order
+            .split(", ")
+            .map(|folder| format!("- path: {folder}/styles"))
+            .collect::<Vec<_>>(),
+    );
+    let root = project(
+        &suite,
+        name,
+        &formatdoc!(
+            "
+        packages:
+        {packages}"
+        ),
+    );
+    root.file("a/styles/.keep", "");
+    root.file("b/styles/.keep", "");
+    root.file(
+        "a/.config/hakkiri.yaml",
+        indoc! {"
+            files:
+              '*.md': {Team.Filler: error}
+        "},
+    );
+    root.file(
+        "b/.config/hakkiri.yaml",
+        indoc! {"
+            files:
+              '*.md': {Team.Filler: suggestion}
+        "},
+    );
+    let (code, lines, err) = check(&root)?;
+    assert_eq!(code, i32::from(level == "error"), "{name}: {err}");
+    assert_eq!(
+        lines.first().map(String::as_str),
+        Some(very("a.md", level).as_str()),
+        "{name}: {lines:?}"
+    );
     Ok(())
 }

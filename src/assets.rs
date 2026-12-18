@@ -20,7 +20,7 @@ pub(crate) const EN_US_AFF: &str = include_str!("assets/dictionary/en_US-web.aff
 pub(crate) const EN_US_DIC: &str = include_str!("assets/dictionary/en_US-web.dic");
 
 /// Dale-Chall familiar-word list for readability scoring.
-pub(crate) const EASY_WORDS: &str = include_str!("assets/readability/easy-words.txt");
+pub(crate) const EASY_WORDS: &str = include_str!("assets/readability/easy-words.words");
 
 /// Embedded English sentence-splitter model.
 pub(crate) const SPLITTER_MODEL: &str = include_str!("assets/splitter/en.tsv");

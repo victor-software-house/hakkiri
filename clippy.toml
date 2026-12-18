@@ -1,5 +1,7 @@
 avoid-breaking-exported-api = false
-# TODO(HKR-081): add `max-fn-params-bools = 0` from template `v0.0.166`.
+# TODO(HKR-081): keep bool arg check off for now.
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
+# Common acronyms allowed unbackticked in doc comments; ".." keeps Clippy's defaults.
+doc-valid-idents = ["QoS", ".."]

@@ -19,6 +19,7 @@ use std::fs;
 use std::time::{Duration, Instant};
 
 use ctl_core::indoc;
+use rstest::rstest;
 
 use super::{Dictionary, DictionaryError};
 use crate::fixture;
@@ -35,11 +36,13 @@ fn accepts(word: &str) -> Result<bool, Box<dyn Error>> {
     Ok(english()?.spell(word, &HashSet::new()))
 }
 
-#[test]
-fn words_of_the_dictionary_and_names() -> TestResult {
-    for word in ["receive", "GitHub", "mail", "color"] {
-        assert!(accepts(word)?, "{word}");
-    }
+#[rstest]
+#[case::receive("receive")]
+#[case::github("GitHub")]
+#[case::mail("mail")]
+#[case::color("color")]
+fn words_of_the_dictionary_and_names(#[case] word: &str) -> TestResult {
+    assert!(accepts(word)?, "{word}");
     Ok(())
 }
 

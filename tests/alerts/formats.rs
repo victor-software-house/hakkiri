@@ -1,5 +1,7 @@
 //! Split integration tests for `alerts`.
 
+use rstest::rstest;
+
 use super::*;
 
 /// Eight whole-file metric rules cost about what one costs: the summary and
@@ -148,18 +150,20 @@ fn a_scope_for_the_fences_language() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn a_markdown_fence() -> TestResult {
-    for info in ["md", "markdown", "mdx", "text"] {
-        let source = formatdoc!(
-            "
-            ```{info}
-            A very good start.
-            ```
+#[rstest]
+#[case::md("md")]
+#[case::markdown("markdown")]
+#[case::mdx("mdx")]
+#[case::text("text")]
+fn a_markdown_fence(#[case] info: &str) -> TestResult {
+    let source = formatdoc!(
         "
-        );
-        assert_eq!(very_in("a.md", &source)?, [], "{info}");
-    }
+        ```{info}
+        A very good start.
+        ```
+    "
+    );
+    assert_eq!(very_in("a.md", &source)?, [], "{info}");
     Ok(())
 }
 

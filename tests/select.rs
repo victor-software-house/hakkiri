@@ -25,6 +25,7 @@ use hakkiri::scope::Selector;
 use hakkiri::select::{Block, select};
 use hakkiri::words::words;
 use hakkiri::{Language, Scope, parse};
+use rstest::rstest;
 
 type TestResult = Result<(), Box<dyn Error>>;
 
@@ -538,11 +539,13 @@ fn raw_rs_in_two_files() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn one_language_several_extensions() -> TestResult {
-    for file in ["a.js", "a.jsx", "a.mjs", "a.cjs"] {
-        let found = blocks(&["text.comment.js"], file, "// A marker.\n")?;
-        assert_eq!(found.len(), 1, "{file}");
-    }
+#[rstest]
+#[case::js("a.js")]
+#[case::jsx("a.jsx")]
+#[case::mjs("a.mjs")]
+#[case::cjs("a.cjs")]
+fn one_language_several_extensions(#[case] file: &str) -> TestResult {
+    let found = blocks(&["text.comment.js"], file, "// A marker.\n")?;
+    assert_eq!(found.len(), 1, "{file}");
     Ok(())
 }
