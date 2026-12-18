@@ -187,23 +187,20 @@ fn a_rule_with_no_level() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn each_level_loads() -> TestResult {
-    for (name, level) in [
-        ("suggestion", Level::Suggestion),
-        ("warning", Level::Warning),
-        ("error", Level::Error),
-    ] {
-        let rule = load(&formatdoc!(
-            "
-                extends: existence
-                message: m
-                level: {name}
-                tokens: [a]
-            "
-        ))?;
-        assert_eq!(rule.level, level);
-    }
+#[rstest]
+#[case::suggestion("suggestion", Level::Suggestion)]
+#[case::warning("warning", Level::Warning)]
+#[case::error("error", Level::Error)]
+fn each_level_loads(#[case] name: &str, #[case] level: Level) -> TestResult {
+    let rule = load(&formatdoc!(
+        "
+            extends: existence
+            message: m
+            level: {name}
+            tokens: [a]
+        "
+    ))?;
+    assert_eq!(rule.level, level);
     Ok(())
 }
 

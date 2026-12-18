@@ -14,7 +14,8 @@
 mod chains;
 
 use std::error::Error;
-use std::path::PathBuf;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 use ctl_core::{formatdoc, indoc};
 
@@ -282,24 +283,50 @@ fn upstream() -> PathBuf {
     fixture::path("tests/fixtures/vale-styles")
 }
 
+/// Copies `from` into `root` at `to`.
+fn copy_into(root: &Root<'_>, from: &Path, to: &Path) -> TestResult {
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_into(root, &entry.path(), &target)?;
+        } else {
+            root.file(target, fs::read(entry.path())?);
+        }
+    }
+    Ok(())
+}
+
 /// A project whose config loads the packages of the committed styles.
-fn upstream_project<'a>(suite: &'a Suite, name: &str, files: &str) -> Root<'a> {
+fn upstream_project<'a>(
+    suite: &'a Suite,
+    name: &str,
+    files: &str,
+) -> Result<Root<'a>, Box<dyn Error>> {
     let root = suite.scenario(name);
     let base = upstream();
+    copy_into(&root, &base.join("voices"), Path::new("voices"))?;
+    root.file(
+        "voices/config/vocabularies/Voices/accept.txt",
+        indoc! {"
+            useMemo
+            React
+            rerender
+        "},
+    );
     root.file(
         ".config/hakkiri.yaml",
         formatdoc!(
             "
                 packages:
-                  - path: '{}'
+                  - path: 'voices'
                   - path: '{}'
                 files:
                 {files}",
-            base.join("voices").display(),
             base.join("upstream").display()
         ),
     );
-    root
+    Ok(root)
 }
 
 /// A sentence far above grade 8.
@@ -312,7 +339,7 @@ fn readability_runs_with_its_script_rule_turned_off() -> TestResult {
         &suite,
         "readability",
         "  '*.md': {styles: [Readability], Readability.Polysyllables: off}\n",
-    );
+    )?;
     root.file("a.md", DENSE);
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 0, "{}", all(&result));
@@ -332,7 +359,7 @@ fn readability_runs_with_its_script_rule_turned_off() -> TestResult {
 #[test]
 fn readability_fails_for_its_script_rule_until_it_is_turned_off() -> TestResult {
     let suite = Suite::new("vale-upstream-script");
-    let root = upstream_project(&suite, "script", "  '*.md': {styles: [Readability]}\n");
+    let root = upstream_project(&suite, "script", "  '*.md': {styles: [Readability]}\n")?;
     root.file("a.md", DENSE);
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}", all(&result));

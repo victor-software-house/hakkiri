@@ -508,13 +508,13 @@ fn a_vocabulary_of_a_fetched_package_is_found() -> TestResult {
         "Alpha",
     );
     let cache = cache_folder(&suite, "vocabulary-found-cache");
-    for (name, code) in [("Alpha", 0), ("Nope", 2)] {
+    let check_vocab = |vocab: &str, expected_code: i32| -> Result<common::Run, Box<dyn Error>> {
         root.file(
             ".config/hakkiri.yaml",
             formatdoc!(
                 "
                     packages:
-                    {}vocab: [{name}]
+                    {}vocab: [{vocab}]
                     files:
                       '*.md': {{styles: [Alpha]}}
                 ",
@@ -522,17 +522,22 @@ fn a_vocabulary_of_a_fetched_package_is_found() -> TestResult {
             ),
         );
         let result = hakkiri(&root, cache.path(), &["check"])?;
-        assert_eq!(result.code, code, "{name}: {}{}", result.out, result.err);
-        if name == "Nope" {
-            assert!(
-                result
-                    .err
-                    .contains("`Nope` is not a vocabulary in any package"),
-                "{}",
-                result.err
-            );
-        }
-    }
+        assert_eq!(
+            result.code, expected_code,
+            "{vocab}: {}{}",
+            result.out, result.err
+        );
+        Ok(result)
+    };
+    let _ok = check_vocab("Alpha", 0)?;
+    let missing = check_vocab("Nope", 2)?;
+    assert!(
+        missing
+            .err
+            .contains("`Nope` is not a vocabulary in any package"),
+        "{}",
+        missing.err
+    );
     assert_eq!(server.hits(), 1, "the second run reads the cache");
     Ok(())
 }

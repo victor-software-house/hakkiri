@@ -46,6 +46,7 @@ use std::path::{Path, PathBuf};
 use common::run;
 use ctl_core::fixture::{Root, Suite};
 use ctl_core::{formatdoc, indoc};
+use rstest::rstest;
 use serde_json::Value;
 
 type TestResult = Result<(), Box<dyn Error>>;
@@ -82,6 +83,26 @@ fn project<'a>(suite: &'a Suite, name: &str) -> Result<Root<'a>, Box<dyn Error>>
     for folder in ["plain", "lists", "dicts", "text", ".config"] {
         copy_into(&root, &fixture().join(folder), Path::new(folder))?;
     }
+    root.file(
+        "plain/config/vocabularies/Team/accept.txt",
+        indoc! {"
+            xyz
+            [Hh]akkiri
+            mea culpa
+        "},
+    );
+    root.file("plain/config/vocabularies/Team/reject.txt", "foxs\n");
+    root.file(
+        "lists/config/ignore/words.txt",
+        indoc! {"
+            blorft
+            # a comment
+            \u{54}eh
+
+            hakkiri
+        "},
+    );
+    root.file("lists/config/ignore/sub/more.txt", "foxs\n");
     Ok(root)
 }
 
@@ -247,9 +268,24 @@ fn misspelt(
         .collect())
 }
 
-#[test]
-fn each_package_adds_its_dictionaries_and_word_lists() -> TestResult {
-    let suite = Suite::new("vale-spelling-packages");
+#[derive(Clone, Copy)]
+enum SpellingExpectation {
+    Ignored,
+    Reported,
+}
+
+#[rstest]
+#[case::blorft("blorft", SpellingExpectation::Ignored)]
+#[case::xyz("xyz", SpellingExpectation::Ignored)]
+#[case::foxs("foxs", SpellingExpectation::Ignored)]
+#[case::hakkiri_lower("hakkiri", SpellingExpectation::Ignored)]
+#[case::hakkiri_title("Hakkiri", SpellingExpectation::Ignored)]
+#[case::vsphere("vSphere", SpellingExpectation::Reported)]
+fn each_package_adds_its_dictionaries_and_word_lists(
+    #[case] word: &str,
+    #[case] expected: SpellingExpectation,
+) -> TestResult {
+    let suite = Suite::new(&format!("vale-spelling-packages-{word}"));
     let root = project(&suite, "packages")?;
     root.file(
         ".config/both.yaml",
@@ -264,16 +300,29 @@ fn each_package_adds_its_dictionaries_and_word_lists() -> TestResult {
         "},
     );
     let words = misspelt(&root, ".config/both.yaml", "text/prose.md")?;
-    for held in ["blorft", "xyz", "foxs", "hakkiri", "Hakkiri"] {
-        assert!(!words.contains(held), "{held} was reported: {words:?}");
+    match expected {
+        SpellingExpectation::Ignored => {
+            assert!(!words.contains(word), "{word} was reported: {words:?}")
+        }
+        SpellingExpectation::Reported => {
+            assert!(words.contains(word), "{word} was not reported: {words:?}")
+        }
     }
-    assert!(words.contains("vSphere"), "{words:?}");
     Ok(())
 }
 
-#[test]
-fn a_project_with_no_package_uses_the_built_in_dictionary_alone() -> TestResult {
-    let suite = Suite::new("vale-spelling-none");
+#[rstest]
+#[case::blorft("blorft", SpellingExpectation::Reported)]
+#[case::vsphere("vSphere", SpellingExpectation::Reported)]
+#[case::foxs("foxs", SpellingExpectation::Reported)]
+#[case::hakkiri("hakkiri", SpellingExpectation::Reported)]
+#[case::xyz("xyz", SpellingExpectation::Reported)]
+#[case::quick("quick", SpellingExpectation::Ignored)]
+fn a_project_with_no_package_uses_the_built_in_dictionary_alone(
+    #[case] word: &str,
+    #[case] expected: SpellingExpectation,
+) -> TestResult {
+    let suite = Suite::new(&format!("vale-spelling-none-{word}"));
     let root = project(&suite, "none")?;
     root.file(
         ".config/none.yaml",
@@ -285,13 +334,14 @@ fn a_project_with_no_package_uses_the_built_in_dictionary_alone() -> TestResult 
         "},
     );
     let words = misspelt(&root, ".config/none.yaml", "text/prose.md")?;
-    for reported in ["blorft", "vSphere", "foxs", "hakkiri", "xyz"] {
-        assert!(
-            words.contains(reported) || reported == "GitHub",
-            "{reported} was not reported: {words:?}"
-        );
+    match expected {
+        SpellingExpectation::Ignored => {
+            assert!(!words.contains(word), "{word} was reported: {words:?}")
+        }
+        SpellingExpectation::Reported => {
+            assert!(words.contains(word), "{word} was not reported: {words:?}")
+        }
     }
-    assert!(!words.contains("quick"), "{words:?}");
     Ok(())
 }
 

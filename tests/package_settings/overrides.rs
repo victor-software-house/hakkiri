@@ -1,5 +1,7 @@
 //! Split integration tests for `package_settings`.
 
+use rstest::rstest;
+
 use super::*;
 
 #[test]
@@ -197,9 +199,16 @@ fn a_chain_of_eleven_packages_is_an_error() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn a_package_that_sets_a_run_option_is_an_error() -> TestResult {
-    let suite = Suite::new("package-settings-run-options");
+#[rstest]
+#[case::gitignore(2, "gitignore")]
+#[case::fail_level(3, "fail_level")]
+#[case::on_unmatched(4, "on_unmatched")]
+#[case::on_unknown(5, "on_unknown")]
+fn a_package_that_sets_a_run_option_is_an_error(
+    #[case] line: usize,
+    #[case] key: &str,
+) -> TestResult {
+    let suite = Suite::new(&format!("package-settings-run-options-{key}"));
     let root = project(
         &suite,
         "run-options",
@@ -220,17 +229,10 @@ fn a_package_that_sets_a_run_option_is_an_error() -> TestResult {
     );
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
-    for (line, key) in [
-        (2, "gitignore"),
-        (3, "fail_level"),
-        (4, "on_unmatched"),
-        (5, "on_unknown"),
-    ] {
-        let want = format!(
-            "failed pkg/.config/hakkiri.yaml: line {line}: {key}: belongs to the project's config"
-        );
-        assert!(result.err.contains(&want), "{}", result.err);
-    }
+    let want = format!(
+        "failed pkg/.config/hakkiri.yaml: line {line}: {key}: belongs to the project's config"
+    );
+    assert!(result.err.contains(&want), "{}", result.err);
     Ok(())
 }
 
@@ -287,8 +289,12 @@ fn a_package_maps_extensions_and_the_project_overrides_it() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn a_refused_key_of_a_package_file_names_its_own_line_whatever_its_value_spans() -> TestResult {
+#[rstest]
+#[case::fail_level("line 2: fail_level: belongs to the project's config")]
+#[case::packages("line 5: path: is not allowed in a package's settings")]
+fn a_refused_key_of_a_package_file_names_its_own_line_whatever_its_value_spans(
+    #[case] expected: &str,
+) -> TestResult {
     let suite = Suite::new("package-settings-refused-key-lines");
     let root = project(
         &suite,
@@ -311,11 +317,6 @@ fn a_refused_key_of_a_package_file_names_its_own_line_whatever_its_value_spans()
     );
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
-    for expected in [
-        "line 2: fail_level: belongs to the project's config",
-        "line 5: path: is not allowed in a package's settings",
-    ] {
-        assert!(result.err.contains(expected), "{expected}: {}", result.err);
-    }
+    assert!(result.err.contains(expected), "{expected}: {}", result.err);
     Ok(())
 }

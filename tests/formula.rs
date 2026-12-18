@@ -8,6 +8,7 @@
 use std::error::Error;
 
 use hakkiri::formula::{EvalError, Formula, Value};
+use rstest::rstest;
 
 type TestResult = Result<(), Box<dyn Error>>;
 
@@ -63,22 +64,19 @@ fn a_logical_operator_gives_an_operand() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn what_cannot_parse_is_refused() {
+#[rstest]
+#[case::trailing_op("x +")]
+#[case::unclosed_paren("(x")]
+#[case::two_idents("x x")]
+#[case::unknown_var("y")]
+#[case::unknown_fn("frobnicate(x)")]
+#[case::missing_arg("math.sqrt()")]
+#[case::unknown_method("math.nothing(x)")]
+#[case::extra_arg("round(1, 2, 3)")]
+#[case::unexpected_char("x $ 2")]
+fn what_cannot_parse_is_refused(#[case] source: &str) {
     let known = |name: &str| name == "x";
-    for source in [
-        "x +",
-        "(x",
-        "x x",
-        "y",
-        "frobnicate(x)",
-        "math.sqrt()",
-        "math.nothing(x)",
-        "round(1, 2, 3)",
-        "x $ 2",
-    ] {
-        assert!(Formula::parse(source, &known).is_err(), "`{source}` parsed");
-    }
+    assert!(Formula::parse(source, &known).is_err(), "`{source}` parsed");
 }
 
 #[test]

@@ -23,6 +23,7 @@ use std::os::unix::fs::symlink;
 use common::{binary, run};
 use ctl_core::fixture::{Root, Suite};
 use ctl_core::{formatdoc, indoc};
+use rstest::rstest;
 use serde_json::Value;
 
 type TestResult = Result<(), Box<dyn Error>>;
@@ -442,15 +443,44 @@ fn a_case_whose_front_matter_no_parser_reads_cannot_run() -> TestResult {
     );
     let result = run(root.path(), &["test"], &[])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
-    for name in ["in a rule", "through the config", "by rule key"] {
-        assert!(
-            result
-                .out
-                .contains(&format!("{name}: front matter: line 2: ")),
-            "{name}: {}",
-            result.out
-        );
-    }
+    assert!(
+        result.out.contains("in a rule: front matter: line 2: "),
+        "in a rule: {}",
+        result.out
+    );
+    Ok(())
+}
+
+#[rstest]
+#[case::through_config("through the config")]
+#[case::by_rule_key("by rule key")]
+fn a_case_with_broken_front_matter_is_reported_per_case(#[case] name: &str) -> TestResult {
+    let suite = Suite::new(&format!("test-broken-fm-{}", name.replace(' ', "-")));
+    let root = styled(&suite, "broken-fm");
+    root.file(".config/hakkiri.yaml", CONFIG);
+    root.file(
+        "broken.test.yml",
+        formatdoc!(
+            "
+                - name: through the config
+                  input: {BROKEN_INPUT}
+                  contains: Team.Filler
+                - name: by rule key
+                  rule: styles/Team/Filler.yml
+                  input: {BROKEN_INPUT}
+                  contains: Team.Filler
+            "
+        ),
+    );
+    let result = run(root.path(), &["test"], &[])?;
+    assert_eq!(result.code, 2, "{}{}", result.out, result.err);
+    assert!(
+        result
+            .out
+            .contains(&format!("{name}: front matter: line 2: ")),
+        "{name}: {}",
+        result.out
+    );
     Ok(())
 }
 

@@ -357,17 +357,14 @@ fn a_50000_character_paragraph_splits() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn a_50000_character_run_with_no_space_is_one_sentence() -> TestResult {
+#[rstest]
+#[case::a_dot(&"a.".repeat(25_000))]
+#[case::parens(&"(".repeat(50_000))]
+#[case::nested(&"((a.)b".repeat(8_000))]
+#[case::dots(&"...".repeat(17_000))]
+fn a_50000_character_run_with_no_space_is_one_sentence(#[case] text: &str) -> TestResult {
     let model = Model::english().map_err(ToString::to_string)?;
-    for text in [
-        "a.".repeat(25_000),
-        "(".repeat(50_000),
-        "((a.)b".repeat(8_000),
-        "...".repeat(17_000),
-    ] {
-        assert_eq!(model.split(&text).len(), 1);
-    }
+    assert_eq!(model.split(text).len(), 1);
     Ok(())
 }
 

@@ -207,45 +207,46 @@ fn a_match_in_code_is_no_match() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn a_parenthesis_that_is_not_a_group() -> TestResult {
+#[rstest]
+#[case::escaped_parens(r"\(CDC\)")]
+#[case::char_class(r"[(]CDC")]
+#[case::non_capturing(r"(?:Centers)")]
+fn a_parenthesis_that_is_not_a_group(#[case] second: &str) -> TestResult {
     // `\(CDC\)` and `[(]` hold no capture group, and `(?:...)` neither: the
     // rule needs `second` in the same block, and defines no terms.
-    for second in [r"\(CDC\)", r"[(]CDC", r"(?:Centers)"] {
-        let text = rule(r"\bCDC\b", second, "");
-        assert_eq!(
-            matched(
-                &text,
-                indoc! {"
-                The Centers (CDC) spoke.
+    let text = rule(r"\bCDC\b", second, "");
+    assert_eq!(
+        matched(
+            &text,
+            indoc! {"
+            The Centers (CDC) spoke.
 
-                The CDC said no.
-            "}
-            )?,
-            ["CDC"],
-            "{second}"
-        );
-    }
+            The CDC said no.
+        "}
+        )?,
+        ["CDC"],
+        "{second}"
+    );
     Ok(())
 }
 
-#[test]
-fn a_named_group_is_a_group() -> TestResult {
-    for second in [r"\((?P<term>[A-Z]{3,5})\)", r"\((?<term>[A-Z]{3,5})\)"] {
-        let text = rule(r"\b[A-Z]{3,5}\b", second, "");
-        assert_eq!(
-            matched(
-                &text,
-                indoc! {"
-                The Centers (CDC) spoke.
+#[rstest]
+#[case::python_named(r"\((?P<term>[A-Z]{3,5})\)")]
+#[case::angle_named(r"\((?<term>[A-Z]{3,5})\)")]
+fn a_named_group_is_a_group(#[case] second: &str) -> TestResult {
+    let text = rule(r"\b[A-Z]{3,5}\b", second, "");
+    assert_eq!(
+        matched(
+            &text,
+            indoc! {"
+            The Centers (CDC) spoke.
 
-                The CDC said no.
-            "}
-            )?,
-            Vec::<String>::new(),
-            "{second}"
-        );
-    }
+            The CDC said no.
+        "}
+        )?,
+        Vec::<String>::new(),
+        "{second}"
+    );
     Ok(())
 }
 

@@ -36,12 +36,10 @@ use std::path::{Path, PathBuf};
 use common::run;
 use ctl_core::fixture::{Root, Suite};
 use ctl_core::{formatdoc, indoc};
+use rstest::rstest;
 use serde_json::Value;
 
 type TestResult = Result<(), Box<dyn Error>>;
-
-/// The configs whose alerts Vale gave.
-const CONFIGS: [&str; 4] = ["none", "all", "bool-yes", "empty-entry"];
 
 /// A file, a line, the first and last column, the level, the rule, the
 /// message and the matched text.
@@ -70,6 +68,7 @@ fn copy_into(root: &Root<'_>, from: &Path, to: &Path) -> TestResult {
 fn project<'a>(suite: &'a Suite, name: &str) -> Result<Root<'a>, Box<dyn Error>> {
     let root = suite.scenario(name);
     copy_into(&root, &fixture().join("styles"), Path::new("styles"))?;
+    root.file("styles/config/vocabularies/Mixed/accept.txt", "Alpha\n");
     copy_into(&root, &fixture().join("text"), Path::new("text"))?;
     copy_into(&root, &fixture().join(".config"), Path::new(".config"))?;
     Ok(root)
@@ -136,32 +135,32 @@ fn rows_of(out: &str) -> Result<BTreeSet<Row>, Box<dyn Error>> {
     Ok(rows)
 }
 
-#[test]
-fn every_config_gives_the_alerts_vale_gives() -> TestResult {
-    let suite = Suite::new("yaml-vocabularies-parity");
+#[rstest]
+fn every_config_gives_the_alerts_vale_gives(
+    #[values("none", "all", "bool-yes", "empty-entry")] name: &str,
+) -> TestResult {
+    let suite = Suite::new(&format!("yaml-vocabularies-parity-{name}"));
     let root = project(&suite, "parity")?;
-    for name in CONFIGS {
-        let config = format!(".config/{name}.yaml");
-        let result = run(
-            root.path(),
-            &["check", "--config", &config, "--format", "json", "text"],
-            &[],
-        )?;
-        assert!(
-            result.code == 0 || result.code == 1,
-            "{name}: {}{}",
-            result.out,
-            result.err
-        );
-        let ours = rows_of(&result.out)?;
-        let vale = vale_rows(name)?;
-        let only_vale: Vec<_> = vale.difference(&ours).collect();
-        let only_ours: Vec<_> = ours.difference(&vale).collect();
-        assert!(
-            only_vale.is_empty() && only_ours.is_empty(),
-            "{name}: only Vale gave {only_vale:#?}, only hakkiri gave {only_ours:#?}"
-        );
-    }
+    let config = format!(".config/{name}.yaml");
+    let result = run(
+        root.path(),
+        &["check", "--config", &config, "--format", "json", "text"],
+        &[],
+    )?;
+    assert!(
+        result.code == 0 || result.code == 1,
+        "{name}: {}{}",
+        result.out,
+        result.err
+    );
+    let ours = rows_of(&result.out)?;
+    let vale = vale_rows(name)?;
+    let only_vale: Vec<_> = vale.difference(&ours).collect();
+    let only_ours: Vec<_> = ours.difference(&vale).collect();
+    assert!(
+        only_vale.is_empty() && only_ours.is_empty(),
+        "{name}: only Vale gave {only_vale:#?}, only hakkiri gave {only_ours:#?}"
+    );
     Ok(())
 }
 
@@ -232,9 +231,9 @@ fn small<'a>(suite: &'a Suite, name: &str, body: &str, text: &str) -> Root<'a> {
     root
 }
 
-#[test]
-fn every_faulty_entry_of_a_file_is_reported_at_once() -> TestResult {
-    let suite = Suite::new("yaml-vocabularies-many");
+#[rstest]
+fn every_faulty_entry_of_a_file_is_reported_at_once(#[values(2, 4, 5)] line: usize) -> TestResult {
+    let suite = Suite::new(&format!("yaml-vocabularies-many-{line}"));
     let root = small(
         &suite,
         "many",
@@ -253,15 +252,13 @@ fn every_faulty_entry_of_a_file_is_reported_at_once() -> TestResult {
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
     assert!(result.lines().is_empty(), "{}", result.out);
     let file = "styles/config/vocabularies/Team/vocab.yml";
-    for line in [2, 4, 5] {
-        assert!(
-            result
-                .err
-                .contains(&format!("failed {file}: line {line}: ")),
-            "line {line}: {}",
-            result.err
-        );
-    }
+    assert!(
+        result
+            .err
+            .contains(&format!("failed {file}: line {line}: ")),
+        "line {line}: {}",
+        result.err
+    );
     assert_eq!(result.err.matches("failed ").count(), 3, "{}", result.err);
     Ok(())
 }

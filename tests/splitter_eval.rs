@@ -88,12 +88,12 @@ fn fixture_path(name: &str) -> PathBuf {
     fixture::path("tests/fixtures/splitter").join(name)
 }
 
-/// Reads `tests/fixtures/splitter/<set>.txt`.
+/// Reads `tests/fixtures/splitter/<set>.md`.
 ///
 /// A record starts with a `# <source>` line, has one sentence per line, and
 /// ends at a blank line.
 fn records(set: &str) -> Result<Vec<Record>, Box<dyn Error>> {
-    let text = fs::read_to_string(fixture_path(&format!("{set}.txt")))?;
+    let text = fs::read_to_string(fixture_path(&format!("{set}.md")))?;
     let mut records: Vec<Record> = Vec::new();
     let mut open = false;
     for line in text.lines() {

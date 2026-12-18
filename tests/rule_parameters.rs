@@ -42,6 +42,7 @@ use std::path::{Path, PathBuf};
 use common::run;
 use ctl_core::fixture::{Root, Suite};
 use ctl_core::indoc;
+use rstest::rstest;
 use serde_json::Value;
 
 type TestResult = Result<(), Box<dyn Error>>;
@@ -474,9 +475,9 @@ fn a_parameter_of_a_rule_no_glob_runs_is_still_checked() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn every_fault_of_a_config_is_reported_at_once() -> TestResult {
-    let suite = Suite::new("rule-parameters-many");
+#[rstest]
+fn every_fault_of_a_config_is_reported_at_once(#[values(6, 7, 8, 9)] line: usize) -> TestResult {
+    let suite = Suite::new(&format!("rule-parameters-many-{line}"));
     let root = repeated(
         &suite,
         "many",
@@ -494,15 +495,13 @@ fn every_fault_of_a_config_is_reported_at_once() -> TestResult {
     );
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
-    for line in [6, 7, 8, 9] {
-        assert!(
-            result
-                .err
-                .contains(&format!("failed .config/hakkiri.yaml: line {line}: ")),
-            "line {line}: {}",
-            result.err
-        );
-    }
+    assert!(
+        result
+            .err
+            .contains(&format!("failed .config/hakkiri.yaml: line {line}: ")),
+        "line {line}: {}",
+        result.err
+    );
     assert_eq!(result.err.matches("failed ").count(), 4, "{}", result.err);
     Ok(())
 }

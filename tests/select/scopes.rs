@@ -9,12 +9,12 @@ fn a_name_of_the_language() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn a_scope_name_that_ends_like_a_language() -> TestResult {
-    for file in ["a.rs", "a.js"] {
-        let found = blocks(&["text.comment.line"], file, "// A marker.\n")?;
-        assert_eq!(found.len(), 1, "{file}");
-    }
+#[rstest]
+#[case::rust("a.rs")]
+#[case::js("a.js")]
+fn a_scope_name_that_ends_like_a_language(#[case] file: &str) -> TestResult {
+    let found = blocks(&["text.comment.line"], file, "// A marker.\n")?;
+    assert_eq!(found.len(), 1, "{file}");
     Ok(())
 }
 
@@ -424,8 +424,16 @@ fn a_front_matter_key_that_is_an_extension_stays_a_key() -> TestResult {
 /// 66bbb85 reads it.
 /// No `link` block and no sentence contains it, and the paragraph reads around
 /// it.
-#[test]
-fn the_alt_text_of_an_inline_img_is_an_alt_block() -> TestResult {
+#[rstest]
+#[case::first(0, "badge", 0, 45)]
+#[case::second(1, "logo", 2, 31)]
+#[case::third(2, "badge", 4, 27)]
+fn the_alt_text_of_an_inline_img_is_an_alt_block(
+    #[case] index: usize,
+    #[case] word: &str,
+    #[case] line: usize,
+    #[case] column: usize,
+) -> TestResult {
     let source = concat_lines(&[
         r#"Build <a href="u"><img src="b.svg" alt="the badge"></a> now."#,
         "",
@@ -436,23 +444,18 @@ fn the_alt_text_of_an_inline_img_is_an_alt_block() -> TestResult {
     let alts = blocks(&["alt"], "a.md", &source)?;
     assert_eq!(texts(&alts), ["the badge", "our logo", "a badge"]);
     // Vale's columns for the last word of each, counted from 1.
-    for (block, word, line, column) in [
-        (&alts[0], "badge", 0, 45),
-        (&alts[1], "logo", 2, 31),
-        (&alts[2], "badge", 4, 27),
-    ] {
-        let at = block.text.as_str().find(word).ok_or("no word")?;
-        let range = block
-            .text
-            .file_range(at..at + word.len())
-            .ok_or("no range")?;
-        let line_start = source
-            .split_inclusive('\n')
-            .take(line)
-            .map(str::len)
-            .sum::<usize>();
-        assert_eq!(range.start - line_start + 1, column, "{word}");
-    }
+    let block = &alts[index];
+    let at = block.text.as_str().find(word).ok_or("no word")?;
+    let range = block
+        .text
+        .file_range(at..at + word.len())
+        .ok_or("no range")?;
+    let line_start = source
+        .split_inclusive('\n')
+        .take(line)
+        .map(str::len)
+        .sum::<usize>();
+    assert_eq!(range.start - line_start + 1, column, "{word}");
     let links = blocks(&["link"], "a.md", &source)?;
     let link_leaks: Vec<&str> = texts(&links)
         .into_iter()

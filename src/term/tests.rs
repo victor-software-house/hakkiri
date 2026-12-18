@@ -2,6 +2,7 @@
 //! `recaseToTerm` in Vale.
 
 use ctl_core::indoc;
+use rstest::rstest;
 
 use super::{lowercase_literals, recase_to_term};
 use crate::pattern::Pattern;
@@ -58,20 +59,24 @@ fn only_the_literal_text_is_lowercased() {
     assert_eq!(lowercase_literals("Ab\\"), "ab\\");
 }
 
+#[rstest]
+#[case::angle_backref("(?<Dup>Ab)\\k<Dup>", "(?<Dup>ab)\\k<Dup>")]
+#[case::quote_backref("(?<Dup>Ab)\\k'Dup'", "(?<Dup>ab)\\k'Dup'")]
+#[case::brace_backref("(?<Dup>Ab)\\k{Dup}", "(?<Dup>ab)\\k{Dup}")]
+#[case::python_backref("(?P<Dup>Ab)(?P=Dup)", "(?P<Dup>ab)(?P=Dup)")]
+#[case::single_quote_group("(?'Dup'Ab)\\k<Dup>", "(?'Dup'ab)\\k<Dup>")]
+#[case::ungreedy_flag("(?U)Ab+", "(?U)ab+")]
+#[case::inline_flag("(?i:Ab)C", "(?i:ab)c")]
+#[case::unicode_prop("A\\pLB", "a\\pLb")]
+fn the_names_of_groups_and_backreferences_and_the_flags_are_kept(
+    #[case] term: &str,
+    #[case] kept: &str,
+) {
+    assert_eq!(lowercase_literals(term), kept);
+}
+
 #[test]
-fn the_names_of_groups_and_backreferences_and_the_flags_are_kept() {
-    for (term, kept) in [
-        ("(?<Dup>Ab)\\k<Dup>", "(?<Dup>ab)\\k<Dup>"),
-        ("(?<Dup>Ab)\\k'Dup'", "(?<Dup>ab)\\k'Dup'"),
-        ("(?<Dup>Ab)\\k{Dup}", "(?<Dup>ab)\\k{Dup}"),
-        ("(?P<Dup>Ab)(?P=Dup)", "(?P<Dup>ab)(?P=Dup)"),
-        ("(?'Dup'Ab)\\k<Dup>", "(?'Dup'ab)\\k<Dup>"),
-        ("(?U)Ab+", "(?U)ab+"),
-        ("(?i:Ab)C", "(?i:ab)c"),
-        ("A\\pLB", "a\\pLb"),
-    ] {
-        assert_eq!(lowercase_literals(term), kept);
-    }
+fn lowercased_backreference_pattern_compiles_and_matches() {
     let pattern =
         Pattern::new(&lowercase_literals("(?<Dup>Ab)\\k<Dup>")).expect("the pattern compiles");
     assert!(pattern.is_match("abab").expect("the search runs"));

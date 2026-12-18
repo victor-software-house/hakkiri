@@ -144,39 +144,42 @@ fn a_rule_hakkiri_cannot_run_is_ignored_in_a_style_no_glob_lists() -> TestResult
     Ok(())
 }
 
-#[test]
-fn a_level_or_on_does_not_make_a_rule_hakkiri_cannot_run_run() -> TestResult {
-    let suite = Suite::new("vale-script-level");
-    for (name, setting) in [("level", "warning"), ("on", "on")] {
-        let root = cannot(
-            &suite,
-            name,
-            SCRIPT,
-            &formatdoc!(
-                "
-                    packages:
-                      - path: styles
-                    files:
-                      '*.md': {{styles: [Other], Kid.Cannot: {setting}}}
-                "
-            ),
-        );
-        root.file(
-            "styles/Other/Plain.yml",
-            indoc! {"
-                extends: existence
-                message: Plain
-                tokens: [swapme]
-            "},
-        );
-        let result = run(root.path(), &["check"], &[])?;
-        assert_eq!(result.code, 2, "{name}: {}", all(&result));
-        assert!(
-            all(&result).contains("set `Kid.Cannot: off` under `files` to leave it out"),
-            "{name}: {}",
-            all(&result)
-        );
-    }
+#[rstest]
+#[case::level("level", "warning")]
+#[case::on("on", "on")]
+fn a_level_or_on_does_not_make_a_rule_hakkiri_cannot_run_run(
+    #[case] name: &str,
+    #[case] setting: &str,
+) -> TestResult {
+    let suite = Suite::new(&format!("vale-script-level-{name}"));
+    let root = cannot(
+        &suite,
+        name,
+        SCRIPT,
+        &formatdoc!(
+            "
+                packages:
+                  - path: styles
+                files:
+                  '*.md': {{styles: [Other], Kid.Cannot: {setting}}}
+            "
+        ),
+    );
+    root.file(
+        "styles/Other/Plain.yml",
+        indoc! {"
+            extends: existence
+            message: Plain
+            tokens: [swapme]
+        "},
+    );
+    let result = run(root.path(), &["check"], &[])?;
+    assert_eq!(result.code, 2, "{name}: {}", all(&result));
+    assert!(
+        all(&result).contains("set `Kid.Cannot: off` under `files` to leave it out"),
+        "{name}: {}",
+        all(&result)
+    );
     Ok(())
 }
 

@@ -1,5 +1,7 @@
 //! Split integration tests for `check`.
 
+use rstest::rstest;
+
 use super::*;
 
 #[test]
@@ -487,8 +489,10 @@ fn a_rule_in_a_folder_under_a_style_is_named_by_every_folder() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn two_files_with_one_rule_name_are_refused() -> TestResult {
+#[rstest]
+fn two_files_with_one_rule_name_are_refused(
+    #[values("Team.Terms", "Terms.yml", "Terms.custom.yml")] part: &str,
+) -> TestResult {
     let suite = Suite::new("check-clash");
     let root = suite.scenario("clash");
     root.file("styles/Team/Terms.yml", FILLER);
@@ -497,9 +501,7 @@ fn two_files_with_one_rule_name_are_refused() -> TestResult {
     root.file("a.md", "This is very good.\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}", result.out);
-    for part in ["Team.Terms", "Terms.yml", "Terms.custom.yml"] {
-        assert!(result.err.contains(part), "{part}: {}", result.err);
-    }
+    assert!(result.err.contains(part), "{part}: {}", result.err);
     Ok(())
 }
 

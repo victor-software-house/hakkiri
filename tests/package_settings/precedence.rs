@@ -1,5 +1,7 @@
 //! Split integration tests for `package_settings`.
 
+use rstest::rstest;
+
 use super::*;
 
 #[test]
@@ -169,8 +171,14 @@ fn a_forced_level_beats_a_more_specific_off() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn a_package_that_forces_a_value_is_an_error_naming_its_line() -> TestResult {
+#[rstest]
+#[case::code_span_size(
+    "failed pkg/.config/hakkiri.yaml: line 1: code_span_size: `!override` is not allowed in a package's settings"
+)]
+#[case::rule(
+    "failed pkg/.config/hakkiri.yaml: line 4: Team.Filler: `!override` is not allowed in a package's settings"
+)]
+fn a_package_that_forces_a_value_is_an_error_naming_its_line(#[case] expected: &str) -> TestResult {
     let suite = Suite::new("package-settings-package-forces");
     let root = project(
         &suite,
@@ -191,17 +199,18 @@ fn a_package_that_forces_a_value_is_an_error_naming_its_line() -> TestResult {
     );
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
-    for expected in [
-        "failed pkg/.config/hakkiri.yaml: line 1: code_span_size: `!override` is not allowed in a package's settings",
-        "failed pkg/.config/hakkiri.yaml: line 4: Team.Filler: `!override` is not allowed in a package's settings",
-    ] {
-        assert!(result.err.contains(expected), "{expected}: {}", result.err);
-    }
+    assert!(result.err.contains(expected), "{expected}: {}", result.err);
     Ok(())
 }
 
-#[test]
-fn a_tag_other_than_override_is_an_error_naming_its_line() -> TestResult {
+#[rstest]
+#[case::code_span_size(
+    "failed .config/hakkiri.yaml: line 3: code_span_size: `!important` is not a tag hakkiri reads"
+)]
+#[case::rule(
+    "failed .config/hakkiri.yaml: line 6: Team.Filler: `!important` is not a tag hakkiri reads"
+)]
+fn a_tag_other_than_override_is_an_error_naming_its_line(#[case] expected: &str) -> TestResult {
     let suite = Suite::new("package-settings-other-tag");
     let root = project(
         &suite,
@@ -217,12 +226,7 @@ fn a_tag_other_than_override_is_an_error_naming_its_line() -> TestResult {
     );
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.code, 2, "{}{}", result.out, result.err);
-    for expected in [
-        "failed .config/hakkiri.yaml: line 3: code_span_size: `!important` is not a tag hakkiri reads",
-        "failed .config/hakkiri.yaml: line 6: Team.Filler: `!important` is not a tag hakkiri reads",
-    ] {
-        assert!(result.err.contains(expected), "{expected}: {}", result.err);
-    }
+    assert!(result.err.contains(expected), "{expected}: {}", result.err);
     Ok(())
 }
 
@@ -334,48 +338,49 @@ fn the_vocabularies_of_a_package_and_the_project_add_up() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn an_empty_vocab_list_drops_the_names_of_the_packages() -> TestResult {
-    let suite = Suite::new("package-settings-vocab-clear");
-    for (name, config, flagged) in [
-        (
-            "missing",
-            indoc! {"
-            packages:
-              - path: pkg/styles
+#[rstest]
+#[case::missing(
+    "missing",
+    indoc! {"
+        packages:
+          - path: pkg/styles
+    "},
+    false
+)]
+#[case::empty(
+    "empty",
+    indoc! {"
+        vocab: []
+        packages:
+          - path: pkg/styles
+    "},
+    true
+)]
+fn an_empty_vocab_list_drops_the_names_of_the_packages(
+    #[case] name: &str,
+    #[case] config: &str,
+    #[case] flagged: bool,
+) -> TestResult {
+    let suite = Suite::new(&format!("package-settings-vocab-clear-{name}"));
+    let root = project(&suite, name, config);
+    root.file("pkg/styles/Team/Filler.yml", TERMS);
+    root.file("pkg/styles/config/vocabularies/Docs/accept.txt", "GitHub\n");
+    root.file(
+        "pkg/.config/hakkiri.yaml",
+        indoc! {"
+            vocab: [Docs]
+            files:
+              '*.md': {styles: [Team]}
         "},
-            false,
-        ),
-        (
-            "empty",
-            indoc! {"
-                vocab: []
-                packages:
-                  - path: pkg/styles
-            "},
-            true,
-        ),
-    ] {
-        let root = project(&suite, name, config);
-        root.file("pkg/styles/Team/Filler.yml", TERMS);
-        root.file("pkg/styles/config/vocabularies/Docs/accept.txt", "GitHub\n");
-        root.file(
-            "pkg/.config/hakkiri.yaml",
-            indoc! {"
-                vocab: [Docs]
-                files:
-                  '*.md': {styles: [Team]}
-            "},
-        );
-        root.file("a.md", "Use GitHub here.\n");
-        let (code, lines, err) = check(&root)?;
-        assert_eq!(code, 0, "{name}: {err}");
-        assert_eq!(
-            lines.iter().any(|line| line.contains("Remove 'GitHub'")),
-            flagged,
-            "{name}: {lines:?}"
-        );
-    }
+    );
+    root.file("a.md", "Use GitHub here.\n");
+    let (code, lines, err) = check(&root)?;
+    assert_eq!(code, 0, "{name}: {err}");
+    assert_eq!(
+        lines.iter().any(|line| line.contains("Remove 'GitHub'")),
+        flagged,
+        "{name}: {lines:?}"
+    );
     Ok(())
 }
 
@@ -413,9 +418,19 @@ fn a_later_package_can_clear_the_vocabularies_of_an_earlier_one() -> TestResult 
     Ok(())
 }
 
-#[test]
-fn an_empty_vocab_in_a_glob_clears_only_the_lists_of_the_same_glob_text() -> TestResult {
-    let suite = Suite::new("package-settings-vocab-glob");
+#[rstest]
+#[case::same("same", "'*.md': {vocab: []}", true, true, false)]
+#[case::same_a("same-a", "'a.md': {vocab: []}", false, false, true)]
+#[case::other("other", "'[ab].md': {vocab: []}", false, false, false)]
+#[case::missing("missing", "'*.md': {styles: [Team]}", false, false, false)]
+fn an_empty_vocab_in_a_glob_clears_only_the_lists_of_the_same_glob_text(
+    #[case] name: &str,
+    #[case] glob: &str,
+    #[case] a_github: bool,
+    #[case] b_github: bool,
+    #[case] a_kubernetes: bool,
+) -> TestResult {
+    let suite = Suite::new(&format!("package-settings-vocab-glob-{name}"));
     // The package's `*.md` glob lists `Docs`, which accepts `GitHub`.
     // Its `a.md` glob lists `Own`, which accepts `Kubernetes`.
     // Both globs match `a.md`, and only the first matches `b.md`.
@@ -448,44 +463,37 @@ fn an_empty_vocab_in_a_glob_clears_only_the_lists_of_the_same_glob_text() -> Tes
     // The glob the project writes, and whether `GitHub` is flagged in `a.md`
     // and in `b.md`, and `Kubernetes` in `a.md`. `Kubernetes` is flagged in
     // `b.md` whatever the project writes.
-    for (name, glob, a_github, b_github, a_kubernetes) in [
-        ("same", "'*.md': {vocab: []}", true, true, false),
-        ("same-a", "'a.md': {vocab: []}", false, false, true),
-        ("other", "'[ab].md': {vocab: []}", false, false, false),
-        ("missing", "'*.md': {styles: [Team]}", false, false, false),
-    ] {
-        let root = project(
-            &suite,
-            name,
-            &formatdoc!(
-                "
-                packages:
-                  - path: pkg/styles
-                files:
-                  {glob}
+    let root = project(
+        &suite,
+        name,
+        &formatdoc!(
             "
-            ),
-        );
-        write(&root);
-        let (code, lines, err) = check(&root)?;
-        assert_eq!(code, 0, "{name}: {err}");
-        assert_eq!(
-            flagged(&lines, "a.md", "GitHub"),
-            a_github,
-            "{name}: {lines:?}"
-        );
-        assert_eq!(
-            flagged(&lines, "b.md", "GitHub"),
-            b_github,
-            "{name}: {lines:?}"
-        );
-        assert_eq!(
-            flagged(&lines, "a.md", "Kubernetes"),
-            a_kubernetes,
-            "{name}: {lines:?}"
-        );
-        assert!(flagged(&lines, "b.md", "Kubernetes"), "{name}: {lines:?}");
-    }
+            packages:
+              - path: pkg/styles
+            files:
+              {glob}
+        "
+        ),
+    );
+    write(&root);
+    let (code, lines, err) = check(&root)?;
+    assert_eq!(code, 0, "{name}: {err}");
+    assert_eq!(
+        flagged(&lines, "a.md", "GitHub"),
+        a_github,
+        "{name}: {lines:?}"
+    );
+    assert_eq!(
+        flagged(&lines, "b.md", "GitHub"),
+        b_github,
+        "{name}: {lines:?}"
+    );
+    assert_eq!(
+        flagged(&lines, "a.md", "Kubernetes"),
+        a_kubernetes,
+        "{name}: {lines:?}"
+    );
+    assert!(flagged(&lines, "b.md", "Kubernetes"), "{name}: {lines:?}");
     Ok(())
 }
 

@@ -15,6 +15,7 @@ use ctl_core::{formatdoc, indoc};
 use hakkiri::engine::{lint, lint_accepting};
 use hakkiri::rule::Rule;
 use hakkiri::{Language, parse};
+use rstest::rstest;
 
 type TestResult = Result<(), Box<dyn Error>>;
 
@@ -88,26 +89,26 @@ fn sized(rule: &str, source: &str, size: u8) -> Result<Vec<String>, Box<dyn Erro
     .collect())
 }
 
-#[test]
-fn a_code_span_counts_as_many_words_as_its_size() -> TestResult {
+#[rstest]
+#[case::size_0(0, ["3.00", "3.00"])]
+#[case::size_1(1, ["7.00", "4.00"])]
+#[case::size_2(2, ["11.00", "5.00"])]
+fn a_code_span_counts_as_many_words_as_its_size(
+    #[case] size: u8,
+    #[case] wanted: [&str; 2],
+) -> TestResult {
     let first = "Run `a`, `b`, `c` and `one two three` today.\n";
     let second = "Two words `four word span` more.\n";
     // Vale counts no word for a code span: 3.00 and 3.00 at 66bbb85.
-    for (size, wanted) in [
-        (0, ["3.00", "3.00"]),
-        (1, ["7.00", "4.00"]),
-        (2, ["11.00", "5.00"]),
-    ] {
-        assert_eq!(
-            [
-                sized(WORDS_OVER_TWO, first, size)?,
-                sized(WORDS_OVER_TWO, second, size)?
-            ]
-            .concat(),
-            wanted,
-            "size {size}"
-        );
-    }
+    assert_eq!(
+        [
+            sized(WORDS_OVER_TWO, first, size)?,
+            sized(WORDS_OVER_TWO, second, size)?
+        ]
+        .concat(),
+        wanted,
+        "size {size}"
+    );
     Ok(())
 }
 

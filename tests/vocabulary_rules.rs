@@ -38,15 +38,11 @@ use std::path::{Path, PathBuf};
 
 use common::run;
 use ctl_core::fixture::{Root, Suite};
-use ctl_core::indoc;
+use ctl_core::{formatdoc, indoc};
+use rstest::rstest;
 use serde_json::Value;
 
 type TestResult = Result<(), Box<dyn Error>>;
-
-/// The configs of the fixture, by name.
-const CONFIGS: [&str; 9] = [
-    "rules", "teamonly", "levels", "off", "both", "glob", "globvale", "globoff", "twoglobs",
-];
 
 /// A file, a line, the first and last column, the level, the rule, the
 /// message and the matched text.
@@ -75,6 +71,34 @@ fn copy_into(root: &Root<'_>, from: &Path, to: &Path) -> TestResult {
 fn project<'a>(suite: &'a Suite, name: &str) -> Result<Root<'a>, Box<dyn Error>> {
     let root = suite.scenario(name);
     copy_into(&root, &fixture().join("styles"), Path::new("styles"))?;
+    root.file("styles/config/vocabularies/Docs/accept.txt", "Zebra\n");
+    root.file("styles/config/vocabularies/Docs/reject.txt", "moist\n");
+    let padded = "  padded  ";
+    root.file(
+        "styles/config/vocabularies/Team/accept.txt",
+        formatdoc! {"
+            GitHub
+            Node.js
+            harness(?:es)?
+            mea culpa
+            colou?r
+            data\\Wset
+            iOS
+            IOS
+            {padded}
+            Alpha
+        "},
+    );
+    root.file(
+        "styles/config/vocabularies/Team/reject.txt",
+        indoc! {"
+            utilize
+            leverage
+            foo.*bar
+            Bad Word
+            Alpha
+        "},
+    );
     copy_into(&root, &fixture().join("text"), Path::new("text"))?;
     Ok(root)
 }
@@ -148,34 +172,37 @@ fn rows_of(out: &str) -> Result<BTreeSet<Row>, Box<dyn Error>> {
     Ok(rows)
 }
 
-#[test]
-fn every_config_gives_the_alerts_vale_gives() -> TestResult {
-    let suite = Suite::new("vocabulary-rules-parity");
+#[rstest]
+fn every_config_gives_the_alerts_vale_gives(
+    #[values(
+        "rules", "teamonly", "levels", "off", "both", "glob", "globvale", "globoff", "twoglobs"
+    )]
+    name: &str,
+) -> TestResult {
+    let suite = Suite::new(&format!("vocabulary-rules-parity-{name}"));
     let root = project(&suite, "parity")?;
     copy_into(&root, &fixture().join(".config"), Path::new(".config"))?;
-    for name in CONFIGS {
-        let config = format!(".config/{name}.yaml");
-        let result = run(
-            root.path(),
-            &["check", "--config", &config, "--format", "json", "text"],
-            &[],
-        )?;
-        assert!(
-            result.code == 0 || result.code == 1,
-            "{name}: {}{}",
-            result.out,
-            result.err
-        );
-        let mut ours = rows_of(&result.out)?;
-        let mut vale = vale_rows(name)?;
-        leave_out_the_escape_difference(&mut vale, &mut ours);
-        let only_vale: Vec<_> = vale.difference(&ours).collect();
-        let only_ours: Vec<_> = ours.difference(&vale).collect();
-        assert!(
-            only_vale.is_empty() && only_ours.is_empty(),
-            "{name}: only Vale gave {only_vale:#?}, only hakkiri gave {only_ours:#?}"
-        );
-    }
+    let config = format!(".config/{name}.yaml");
+    let result = run(
+        root.path(),
+        &["check", "--config", &config, "--format", "json", "text"],
+        &[],
+    )?;
+    assert!(
+        result.code == 0 || result.code == 1,
+        "{name}: {}{}",
+        result.out,
+        result.err
+    );
+    let mut ours = rows_of(&result.out)?;
+    let mut vale = vale_rows(name)?;
+    leave_out_the_escape_difference(&mut vale, &mut ours);
+    let only_vale: Vec<_> = vale.difference(&ours).collect();
+    let only_ours: Vec<_> = ours.difference(&vale).collect();
+    assert!(
+        only_vale.is_empty() && only_ours.is_empty(),
+        "{name}: only Vale gave {only_vale:#?}, only hakkiri gave {only_ours:#?}"
+    );
     Ok(())
 }
 
