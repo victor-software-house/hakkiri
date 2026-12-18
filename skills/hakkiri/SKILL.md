@@ -83,7 +83,8 @@ It exits 2 when a case could not run or no case was found.
 
 Each alert is `path:line:column: level Rule: message`, and the last line counts the alerts and the files.
 Failures print as `failed <path>: <message>`.
-Use `--format json` to read the same result as one object with `alerts`, `failures` and `files`.
+Use `--format json` or `--json` (`HAKKIRI_JSON`) to read the same result as one object with `alerts`, `failures` and `files`.
+Use `--stream` (`HAKKIRI_STREAM`) for newline-delimited JSON.
 JSON never contains an escape byte.
 
 | Exit | Meaning |

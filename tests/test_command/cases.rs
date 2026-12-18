@@ -272,7 +272,7 @@ fn a_malformed_case_in_a_rule_is_refused_at_load() -> TestResult {
     insta::assert_snapshot!(
         result.err.replace(root_str.as_ref(), "<ROOT>").trim(),
         @"
-    failed <ROOT>/styles/Team/Filler.yml: line 10: unknown field `inputs`, expected one of name, about, input, format, rule, want, contains, absent
+    failed <ROOT>/styles/Team/Filler.yml: line 10: unknown field `inputs`, expected one of `name`, `about`, `input`, `format`, `rule`, `want`, `contains`, `absent`
     failed .config/hakkiri.yaml: line 4: styles: `Team` is not a style in any package
     "
     );

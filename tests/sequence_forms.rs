@@ -215,6 +215,6 @@ fn a_fault_in_a_form_names_the_form() -> TestResult {
     let stray = refusal(&forms("  - pattern: red\n"))?;
     insta::assert_snapshot!(empty, @"Team/Words.yml: forms[1].tokens: rule `Team.Words`: no token has a `pattern`, `tag` or `upos` without `negate`, so the rule would never match: add one");
     insta::assert_snapshot!(bad, @"Team/Words.yml: forms[1].tokens[1].pattern: rule `Team.Words`: the pattern `(` does not compile: unclosed group");
-    insta::assert_snapshot!(stray, @"Team/Words.yml:4:5: unknown field `pattern`, expected one of tokens");
+    insta::assert_snapshot!(stray, @"Team/Words.yml:4:5: unknown field `pattern`, expected one of `tokens`");
     Ok(())
 }

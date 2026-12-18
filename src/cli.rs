@@ -51,8 +51,9 @@ pub(crate) struct TestArgs {
     #[arg(value_hint = clap::ValueHint::AnyPath)]
     pub(crate) paths: Vec<PathBuf>,
 
-    /// The project config, read only by a case that runs through it. Defaults
-    /// to `.config/hakkiri.yaml`.
+    /// The project config, read only by a case that runs through it. Searches
+    /// upward for `.config/hakkiri.yaml` or `.config/hakkiri.yml` to the
+    /// repository boundary.
     #[arg(long, value_hint = clap::ValueHint::FilePath)]
     pub(crate) config: Option<PathBuf>,
 
@@ -74,7 +75,8 @@ pub(crate) struct CheckArgs {
     #[arg(value_hint = clap::ValueHint::AnyPath)]
     pub(crate) paths: Vec<PathBuf>,
 
-    /// The project config. Defaults to `.config/hakkiri.yaml`.
+    /// The project config. Searches upward for `.config/hakkiri.yaml` or
+    /// `.config/hakkiri.yml` to the repository boundary.
     #[arg(long, value_hint = clap::ValueHint::FilePath)]
     pub(crate) config: Option<PathBuf>,
 

@@ -14,7 +14,7 @@ use hakkiri::rule::{Level, Unrunnable};
 use hakkiri::{Tree, parse_ignoring};
 
 use crate::cli::CheckArgs;
-use crate::config::{self, DEFAULT, Plan};
+use crate::config::{self, Plan};
 use crate::files::{Job, Options, find};
 use crate::report::{Check, Failure, Row};
 
@@ -24,8 +24,14 @@ const STACK: usize = 8 * 1024 * 1024;
 
 /// Runs `check`.
 pub(crate) fn check(args: &CheckArgs) -> Check {
-    let config = args.config.as_deref().unwrap_or_else(|| Path::new(DEFAULT));
-    let project = match config::load(config, args.cache_dir.as_deref()) {
+    let config = match config::resolve(args.config.as_deref()) {
+        Ok(path) => path,
+        Err(error) => {
+            let level = args.fail_level.unwrap_or_default();
+            return Check::stopped(&error, Level::from(level));
+        }
+    };
+    let project = match config::load(&config, args.cache_dir.as_deref()) {
         Ok(project) => project,
         Err(error) => {
             let level = args.fail_level.unwrap_or_default();
@@ -49,7 +55,7 @@ pub(crate) fn check(args: &CheckArgs) -> Check {
     let (jobs, mut failures) = (found.jobs, found.failures);
     if !found.reached {
         failures.push(Failure::root(
-            config,
+            &config,
             format!(
                 "no path given lies under the project root `{}`, so nothing was linted",
                 project.root().display()

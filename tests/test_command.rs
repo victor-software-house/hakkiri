@@ -276,7 +276,7 @@ fn a_duplicate_name_and_an_unknown_field_are_refused() -> TestResult {
     assert_eq!(result.code, 2);
     insta::assert_snapshot!(result.out.trim(), @"
     failed twice.test.yml: twice.test.yml:1:3: [0]: the name `same` is used by two cases: give each case its own name
-    failed view.test.yml: view.test.yml:2:3: unknown field `view`, expected one of name, about, input, format, rule, want, contains, absent
+    failed view.test.yml: view.test.yml:2:3: unknown field `view`, expected one of `name`, `about`, `input`, `format`, `rule`, `want`, `contains`, `absent`
     1 file, 2 passed, 0 failed
     ");
     Ok(())
@@ -404,6 +404,25 @@ fn a_case_through_the_config_lints_with_its_styles() -> TestResult {
     let result = run(root.path(), &["test"], &[])?;
     assert_eq!(result.code, 0, "{}{}", result.out, result.err);
     assert_eq!(result.lines(), ["2 files, 3 passed, 0 failed"]);
+    Ok(())
+}
+
+#[test]
+fn a_case_through_the_config_discovers_ancestor_from_subdir() -> TestResult {
+    let suite = Suite::new("test-through-upward");
+    let root = styled(&suite, "upward");
+    root.file(".config/hakkiri.yaml", CONFIG);
+    root.file(
+        "nested/sub/through.test.yml",
+        indoc! {"
+            - name: through ancestor config
+              input: A very day.
+              contains: Team.Filler
+        "},
+    );
+    let result = run(&root.path().join("nested/sub"), &["test"], &[])?;
+    assert_eq!(result.code, 0, "{}{}", result.out, result.err);
+    assert_eq!(result.lines(), ["1 file, 1 passed, 0 failed"]);
     Ok(())
 }
 
