@@ -360,6 +360,13 @@ impl Runner {
             }
             Setup::Project => {
                 let project = self.project()?;
+                if project
+                    .ignore
+                    .decide(Path::new(&name))
+                    .is_some_and(|decision| decision.ignored)
+                {
+                    return Ok(Vec::new());
+                }
                 let Some(plan) = project.plan(&name) else {
                     return Ok(Vec::new());
                 };
@@ -369,7 +376,7 @@ impl Runner {
                 let mapped = project.mapped_language(&name);
                 let language = match mapped.or(known) {
                     Some(language) => language,
-                    None => match project.on_unknown.unwrap_or_default() {
+                    None => match project.options.on_unknown.unwrap_or_default() {
                         OnUnknown::Text => Language::Text,
                         OnUnknown::Warn | OnUnknown::Ignore => return Ok(Vec::new()),
                         OnUnknown::Error => {

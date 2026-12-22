@@ -106,10 +106,33 @@ pub(crate) struct CheckArgs {
     #[arg(long)]
     pub(crate) no_gitignore: bool,
 
-    /// What to do with a file given on the command line that no glob selects.
+    /// Lint the files whose header comment has the marker `@generated`.
+    /// Defaults to the config's `generated`, then to `false`.
+    #[arg(
+        long,
+        value_name = "BOOL",
+        num_args = 0..=1,
+        require_equals = true,
+        default_missing_value = "true"
+    )]
+    pub(crate) generated: Option<bool>,
+
+    /// What to do with a file given on the command line that is not linted.
+    /// No glob selects it, `ignore` matches it, or it is generated.
     /// Defaults to the config's `on_unmatched`, then to `warn`.
     #[arg(long, value_enum)]
-    pub(crate) on_unmatched: Option<OnUnmatched>,
+    pub(crate) on_unmatched: Option<Reaction>,
+
+    /// What to do with a pattern of `ignore` that decides no file, in a run
+    /// that walks the whole project. Defaults to the config's
+    /// `on_unused_ignore`, then to `warn`.
+    #[arg(long, value_enum)]
+    pub(crate) on_unused_ignore: Option<Reaction>,
+
+    /// What to do with an entry of `ignore` that has no `reason`. Defaults to
+    /// the config's `on_missing_reason`, then to `ignore`.
+    #[arg(long, value_enum)]
+    pub(crate) on_missing_reason: Option<Reaction>,
 
     /// What to do with a selected file that no reader reads: read it as plain
     /// text, or warn, fail or print nothing. Defaults to the config's
@@ -152,12 +175,11 @@ pub(crate) enum OnUnknown {
     Ignore,
 }
 
-/// What a run does with a file given on the command line that no glob selects.
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, ValueEnum)]
+/// What a run does about something it finds wrong with its files or its config.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, ValueEnum)]
 #[serde(rename_all = "lowercase")]
-pub(crate) enum OnUnmatched {
+pub(crate) enum Reaction {
     /// Print a warning and go on.
-    #[default]
     Warn,
     /// Fail the run: exit 2.
     Error,

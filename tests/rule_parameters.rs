@@ -342,36 +342,6 @@ fn a_rule_written_twice_under_params_is_refused() -> TestResult {
 }
 
 #[test]
-fn an_empty_styles_list_drops_the_parameters_of_a_lower_rank() -> TestResult {
-    let suite = Suite::new("rule-parameters-empty");
-    let root = repeated(
-        &suite,
-        "empty",
-        indoc! {"
-            files:
-              '*.md':
-                styles: [Vale]
-                params:
-                  Vale.Repetition: {max: 2}
-              'a.md':
-                styles: []
-                Vale.Repetition: on
-        "},
-    );
-    let result = run(root.path(), &["check"], &[])?;
-    assert_eq!(result.code, 1, "{}{}", result.out, result.err);
-    assert_eq!(
-        result.lines(),
-        [
-            repeat("a.md", 1),
-            repeat("a.md", 5),
-            "2 alerts in 2 files".to_owned()
-        ]
-    );
-    Ok(())
-}
-
-#[test]
 fn the_project_overrides_the_parameter_of_a_package() -> TestResult {
     let suite = Suite::new("rule-parameters-package");
     let settings = indoc! {"

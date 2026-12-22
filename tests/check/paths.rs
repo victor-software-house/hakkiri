@@ -352,7 +352,7 @@ fn a_file_a_glob_selects_with_no_rule_to_run_draws_no_warning() -> TestResult {
               - path: styles
             files:
               '*.md': {styles: [Team]}
-              CHANGELOG.md: {styles: []}
+              CHANGELOG.md: {Team.Filler: off, Team.Harsh: off, Team.Hint: off}
         "},
     );
     root.file("CHANGELOG.md", "This is very good.\n");

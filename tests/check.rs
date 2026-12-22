@@ -11,6 +11,10 @@
 
 #[path = "check/formats.rs"]
 mod formats;
+#[path = "check/generated.rs"]
+mod generated;
+#[path = "check/ignored.rs"]
+mod ignored;
 #[path = "check/paths.rs"]
 mod paths;
 #[path = "check/walks.rs"]
@@ -80,9 +84,9 @@ fn project<'a>(suite: &'a Suite, name: &str, config: &str) -> Root<'a> {
 const ALL: &str = indoc! {"
         packages:
           - path: styles
+        ignore: [.config/]
         files:
           '*': {styles: [Team]}
-          '.config/*': {styles: []}
     "};
 
 /// A rule that finds `marker` in the nodes of `scope`, and reports `message`.

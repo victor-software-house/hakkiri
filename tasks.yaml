@@ -232,32 +232,13 @@ queue:
     notes:
       - '2026-12-05, operator decision: enforce the comment task-ID policy in hakkiri alongside ast-grep comment rules and verify IDs directly through qctl.'
 
-  - id: HKR-083
-    title: Ignore files from one list
-    scope: config
-    outcome: >-
-      A project lists the files that no rule reads under one key, ignore, with a
-      reason for each entry, and a generated file needs no entry.
-    blocked_by: []
-    acceptance:
-      - A file that an ignore pattern matches is never linted, whatever a more specific glob or a rule level sets for it.
-      - A given file that is ignored follows on_unmatched, with a message that shows the pattern.
-      - A walk of the whole project reports each pattern that decided no file, with its line, at the level on_unused_ignore sets.
-      - An entry with no reason is reported with its line at the level on_missing_reason sets.
-      - A file whose header comment has the generated marker is not linted unless generated is true.
-      - An empty styles list is an error on its line, and the message gives the replacement.
-    plan: openspec/changes/ignore-files/proposal.md
-    notes:
-      - '2026-12-22, operator decision: follow ESLint and oxlint, call the key ignore, let a project require a reason and fail on an unused pattern, and break the old form in a patch.'
-
   - id: HKR-084
     title: Turn rules off in a comment as ESLint does
     scope: comments
     outcome: >-
       A comment turns rules off with the words ESLint uses, names the rules, and can
       give a reason.
-    blocked_by:
-      - HKR-083
+    blocked_by: []
     acceptance:
       - hakkiri-disable, hakkiri-enable and hakkiri-disable-next-line take rule names and a reason after two hyphens, in Markdown, MDX and source comments.
       - A comment that hides no alert is reported at the level on_unused_ignore sets, and one with no reason at the level on_missing_reason sets.
@@ -270,8 +251,7 @@ queue:
     outcome: >-
       A project accepts a term for one rule, so a file with that term is not ignored
       whole.
-    blocked_by:
-      - HKR-083
+    blocked_by: []
     acceptance:
       - A rule under a glob takes an allow list, which adds to the exceptions of the rule on the files of that glob.
       - An allowed term that never matched is reported as an unused ignore pattern is.
@@ -282,8 +262,7 @@ queue:
     outcome: >-
       A .hakkiriignore file in a folder ignores files below it, by the rules of
       gitignore for nested files.
-    blocked_by:
-      - HKR-083
+    blocked_by: []
     acceptance:
       - A pattern in a nested file applies below its folder and wins over one of a folder above.
       - An unused pattern in such a file is reported with the file and the line.
@@ -295,13 +274,26 @@ queue:
       An ignore entry can name the task that removes it, and the entry fails the run
       once that task is closed.
     blocked_by:
-      - HKR-083
       - HKR-082
     acceptance:
       - An entry of ignore takes task with a task ID, beside reason or in its place.
       - An unknown task and an archived task are each an error with the line of the entry, checked through qctl.
 
 archive:
+  - id: HKR-083
+    title: Ignore files from one list
+    scope: config
+    outcome: >-
+      A project lists the files that no rule reads under one key, ignore, with a
+      reason for each entry, and a generated file needs no entry.
+    plan: openspec/changes/archive/2026-12-22-ignore-files/proposal.md
+    notes:
+      - '2026-12-22, operator decision: follow ESLint and oxlint, call the key ignore, let a project require a reason and fail on an unused pattern, and break the old form in a patch.'
+    completed: 2026-12-22T00:53:54
+    evidence:
+      - openspec/changes/archive/2026-12-22-ignore-files/
+    disposition: completed
+
   - id: HKR-077
     title: Skip mise task headers as tool directives
     scope: comments

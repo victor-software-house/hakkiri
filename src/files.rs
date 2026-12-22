@@ -1,16 +1,19 @@
 //! Finding the files a run lints: the files and directories it is given, and
 //! the rules the config runs on each.
 
-use std::collections::HashSet;
+mod header;
+
+use std::cell::OnceCell;
+use std::collections::{BTreeSet, HashSet};
 use std::ffi::OsStr;
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 use std::{env, fs};
 
 use hakkiri::Language;
-use ignore::WalkBuilder;
+use ignore::{DirEntry, Walk, WalkBuilder};
 
-use crate::cli::{OnUnknown, OnUnmatched};
+use crate::cli::{OnUnknown, Reaction};
 use crate::config::{Plan, Project, leads_to};
 use crate::report::Failure;
 
@@ -42,6 +45,12 @@ pub(crate) struct Job<'a> {
 /// Why a selected file that no reader reads is not linted, when `on_unknown`
 /// does not make it plain text.
 const UNKNOWN: &str = "no reader reads this file, so it is not linted: map it in `formats`";
+
+/// Why a file that no glob selects is not linted.
+const UNSELECTED: &str = "no glob selects it, so it is not linted";
+
+/// Why a generated file is not linted.
+const GENERATED: &str = "its header has the marker `@generated`, so it is not linted";
 
 /// How many bytes of a file decide whether it is binary.
 const SNIFF: u64 = 8192;
@@ -106,10 +115,16 @@ pub(crate) fn languages_of(
 pub(crate) struct Options {
     /// Whether a walk skips what git ignores.
     pub(crate) gitignore: bool,
-    /// What to do with a named file that no glob selects.
-    pub(crate) on_unmatched: OnUnmatched,
+    /// Whether to lint the files whose header has the generated marker.
+    pub(crate) generated: bool,
+    /// What to do with a named file that is not linted.
+    pub(crate) on_unmatched: Reaction,
     /// What to do with a selected file that no reader reads.
     pub(crate) on_unknown: OnUnknown,
+    /// What to do with a pattern of `ignore` that decides no file.
+    pub(crate) on_unused_ignore: Reaction,
+    /// What to do with an entry of `ignore` that has no reason.
+    pub(crate) on_missing_reason: Reaction,
     /// The words a code span counts as, from the flag or its variable, which
     /// win over the plan of each file.
     pub(crate) code_span_size: Option<u8>,
@@ -124,6 +139,8 @@ struct Finder<'a> {
     seen: HashSet<String>,
     /// The named files already warned about.
     warned: HashSet<String>,
+    /// The patterns of `ignore` that decided a file.
+    decided: BTreeSet<usize>,
     jobs: Vec<Job<'a>>,
     failures: Vec<Failure>,
 }
@@ -147,6 +164,9 @@ fn display(path: &Path, current: Option<&Path>) -> String {
 impl Finder<'_> {
     /// Lints `file` when a glob selects it and a reader reads it.
     ///
+    /// A file that `ignore` ignores is never linted, and one with the generated
+    /// marker only when the run reads those.
+    ///
     /// The reader is the one a `formats` entry gives, else the one of the
     /// file's language.
     /// The language is the one its path gives, else the one of the interpreter
@@ -167,24 +187,49 @@ impl Finder<'_> {
         let Some(relative) = self.project.relative(file) else {
             return;
         };
+        let ignore = &self.project.ignore;
+        if let Some(decision) = ignore.decide(Path::new(&relative)) {
+            self.decided.insert(decision.pattern);
+            if decision.ignored {
+                if named {
+                    let pattern = &ignore.patterns()[decision.pattern].text;
+                    let why =
+                        format!("the ignore pattern `{pattern}` matches it, so it is not linted");
+                    self.not_linted(relative, &path, &why);
+                }
+                return;
+            }
+        }
         let first = self.seen.insert(relative.clone());
+        if !first && !named {
+            return;
+        }
         let Some(mut plan) = self.project.plan(&relative) else {
-            // A walk may reach the file before the command line names it, so
-            // the warning has its own set.
-            if named && !self.project.selects(&relative) && self.warned.insert(relative) {
-                self.unmatched(&path);
+            if named && !self.project.selects(&relative) {
+                self.not_linted(relative, &path, UNSELECTED);
             }
             return;
         };
+        let read = OnceCell::new();
+        let start = || read.get_or_init(|| head(file));
+        let own = file_language(&relative, || start().clone());
+        let mapped = self.project.mapped_language(&relative);
+        let reader = mapped.or_else(|| own.and_then(Language::of));
+        if !self.options.generated
+            && reader.is_some_and(|reader| header::is_generated(reader, start()))
+        {
+            if named {
+                self.not_linted(relative, &path, GENERATED);
+            }
+            return;
+        }
         if !first {
             return;
         }
         if let Some(words) = self.options.code_span_size {
             plan.code_span_size = words;
         }
-        let own = file_language(&relative, || head(file));
-        let mapped = self.project.mapped_language(&relative);
-        let language = match mapped.or_else(|| own.and_then(Language::of)) {
+        let language = match reader {
             Some(language) => language,
             None => match self.options.on_unknown {
                 OnUnknown::Text => Language::Text,
@@ -211,26 +256,104 @@ impl Finder<'_> {
         });
     }
 
-    /// Says what a run does with the named file `path`, which no glob selects.
-    fn unmatched(&mut self, path: &str) {
-        let message = "no glob selects it, so it is not linted";
+    /// Reports once that the named file `path` is not linted, and `why`.
+    ///
+    /// A walk may reach the file before the command line names it, so the
+    /// report has a set of its own.
+    fn not_linted(&mut self, relative: String, path: &str, why: &str) {
+        if !self.warned.insert(relative) {
+            return;
+        }
         match self.options.on_unmatched {
-            OnUnmatched::Warn => self.warnings.push(format!("{path}: {message}")),
-            OnUnmatched::Error => self.failures.push(Failure::file(path, message)),
-            OnUnmatched::Ignore => {}
+            Reaction::Warn => self.warnings.push(format!("{path}: {why}")),
+            Reaction::Error => self.failures.push(Failure::file(path, why)),
+            Reaction::Ignore => {}
         }
     }
 
-    /// Walks the directory `directory` in name order.
-    /// It leaves alone what [`Finder::skips`] matches.
-    /// Unless the run reads them, it also leaves alone the files and folders
-    /// that `.gitignore`, `.git/info/exclude` and the global git excludes
-    /// ignore.
-    fn walk(&mut self, directory: &Path) {
+    /// Reports `message` about a line of the config's `ignore` list.
+    fn about_list(&mut self, reaction: Reaction, line: Option<usize>, message: &str) {
+        let config = &self.project.name;
+        let line = line.map_or_default(|line| format!("line {line}: "));
+        let message = format!("{line}ignore: {message}");
+        match reaction {
+            Reaction::Warn => self.warnings.push(format!("{config}: {message}")),
+            Reaction::Error => self.failures.push(Failure::in_config(config, message)),
+            Reaction::Ignore => {}
+        }
+    }
+
+    /// Reports each entry of `ignore` that has no reason.
+    fn missing_reasons(&mut self) {
+        let project = self.project;
+        for entry in project.ignore.reasonless() {
+            let message = format!("the entry for `{}` has no `reason`", entry.text);
+            self.about_list(self.options.on_missing_reason, entry.line, &message);
+        }
+    }
+
+    /// Reports each pattern of `ignore` that decided no file, once a walk has
+    /// covered the project root.
+    fn unused_patterns(&mut self) {
+        let reaction = self.options.on_unused_ignore;
+        if reaction == Reaction::Ignore {
+            return;
+        }
+        let project = self.project;
+        let patterns = project.ignore.patterns();
+        let unused: Vec<usize> = (0..patterns.len())
+            .filter(|place| !self.decided.contains(place))
+            .collect();
+        for place in unused {
+            let pattern = &patterns[place];
+            let why = if let Some((folder, by)) = project.ignore.ignored_folder(place) {
+                let folder = folder.display();
+                format!(
+                    ", because `{by}` ignores the folder `{folder}`: ignore its files with `{folder}/*` instead, or remove it"
+                )
+            } else if self.behind_git(place) {
+                ", because git already ignores what it matches, so remove it".to_owned()
+            } else {
+                ", so remove it".to_owned()
+            };
+            let message = format!("`{}` decides no file{why}", pattern.text);
+            self.about_list(reaction, pattern.line, &message);
+        }
+    }
+
+    /// Whether the unused pattern at `place` decides a file git ignores.
+    ///
+    /// It walks the path the pattern spells out from the project root, without
+    /// git's rules, and stops at the first file the pattern decides.
+    /// The answer is no for a match elsewhere, such as `dist` in a deeper
+    /// folder, and for a pattern that opens with a wildcard.
+    fn behind_git(&self, place: usize) -> bool {
+        let list = &self.project.ignore;
+        let spelled = list.patterns()[place].spelled();
+        if !self.options.gitignore || spelled.as_os_str().is_empty() {
+            return false;
+        }
+        let root = self.project.root();
+        let start = root.join(spelled);
+        let never_walked = start
+            .ancestors()
+            .take_while(|at| *at != root)
+            .any(|at| skips(root, &self.project.packages, at));
+        !never_walked
+            && self
+                .walker(&start, false)
+                .flatten()
+                .filter(is_file)
+                .filter_map(|entry| list.decide(entry.path().strip_prefix(root).ok()?))
+                .any(|decision| decision.pattern == place)
+    }
+
+    /// The entries of `directory` in name order, without what [`skips`]
+    /// matches, and without what git ignores when `git` is true.
+    fn walker(&self, directory: &Path, git: bool) -> Walk {
         let root = self.project.root().to_path_buf();
         let packages = self.project.packages.clone();
-        let git = self.options.gitignore;
-        let walker = WalkBuilder::new(directory)
+        WalkBuilder::new(directory)
             .hidden(false)
             .ignore(false)
             .parents(git)
@@ -243,13 +366,20 @@ impl Finder<'_> {
                     || !entry.file_type().is_some_and(|kind| kind.is_dir())
                     || !skips(&root, &packages, entry.path())
             })
-            .build();
-        for entry in walker {
+            .build()
+    }
+
+    /// Walks the directory `directory` in name order.
+    /// It leaves alone what [`skips`] matches.
+    /// Unless the run reads them, it also leaves alone the files and folders
+    /// that `.gitignore`, `.git/info/exclude` and the global git excludes
+    /// ignore.
+    fn walk(&mut self, directory: &Path) {
+        for entry in self.walker(directory, self.options.gitignore) {
             match entry {
                 Ok(entry) => {
-                    let path = entry.path();
-                    if entry.file_type().is_some_and(|kind| kind.is_file()) || path.is_file() {
-                        self.file(path, false);
+                    if is_file(&entry) {
+                        self.file(entry.path(), false);
                     }
                 }
                 Err(error) => {
@@ -270,6 +400,11 @@ impl Finder<'_> {
     }
 }
 
+/// Whether `entry` is a file, or a symlink to one.
+fn is_file(entry: &DirEntry) -> bool {
+    entry.file_type().is_some_and(|kind| kind.is_file()) || entry.path().is_file()
+}
+
 /// Whether a walk leaves the directory `path` alone.
 /// It does for `node_modules`, `.git`, and a folder of a package.
 /// It also does for a folder that is neither under the project `root` nor on
@@ -286,7 +421,8 @@ pub(crate) struct Found<'a> {
     pub(crate) jobs: Vec<Job<'a>>,
     /// The paths that could not be read.
     pub(crate) failures: Vec<Failure>,
-    /// One line for each path given that lies outside the project root.
+    /// One line for each path given that is not linted, and for what the run
+    /// finds wrong with the `ignore` list.
     pub(crate) warnings: Vec<String>,
     /// Whether any path given lies under the project root, or contains it.
     pub(crate) reached: bool,
@@ -302,11 +438,15 @@ pub(crate) fn find<'a>(project: &'a Project, paths: &[PathBuf], options: Options
         warnings: Vec::new(),
         seen: HashSet::new(),
         warned: HashSet::new(),
+        decided: BTreeSet::new(),
         jobs: Vec::new(),
         failures: Vec::new(),
     };
     let roots = if paths.is_empty() { vec![PathBuf::from(".")] } else { paths.to_vec() };
     let mut reached = false;
+    // Whether a walk covers the project root, so it saw every file.
+    let mut whole = false;
+    finder.missing_reasons();
     for root in roots {
         match fs::metadata(&root) {
             Ok(meta) if !project.reaches(&root, meta.is_dir()) => finder.warnings.push(format!(
@@ -315,6 +455,7 @@ pub(crate) fn find<'a>(project: &'a Project, paths: &[PathBuf], options: Options
             )),
             Ok(meta) if meta.is_dir() => {
                 reached = true;
+                whole |= fs::canonicalize(&root).is_ok_and(|real| project.root().starts_with(real));
                 finder.walk(&root);
             }
             Ok(_) => {
@@ -329,6 +470,9 @@ pub(crate) fn find<'a>(project: &'a Project, paths: &[PathBuf], options: Options
                     .push(Failure::file(&path, error.to_string()));
             }
         }
+    }
+    if whole {
+        finder.unused_patterns();
     }
     Found {
         jobs: finder.jobs,

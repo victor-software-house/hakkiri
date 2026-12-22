@@ -22,8 +22,9 @@ In a run that walks the whole project root, `on_unused_ignore` SHALL set what ha
 `warn`, the default, SHALL draw a warning, `error` a failure with exit 2, and `ignore` nothing.
 Each message SHALL show the pattern and its line.
 
-A pattern that decides only files that git ignores SHALL be unused, and its message SHALL say that git already ignores them.
-A run on given paths that do not contain the project root SHALL report no unused pattern.
+A pattern that decides only files git ignores SHALL be unused.
+Its message SHALL say so for a file at the path it gives from the root.
+A run on paths that do not contain the project root SHALL report none.
 
 #### Scenario: A pattern that matches no file
 
@@ -40,11 +41,22 @@ A run on given paths that do not contain the project root SHALL report no unused
 - **WHEN** `.gitignore` contains `build/`, `build/b.md` exists, and `ignore` contains `build/**` on line 4
 - **THEN** hakkiri prints `warning .config/hakkiri.yaml: line 4: ignore: \`build/**\` decides no file, because git already ignores what it matches, so remove it`
 
+### Requirement: An unused pattern in an ignored folder shows the form that works
+
+No file in an ignored folder comes back.
+So the message for an unused `!` pattern below one SHALL show the folder and the pattern that ignores it.
+It SHALL also show the form that ignores the folder's files instead.
+
+#### Scenario: A file in an ignored folder
+
+- **WHEN** `ignore` contains `docs/` on line 2 and `"!docs/a.md"` on line 3, and `docs/a.md` exists
+- **THEN** hakkiri prints `warning .config/hakkiri.yaml: line 3: ignore: \`!docs/a.md\` decides no file, because \`docs/\` ignores the folder \`docs\`: ignore its files with \`docs/*\` instead, or remove it`
+
 ### Requirement: A generated file is not linted
 
 A file SHALL NOT be linted when one of the comment lines that open it contains the marker `@generated`.
 hakkiri SHALL read at most the first 12 lines, and SHALL stop at the first content that is no comment.
-The comment SHALL be one of the file's language, and in Markdown and MDX an HTML comment and a braces comment.
+The comment SHALL be one of the file's language: an HTML comment in Markdown, and a braces comment in MDX.
 
 `--generated`, its variable or `generated: true` SHALL lint these files.
 A generated file given on the command line SHALL draw what `on_unmatched` sets.
@@ -56,8 +68,8 @@ A generated file given on the command line SHALL draw what `on_unmatched` sets.
 
 #### Scenario: A marker that is no header comment
 
-- **WHEN** `a.rs` has the marker in a string, `b.rs` has it in a comment after the first item, and `a.md` has it in a paragraph
-- **THEN** hakkiri lints all three
+- **WHEN** `a.rs` has the marker in a string, `b.rs` has it in a comment after the first item, `a.md` has it in a paragraph, and `b.md` opens with `{/* @generated */}`
+- **THEN** hakkiri lints all four
 
 #### Scenario: Generated files read
 

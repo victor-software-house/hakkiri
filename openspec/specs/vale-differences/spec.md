@@ -940,7 +940,7 @@ hakkiri SHALL read a rule's parameters as Vale 3.26.0 does, apart from the scena
 #### Scenario: An empty styles list
 
 - **WHEN** an empty list of styles follows a glob that set a parameter
-- **THEN** hakkiri drops the parameter, as it drops a level, and Vale keeps it for every file ([rule-parameters 3][rule-parameters-3])
+- **THEN** hakkiri rejects the config on the line of the empty list, and Vale keeps the parameter for every file ([ignore-files 7][ignore-files-7])
 
 #### Scenario: A parameter Vale takes without a word
 
@@ -975,7 +975,6 @@ hakkiri SHALL place a `consistency` alert on the last match of a form, though an
 - **AND** Vale searches the paragraph for the text `adviser` and puts it on line 1, column 5 ([pattern 2][pattern-2])
 
 [rule-parameters-2]: ../../changes/archive/2026-11-14-rule-parameters/design.md#2-parameters-apply-per-glob
-[rule-parameters-3]: ../../changes/archive/2026-11-14-rule-parameters/design.md#3-an-empty-styles-list-drops-the-parameters
 [rule-parameters-4]: ../../changes/archive/2026-11-14-rule-parameters/design.md#4-the-parameters-are-laid-over-the-rules-fields-and-the-rules-reader-refuses-them
 [rule-parameters-5]: ../../changes/archive/2026-11-14-rule-parameters/design.md#5-a-rule-built-from-a-vocabulary-takes-no-parameter
 [pattern-2]: ../../changes/archive/2026-11-10-pattern-and-readability-checks/design.md#2-consistency-matches-as-existence-does-one-pattern-per-pair
@@ -1457,3 +1456,34 @@ hakkiri SHALL select as each scenario below says, where Vale 3.26.0 has no such 
 [markdown-probe-4]: ../../changes/archive/2026-11-14-markdown-probe/design.md#4-a-backslash-escape-loses-the-backslash
 [markdown-probe-6]: ../../changes/archive/2026-11-14-markdown-probe/design.md#6-a-footnote-reads-as-in-vales-html
 [markdown-probe-8]: ../../changes/archive/2026-11-14-markdown-probe/design.md#8-what-hakkiri-keeps-from-the-earlier-reading
+
+### Requirement: Files are ignored by one list
+
+hakkiri SHALL read the files that no rule reads from `ignore`, one list apart from the settings of `files`.
+Vale 3.26.0 has no such list.
+There a section with an empty `BasedOnStyles` turns the styles off, and a later section can turn them on again.
+
+#### Scenario: A changelog
+
+- **WHEN** a project lints every Markdown file but `CHANGELOG.md`
+- **THEN** hakkiri takes `ignore: [CHANGELOG.md]` and rejects `styles: []`, and Vale takes `BasedOnStyles =` under `[CHANGELOG.md]` ([ignore-files 1][ignore-files-1])
+
+#### Scenario: A pattern that matches nothing
+
+- **WHEN** a pattern of the list decides no file
+- **THEN** hakkiri warns with its line, and Vale reports no section that matches nothing ([ignore-files 4][ignore-files-4])
+
+### Requirement: A generated file is left out by its marker
+
+hakkiri SHALL leave out a file whose header comment contains the marker `@generated`, unless `generated` is true.
+Vale 3.26.0 reads the file as any other.
+
+#### Scenario: A generated Rust file
+
+- **WHEN** `a.rs` starts with `// @generated` and a later comment contains a match
+- **THEN** hakkiri reports nothing, and Vale reports the match ([ignore-files 6][ignore-files-6])
+
+[ignore-files-1]: ../../changes/archive/2026-12-22-ignore-files/design.md#1-one-list-under-ignore
+[ignore-files-4]: ../../changes/archive/2026-12-22-ignore-files/design.md#4-an-unused-pattern
+[ignore-files-6]: ../../changes/archive/2026-12-22-ignore-files/design.md#6-the-generated-marker
+[ignore-files-7]: ../../changes/archive/2026-12-22-ignore-files/design.md#7-the-empty-list-goes-away

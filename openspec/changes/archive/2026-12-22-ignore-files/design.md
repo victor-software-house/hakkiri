@@ -79,9 +79,12 @@ So is a pattern that a later one always overrules.
 A run on given paths sees only a part of the files, so it reports none.
 
 Git's rules act before the list, so a pattern for files that git ignores decides nothing.
-When a pattern is unused, hakkiri walks the root once more without git's rules.
-A pattern that decides a file only there gets a message that git already ignores its files.
-The second walk runs only when some pattern is unused.
+For an unused pattern, hakkiri walks the path it spells out from the root, without git's rules.
+When it decides a file there, the message shows that git already ignores its files.
+
+A pattern that opens with a wildcard spells out no path, and one such as `dist` also matches in deeper folders.
+Files that only such a match reaches get the plain message.
+A second walk of the whole root would read every build folder to improve one message.
 
 The default is `warn`.
 ESLint reports an unused disable comment [as a warning by default][eslint-rules], and [Biome reports an unused suppression][biome-suppressions].
@@ -138,7 +141,7 @@ A package that sets one is an error, as for `gitignore` ([decision 5 of that cha
 A project that upgrades must rewrite its skips, because the old form stops the run.
 The error gives the line and the new form of each one.
 
-[gitignore-walk]: ../archive/2026-11-12-gitignore-walk/design.md
+[gitignore-walk]: ../2026-11-12-gitignore-walk/design.md
 [eslint-ignore]: https://eslint.org/docs/latest/use/configure/ignore
 [eslint-rules]: https://eslint.org/docs/latest/use/configure/rules#report-unused-eslint-disable-comments
 [oxlint-ignore]: https://oxc.rs/docs/guide/usage/linter/ignore-files.html

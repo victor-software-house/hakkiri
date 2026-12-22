@@ -387,33 +387,6 @@ fn a_file_no_glob_matches_is_not_linted() -> TestResult {
 }
 
 #[test]
-fn an_empty_styles_list_skips_the_files() -> TestResult {
-    let suite = Suite::new("check-empty");
-    let root = project(
-        &suite,
-        "empty",
-        indoc! {"
-            packages:
-              - path: styles
-            files:
-              '*.md': {styles: [Team]}
-              CHANGELOG.md: {styles: []}
-        "},
-    );
-    root.file("README.md", "This is very good.\n");
-    root.file("CHANGELOG.md", "This is very good.\n");
-    let result = run(root.path(), &["check"], &[])?;
-    assert_eq!(
-        result.lines(),
-        [
-            "README.md:1:9: warning Team.Filler: Remove 'very'.",
-            "1 alert in 1 file",
-        ]
-    );
-    Ok(())
-}
-
-#[test]
 fn a_rule_name_sets_the_level() -> TestResult {
     let suite = Suite::new("check-rule-level");
     let root = project(
