@@ -1,5 +1,15 @@
 # Changelog
 
+## hakkiri [0.2.2](https://github.com/victor-software-house/hakkiri/compare/v0.2.1...v0.2.2) - 2026-12-22
+
+### Breaking
+
+- List the files no rule reads under `ignore`, as gitignore patterns that can each give a `reason`.
+  An empty list, `styles: []`, is now an error: move its glob from `files` to `ignore` ([`73a6cbf`](https://github.com/victor-software-house/hakkiri/commit/73a6cbfb388fc5ce2cfe98a8ab0659ac996002d2)).
+
+  A run over the whole project reports a pattern that decided no file (`on_unused_ignore`), and can report an entry with no reason (`on_missing_reason`).
+  A file whose header comment contains `@generated` is skipped, unless `--generated` or `generated: true` is set.
+
 ## hakkiri [0.2.1](https://github.com/victor-software-house/hakkiri/compare/v0.2.0...v0.2.1) - 2026-12-18
 
 - Upgrade `ctl-core` to `0.9.0-rc.7`.
