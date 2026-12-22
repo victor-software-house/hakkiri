@@ -356,7 +356,7 @@ In a run that walks the whole project root, `on_unused_ignore` SHALL set what ha
 Each message SHALL show the pattern and its line.
 
 A pattern that decides only files git ignores SHALL be unused.
-Its message SHALL say so, unless the pattern opens with a wildcard.
+Its message SHALL say so for a file at the path it gives from the root.
 A run on paths that do not contain the project root SHALL report none.
 
 #### Scenario: A pattern that matches no file
@@ -390,8 +390,8 @@ A generated file given on the command line SHALL draw what `on_unmatched` sets.
 
 #### Scenario: A marker that is no header comment
 
-- **WHEN** `a.rs` has the marker in a string, `b.rs` has it in a comment after the first item, and `a.md` has it in a paragraph
-- **THEN** hakkiri lints all three
+- **WHEN** `a.rs` has the marker in a string, `b.rs` has it in a comment after the first item, `a.md` has it in a paragraph, and `b.md` opens with `{/* @generated */}`
+- **THEN** hakkiri lints all four
 
 #### Scenario: Generated files read
 

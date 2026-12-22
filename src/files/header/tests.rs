@@ -91,6 +91,7 @@ fn a_header_comment_with_the_marker(#[case] language: Language, #[case] text: &s
 #[case::part_of_a_word(Language::Rust, "// @generated_by and a@generated.example\n")]
 #[case::a_paragraph(Language::Markdown, "@generated\n")]
 #[case::a_comment_of_another_language(Language::Markdown, "// @generated\n")]
+#[case::a_braces_comment_in_markdown(Language::Markdown, "{/* @generated */}\n")]
 #[case::an_html_comment_in_mdx(Language::Mdx, "<!-- @generated -->\n")]
 #[case::a_yaml_value(Language::Yaml, "a: '# @generated'\n")]
 #[case::plain_text(Language::Text, "# @generated\n")]

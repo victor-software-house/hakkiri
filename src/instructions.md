@@ -304,7 +304,7 @@ A case of `hakkiri test` that runs through the config gets no alerts when a patt
 
 A run that walks the whole project reports each pattern that decided no file, with its line.
 Such a pattern matches nothing, or a later pattern always wins over it.
-When git already ignores the files it matches, the message shows that, unless the pattern opens with a wildcard.
+When git ignores a file at the path the pattern gives from the project root, the message shows that.
 
 A run on given paths reports none.
 `--on-unused-ignore` or `on_unused_ignore` takes `warn`, the default, `error` or `ignore`.

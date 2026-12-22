@@ -320,8 +320,8 @@ impl Finder<'_> {
     ///
     /// It walks the path the pattern spells out from the project root, without
     /// git's rules, and stops at the first file the pattern decides.
-    /// A pattern that opens with a wildcard spells out none, so the answer is
-    /// no.
+    /// The answer is no for a match elsewhere, such as `dist` in a deeper
+    /// folder, and for a pattern that opens with a wildcard.
     fn behind_git(&self, place: usize) -> bool {
         let list = &self.project.ignore;
         let spelled = spelled_path(&list.patterns()[place].text);

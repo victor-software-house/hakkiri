@@ -82,7 +82,8 @@ Git's rules act before the list, so a pattern for files that git ignores decides
 For an unused pattern, hakkiri walks the path it spells out from the root, without git's rules.
 When it decides a file there, the message shows that git already ignores its files.
 
-A pattern that opens with a wildcard spells out no path, so it gets the plain message.
+A pattern that opens with a wildcard spells out no path, and one such as `dist` also matches in deeper folders.
+Files that only such a match reaches get the plain message.
 A second walk of the whole root would read every build folder to improve one message.
 
 The default is `warn`.

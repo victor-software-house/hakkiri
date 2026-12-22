@@ -265,6 +265,34 @@ fn a_pattern_for_files_git_ignores_says_so() -> TestResult {
     Ok(())
 }
 
+/// The cause a message gives for a pattern whose files git ignores.
+const BEHIND_GIT: &str = ", because git already ignores what it matches";
+
+#[rstest]
+#[case::from_the_root("/build/**", BEHIND_GIT)]
+#[case::a_folder("build/", BEHIND_GIT)]
+#[case::taken_back("!build/b.md", BEHIND_GIT)]
+#[case::a_name_in_a_deeper_folder("b.md", "")]
+fn git_is_the_cause_at_the_path_a_pattern_spells_out(
+    #[case] pattern: &str,
+    #[case] cause: &str,
+) -> TestResult {
+    let suite = Suite::new("check-ignore-spelled");
+    let root = repository(
+        &suite,
+        "spelled",
+        &listing(&format!("ignore: ['{pattern}']\n")),
+    );
+    let result = run(root.path(), &["check"], &[])?;
+    assert_eq!(
+        result.err,
+        format!(
+            "warning .config/hakkiri.yaml: line 1: ignore: `{pattern}` decides no file{cause}, so remove it\n"
+        )
+    );
+    Ok(())
+}
+
 /// A list whose entries on lines 2 and 5 have no reason.
 const REASONS: &str = indoc! {"
     ignore:
