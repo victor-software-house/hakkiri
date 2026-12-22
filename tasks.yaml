@@ -279,6 +279,19 @@ queue:
       - An entry of ignore takes task with a task ID, beside reason or in its place.
       - An unknown task and an archived task are each an error with the line of the entry, checked through qctl.
 
+  - id: HKR-088
+    title: Set on_unused for one ignore entry
+    scope: config
+    outcome: >-
+      An ignore entry can set what happens when it decides no file, so an entry a
+      template adds stays quiet and a project's own dead pattern is still reported.
+    blocked_by: []
+    acceptance:
+      - An entry of ignore takes on_unused with warn, error or ignore, beside paths and reason, and it overrides on_unused_ignore for the patterns of that entry.
+      - An entry without on_unused follows on_unused_ignore, and another value is an error with its line.
+    notes:
+      - 2026-12-22, a shared template lists CHANGELOG.md, fixture folders and vendor/** for every repository, and each one a repository does not have yet draws a warning on every full run. Setting on_unused_ignore to ignore would hide the dead patterns of the repository too.
+
 archive:
   - id: HKR-083
     title: Ignore files from one list
