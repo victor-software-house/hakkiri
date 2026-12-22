@@ -295,6 +295,7 @@ Quote a pattern that starts with `!` or `*`, because YAML reads both as its own 
 
 As in git, a file in an ignored folder cannot come back.
 So write `docs/*` and then `'!docs/a.md'`, and not `docs/`.
+The report of an unused `!` pattern shows this form when a folder above it is ignored.
 
 A pattern with no text or that starts with `#` is an error with its line.
 So is a key other than `paths` and `reason`.

@@ -4,7 +4,7 @@
 //! syntax, their order and a leading `!` mean what they mean to git.
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use ctl_core::input::{FieldPath, Input};
 use ignore::Match;
@@ -21,6 +21,21 @@ const KEY: &str = "ignore";
 pub(crate) struct Listed {
     pub(crate) line: Option<usize>,
     pub(crate) text: String,
+}
+
+impl Listed {
+    /// The pattern without its `!`, and without the `/` at either end.
+    fn body(&self) -> &str {
+        self.text.trim_start_matches('!').trim_matches('/')
+    }
+
+    /// The leading folders and names of the pattern that have no wildcard.
+    pub(crate) fn spelled(&self) -> PathBuf {
+        self.body()
+            .split('/')
+            .take_while(|part| !part.contains(['*', '?', '[', '{', '\\']))
+            .collect()
+    }
 }
 
 /// The patterns of `ignore`, in the order written.
@@ -123,6 +138,29 @@ impl IgnoreList {
         self.places
             .get(glob.original())
             .map(|&pattern| Decision { pattern, ignored })
+    }
+
+    /// The first ignored folder on the way to what the `!` pattern at `place`
+    /// takes back, and the pattern that ignores the folder.
+    /// No file in such a folder comes back.
+    pub(crate) fn ignored_folder(&self, place: usize) -> Option<(&Path, &str)> {
+        let pattern = &self.patterns[place];
+        if !pattern.text.starts_with('!') {
+            return None;
+        }
+        let spelled = pattern.spelled();
+        let mut folders: Vec<&Path> = Path::new(pattern.body())
+            .ancestors()
+            .skip(1)
+            .filter(|folder| !folder.as_os_str().is_empty() && spelled.starts_with(folder))
+            .collect();
+        folders.reverse();
+        folders
+            .into_iter()
+            .find_map(|folder| match self.matcher.matched(folder, true) {
+                Match::Ignore(glob) => Some((folder, glob.original())),
+                Match::None | Match::Whitelist(_) => None,
+            })
     }
 
     /// The patterns, in the order written: a [`Decision`] gives a place here.

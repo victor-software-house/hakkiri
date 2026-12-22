@@ -306,12 +306,17 @@ impl Finder<'_> {
             .collect();
         for place in unused {
             let pattern = &patterns[place];
-            let cause = if self.behind_git(place) {
-                ", because git already ignores what it matches"
+            let why = if let Some((folder, by)) = project.ignore.ignored_folder(place) {
+                let folder = folder.display();
+                format!(
+                    ", because `{by}` ignores the folder `{folder}`: ignore its files with `{folder}/*` instead, or remove it"
+                )
+            } else if self.behind_git(place) {
+                ", because git already ignores what it matches, so remove it".to_owned()
             } else {
-                ""
+                ", so remove it".to_owned()
             };
-            let message = format!("`{}` decides no file{cause}, so remove it", pattern.text);
+            let message = format!("`{}` decides no file{why}", pattern.text);
             self.about_list(reaction, pattern.line, &message);
         }
     }
@@ -324,7 +329,7 @@ impl Finder<'_> {
     /// folder, and for a pattern that opens with a wildcard.
     fn behind_git(&self, place: usize) -> bool {
         let list = &self.project.ignore;
-        let spelled = spelled_path(&list.patterns()[place].text);
+        let spelled = list.patterns()[place].spelled();
         if !self.options.gitignore || spelled.as_os_str().is_empty() {
             return false;
         }
@@ -393,16 +398,6 @@ impl Finder<'_> {
             }
         }
     }
-}
-
-/// The leading folders and names of the ignore pattern `text` that have no
-/// wildcard.
-fn spelled_path(text: &str) -> PathBuf {
-    text.trim_start_matches('!')
-        .trim_matches('/')
-        .split('/')
-        .take_while(|part| !part.contains(['*', '?', '[', '{', '\\']))
-        .collect()
 }
 
 /// Whether `entry` is a file, or a symlink to one.

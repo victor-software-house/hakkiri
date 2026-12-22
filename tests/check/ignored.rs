@@ -265,6 +265,29 @@ fn a_pattern_for_files_git_ignores_says_so() -> TestResult {
     Ok(())
 }
 
+#[rstest]
+#[case::a_folder("docs/", "!docs/a.md", "docs")]
+#[case::a_wildcard_in_the_folder("docs", "!/docs/*.md", "docs")]
+#[case::a_deeper_folder("docs/**", "!docs/x/b.md", "docs/x")]
+fn a_pattern_that_takes_back_from_an_ignored_folder_shows_the_form_that_works(
+    #[case] ignored: &str,
+    #[case] back: &str,
+    #[case] folder: &str,
+) -> TestResult {
+    let suite = Suite::new("check-ignore-folder");
+    let list = format!("ignore: ['{ignored}', '{back}']\n");
+    let root = with_files(&suite, &list, &["docs/a.md", "docs/x/b.md"]);
+    let result = run(root.path(), &["check"], &[])?;
+    assert_eq!(result.lines(), ["0 alerts in 0 files"]);
+    assert_eq!(
+        result.err,
+        format!(
+            "warning .config/hakkiri.yaml: line 1: ignore: `{back}` decides no file, because `{ignored}` ignores the folder `{folder}`: ignore its files with `{folder}/*` instead, or remove it\n"
+        )
+    );
+    Ok(())
+}
+
 /// The cause a message gives for a pattern whose files git ignores.
 const BEHIND_GIT: &str = ", because git already ignores what it matches";
 

@@ -41,6 +41,17 @@ A run on paths that do not contain the project root SHALL report none.
 - **WHEN** `.gitignore` contains `build/`, `build/b.md` exists, and `ignore` contains `build/**` on line 4
 - **THEN** hakkiri prints `warning .config/hakkiri.yaml: line 4: ignore: \`build/**\` decides no file, because git already ignores what it matches, so remove it`
 
+### Requirement: An unused pattern in an ignored folder shows the form that works
+
+No file in an ignored folder comes back.
+So the message for an unused `!` pattern below one SHALL show the folder and the pattern that ignores it.
+It SHALL also show the form that ignores the folder's files instead.
+
+#### Scenario: A file in an ignored folder
+
+- **WHEN** `ignore` contains `docs/` on line 2 and `"!docs/a.md"` on line 3, and `docs/a.md` exists
+- **THEN** hakkiri prints `warning .config/hakkiri.yaml: line 3: ignore: \`!docs/a.md\` decides no file, because \`docs/\` ignores the folder \`docs\`: ignore its files with \`docs/*\` instead, or remove it`
+
 ### Requirement: A generated file is not linted
 
 A file SHALL NOT be linted when one of the comment lines that open it contains the marker `@generated`.
