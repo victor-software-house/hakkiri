@@ -12,8 +12,8 @@ queue:
     blocked_by: []
     acceptance:
       - The templates Template check passes, and one pilot project passes CI on its update.
-      - The lint_prose piece renders .ctl/hakkiri.yaml with level warning, the ProseStyle url and sha256 from the pins, styles [] for each generated path, and fail_level from prose_fail_level; mise installs hakkiri; .vale.ini, .vale/.gitignore, prose:sync and the Vale pin are gone.
       - 'Every repository that runs Vale today runs hakkiri through a merged update pull request: nishiki, verctl and three private repositories through the template; ctl-core and two private repositories by hand; and the local editor hook too.'
+      - The lint_prose piece renders .config/hakkiri.yaml with level warning, the ProseStyle url and sha256 from the pins, each generated path under ignore, and fail_level from prose_fail_level; mise installs the hakkiri release that reads ignore; .vale.ini, .vale/.gitignore, prose:sync and the Vale pin are gone.
     notes:
       - '2026-11-11, operator decision: the switch is orchestrated with the templates repository. Order: hakkiri closes HKR-043, HKR-044, HKR-030 and HKR-031 and releases; prose-style tags v0.0.16 (HKR-008); the template change is tagged and piloted on hakkiri; then one update pull request per consumer, each moving its .vale.ini sections into .ctl/hakkiri.yaml and its vale comments to the hakkiri form.'
       - 2026-11-11, the local editor hook sends text on standard input with --ext=.md, which hakkiri does not read; it writes a temporary .md file instead, or a later row adds standard input.
@@ -231,6 +231,75 @@ queue:
       - Fixtures cover allowed TODO/FIXME active IDs, disallowed narrative task-ID comments, archived IDs, and unknown IDs.
     notes:
       - '2026-12-05, operator decision: enforce the comment task-ID policy in hakkiri alongside ast-grep comment rules and verify IDs directly through qctl.'
+
+  - id: HKR-083
+    title: Ignore files from one list
+    scope: config
+    outcome: >-
+      A project lists the files that no rule reads under one key, ignore, with a
+      reason for each entry, and a generated file needs no entry.
+    blocked_by: []
+    acceptance:
+      - A file that an ignore pattern matches is never linted, whatever a more specific glob or a rule level sets for it.
+      - A given file that is ignored follows on_unmatched, with a message that shows the pattern.
+      - A walk of the whole project reports each pattern that decided no file, with its line, at the level on_unused_ignore sets.
+      - An entry with no reason is reported with its line at the level on_missing_reason sets.
+      - A file whose header comment has the generated marker is not linted unless generated is true.
+      - An empty styles list is an error on its line, and the message gives the replacement.
+    plan: openspec/changes/ignore-files/proposal.md
+    notes:
+      - '2026-12-22, operator decision: follow ESLint and oxlint, call the key ignore, let a project require a reason and fail on an unused pattern, and break the old form in a patch.'
+
+  - id: HKR-084
+    title: Turn rules off in a comment as ESLint does
+    scope: comments
+    outcome: >-
+      A comment turns rules off with the words ESLint uses, names the rules, and can
+      give a reason.
+    blocked_by:
+      - HKR-083
+    acceptance:
+      - hakkiri-disable, hakkiri-enable and hakkiri-disable-next-line take rule names and a reason after two hyphens, in Markdown, MDX and source comments.
+      - A comment that hides no alert is reported at the level on_unused_ignore sets, and one with no reason at the level on_missing_reason sets.
+      - 'The forms hakkiri off and hakkiri Style.Rule: off are gone from the code, the documents and the tests.'
+      - The change records whether Vale's own comment forms stay.
+
+  - id: HKR-085
+    title: Allow exact terms for one rule
+    scope: config
+    outcome: >-
+      A project accepts a term for one rule, so a file with that term is not ignored
+      whole.
+    blocked_by:
+      - HKR-083
+    acceptance:
+      - A rule under a glob takes an allow list, which adds to the exceptions of the rule on the files of that glob.
+      - An allowed term that never matched is reported as an unused ignore pattern is.
+
+  - id: HKR-086
+    title: Read an ignore file in each folder
+    scope: config
+    outcome: >-
+      A .hakkiriignore file in a folder ignores files below it, by the rules of
+      gitignore for nested files.
+    blocked_by:
+      - HKR-083
+    acceptance:
+      - A pattern in a nested file applies below its folder and wins over one of a folder above.
+      - An unused pattern in such a file is reported with the file and the line.
+
+  - id: HKR-087
+    title: Tie an ignored file to an open task
+    scope: config
+    outcome: >-
+      An ignore entry can name the task that removes it, and the entry fails the run
+      once that task is closed.
+    blocked_by:
+      - HKR-083
+      - HKR-082
+    acceptance:
+      - An entry of ignore takes task with a task ID, beside reason or in its place.
+      - An unknown task and an archived task are each an error with the line of the entry, checked through qctl.
 
 archive:
   - id: HKR-077
