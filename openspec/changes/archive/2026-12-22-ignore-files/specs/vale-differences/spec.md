@@ -11,7 +11,7 @@ There a section with an empty `BasedOnStyles` turns the styles off, and a later 
 - **WHEN** a project lints every Markdown file but `CHANGELOG.md`
 - **THEN** hakkiri takes `ignore: [CHANGELOG.md]` and rejects `styles: []`, and Vale takes `BasedOnStyles =` under `[CHANGELOG.md]` ([ignore-files 1][ignore-files-1])
 
-#### Scenario: A list that no longer matches
+#### Scenario: A pattern that matches nothing
 
 - **WHEN** a pattern of the list decides no file
 - **THEN** hakkiri warns with its line, and Vale reports no section that matches nothing ([ignore-files 4][ignore-files-4])
@@ -74,6 +74,6 @@ hakkiri SHALL read a rule's parameters as Vale 3.26.0 does, apart from the scena
 - **WHEN** a parameter is for `Vale.Terms` or `Vale.Avoid`
 - **THEN** hakkiri rejects it, and Vale ignores it ([rule-parameters 5][rule-parameters-5])
 
-[rule-parameters-2]: ../../../archive/2026-11-14-rule-parameters/design.md#2-parameters-apply-per-glob
-[rule-parameters-4]: ../../../archive/2026-11-14-rule-parameters/design.md#4-the-parameters-are-laid-over-the-rules-fields-and-the-rules-reader-refuses-them
-[rule-parameters-5]: ../../../archive/2026-11-14-rule-parameters/design.md#5-a-rule-built-from-a-vocabulary-takes-no-parameter
+[rule-parameters-2]: ../../../2026-11-14-rule-parameters/design.md#2-parameters-apply-per-glob
+[rule-parameters-4]: ../../../2026-11-14-rule-parameters/design.md#4-the-parameters-are-laid-over-the-rules-fields-and-the-rules-reader-refuses-them
+[rule-parameters-5]: ../../../2026-11-14-rule-parameters/design.md#5-a-rule-built-from-a-vocabulary-takes-no-parameter

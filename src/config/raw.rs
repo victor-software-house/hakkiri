@@ -5,6 +5,7 @@ use std::fmt;
 use std::marker::PhantomData;
 
 use serde::Deserialize;
+use serde::de::value::MapAccessDeserializer;
 use serde::de::{self, Deserializer, MapAccess, SeqAccess, Visitor};
 
 /// A mapping read in the order it was written, which the plain map types lose.
@@ -99,6 +100,85 @@ impl<'de> Deserialize<'de> for Setting {
         }
 
         deserializer.deserialize_any(SettingVisitor)
+    }
+}
+
+/// One entry of `ignore`: its patterns, and why they are there.
+#[derive(Debug)]
+pub(super) struct Ignored {
+    pub(super) paths: Vec<String>,
+    pub(super) reason: Option<String>,
+}
+
+/// An entry of `ignore` written as a mapping.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IgnoredMap {
+    paths: Patterns,
+    reason: Option<String>,
+}
+
+impl<'de> Deserialize<'de> for Ignored {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct EntryVisitor;
+
+        impl<'de> Visitor<'de> for EntryVisitor {
+            type Value = Ignored;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a pattern, or a mapping with `paths` and `reason`")
+            }
+
+            fn visit_str<E: de::Error>(self, v: &str) -> Result<Ignored, E> {
+                Ok(Ignored {
+                    paths: vec![v.to_owned()],
+                    reason: None,
+                })
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Ignored, A::Error> {
+                let IgnoredMap { paths, reason } =
+                    IgnoredMap::deserialize(MapAccessDeserializer::new(map))?;
+                Ok(Ignored {
+                    paths: paths.0,
+                    reason,
+                })
+            }
+        }
+
+        deserializer.deserialize_any(EntryVisitor)
+    }
+}
+
+/// The patterns of an entry of `ignore`, written as one or as a list.
+#[derive(Debug)]
+struct Patterns(Vec<String>);
+
+impl<'de> Deserialize<'de> for Patterns {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct PatternsVisitor;
+
+        impl<'de> Visitor<'de> for PatternsVisitor {
+            type Value = Patterns;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a pattern or a list of patterns")
+            }
+
+            fn visit_str<E: de::Error>(self, v: &str) -> Result<Patterns, E> {
+                Ok(Patterns(vec![v.to_owned()]))
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Patterns, A::Error> {
+                let mut patterns = Vec::new();
+                while let Some(pattern) = seq.next_element::<String>()? {
+                    patterns.push(pattern);
+                }
+                Ok(Patterns(patterns))
+            }
+        }
+
+        deserializer.deserialize_any(PatternsVisitor)
     }
 }
 

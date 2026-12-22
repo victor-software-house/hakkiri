@@ -26,7 +26,9 @@ hakkiri check
 hakkiri check docs README.md
 hakkiri check --fail-level warning
 hakkiri check --no-gitignore
+hakkiri check --generated
 hakkiri check --on-unmatched error README.md
+hakkiri check --on-unused-ignore error --on-missing-reason error
 hakkiri check --on-unknown warn
 hakkiri check --code-span-size 0
 hakkiri check --format json
@@ -39,7 +41,29 @@ A walk skips `node_modules`, `.git` and package folders, and what git ignores in
 `--no-gitignore` reads the ignored files.
 A file given on the command line is read whether git ignores it or not.
 
-When no glob selects that file, it draws a warning, and `--on-unmatched error` fails the run for it.
+When no glob selects that file, or the config's `ignore` list matches it, it is not linted and draws a warning.
+`--on-unmatched error` fails the run for it.
+
+### Ignored and generated files
+
+To skip files, list gitignore patterns under `ignore` in the project config, never under `files`:
+
+```yaml
+ignore:
+  - CHANGELOG.md
+  - paths: [vendor/**, NOTICE.md]
+    reason: Third-party text, quoted as written.
+```
+
+The last pattern that matches wins, and a quoted `'!vendor/README.md'` takes a file back.
+Give a `reason` that a reader can check.
+Ignore a file only when nobody writes its text, and turn off one rule for anything else.
+
+A file whose header comment contains `@generated` is skipped with no entry.
+`--generated` reads those files.
+
+A run over the whole project warns about a pattern that decided no file.
+Remove that pattern, or fix its path.
 
 ### Readers
 
@@ -141,8 +165,8 @@ Vale stops with a panic when a rule has `forms`.
 
 Every long flag reads `HAKKIRI_<LONG>`.
 A flag wins over its variable, and an empty variable counts as unset.
-`--fail-level`, `--gitignore`, `--on-unmatched` and `--on-unknown` are also keys of the project config.
-These keys are `fail_level`, `gitignore`, `on_unmatched` and `on_unknown`, and the variable wins over them.
+`--fail-level`, `--gitignore`, `--generated`, `--on-unmatched`, `--on-unknown`, `--on-unused-ignore` and `--on-missing-reason` are also keys of the project config.
+A key is the flag's name with underscores, such as `on_unmatched`, and the variable wins over it.
 
 `--code-span-size` is also the key `code_span_size`, in words.
 It is a key of the project config, a package's settings file and a glob under `files`.
@@ -156,7 +180,10 @@ The project may force it with `!override`.
 | `--coverage` | `HAKKIRI_COVERAGE` | With `test`, fail when a rule flags nothing in any case |
 | `--fail-level` | `HAKKIRI_FAIL_LEVEL` | The lowest level that exits 1: `suggestion`, `warning` or `error` |
 | `--gitignore` | `HAKKIRI_GITIGNORE` | `true`, the default, or `false` to read what git ignores; `--no-gitignore` is the same as `--gitignore=false` and has no variable |
-| `--on-unmatched` | `HAKKIRI_ON_UNMATCHED` | What to do with a file given by path that no glob selects: `warn`, the default, `error` or `ignore` |
+| `--generated` | `HAKKIRI_GENERATED` | `true` to read the files with the generated marker, or `false`, the default |
+| `--on-unmatched` | `HAKKIRI_ON_UNMATCHED` | What to do with a file given by path that is not linted: `warn`, the default, `error` or `ignore` |
+| `--on-unused-ignore` | `HAKKIRI_ON_UNUSED_IGNORE` | What to do with an `ignore` pattern that decided no file: `warn`, the default, `error` or `ignore` |
+| `--on-missing-reason` | `HAKKIRI_ON_MISSING_REASON` | What to do with an `ignore` entry that has no `reason`: `ignore`, the default, `warn` or `error` |
 | `--on-unknown` | `HAKKIRI_ON_UNKNOWN` | What to do with a selected file no reader reads: `text`, the default, `warn`, `error` or `ignore` |
 | `--code-span-size` | `HAKKIRI_CODE_SPAN_SIZE` | The words a code span counts as, in word counts and word metrics: 1 by default, 0 as in Vale, up to 255 |
 | `--format` | `HAKKIRI_FORMAT` | `pretty` or `json` |
@@ -171,6 +198,8 @@ The project may force it with `!override`.
 The message gives the file, the line and the key.
 Fix the config first, because no file was linted.
 
+- A message that `styles` is empty means an old skip.
+  Move the glob to `ignore`, as the message shows.
 - A message about a package `url` means the download failed a check.
   The server did not answer, the zip does not match its `sha256`, or it is not a package.
   Check the `url` and the `sha256`, and set `--cache-dir` when the default cache folder is read-only.
@@ -214,6 +243,8 @@ A value the project tags `!override` beats every value without the tag.
 
 ### 2. Exit 2 with a failed file or rule
 
+- Exit 2 with a `failed` line about the config and `ignore` means a pattern decided no file or an entry has no `reason`.
+  Fix the entry on that line.
 - Exit 2 with `failed <path>` means that file could not be read or parsed.
   The other files were linted.
 - Exit 2 with `no path given lies under the project root` means the config is for another root than the files you gave.

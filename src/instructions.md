@@ -20,7 +20,9 @@ hakkiri check
 hakkiri check docs README.md
 hakkiri check --fail-level warning
 hakkiri check --no-gitignore
+hakkiri check --generated
 hakkiri check --on-unmatched error README.md
+hakkiri check --on-unused-ignore error --on-missing-reason error
 hakkiri check --on-unknown warn
 hakkiri check --code-span-size 0
 hakkiri check --format json
@@ -35,13 +37,31 @@ Every walk skips `node_modules`, `.git` and each folder that a `packages` entry 
 Inside a git repository, a walk also skips what git ignores, as ripgrep does.
 That is what `.gitignore`, `.git/info/exclude` and the global git excludes ignore.
 `--no-gitignore`, `--gitignore=false` or `gitignore: false` in the config reads those files too.
-A file given on the command line is never skipped for being ignored.
+A file given on the command line is read whether git ignores it or not.
 
-A file given on the command line that no glob selects draws a warning on standard error, and is not linted.
+A file that the config's `ignore` list matches is never linted, given or found.
+Nor is a generated file, unless `--generated` or `generated: true` is set.
+
+A file given on the command line that is not linted for one of these reasons draws a warning on standard error:
+
+- no glob selects it;
+- an `ignore` pattern matches it, which the warning shows;
+- its header has the generated marker.
+
 `--on-unmatched` or `on_unmatched` takes `warn`, the default, `error` or `ignore`.
 `error` fails the run with exit 2.
 A file that a glob selects but whose styles contain no rule draws nothing.
 Nor does a file that a walk found.
+
+### Generated files
+
+A file is generated when a comment at its top contains the word `@generated`.
+hakkiri reads the comments that open the file, in its first 12 lines, and stops at the first other content.
+A `#!` line before them is skipped.
+
+The comment is one of the file's language: `//` or `/* */`, `#`, `<!-- -->` in Markdown, and `{/* */}` in MDX.
+The word in a string, in a paragraph or further down does nothing.
+A plain-text file has no comment, so it is never generated.
 
 ### Languages
 
@@ -210,12 +230,15 @@ Every long option reads `HAKKIRI_<LONG>`.
 - `HAKKIRI_COLOR` and `HAKKIRI_QUIET` set the shared flags `--color` and `--quiet`, and `--no-color` has no variable.
 - `HAKKIRI_GITIGNORE` takes `true` or `false`, so `HAKKIRI_GITIGNORE=false` reads the files git ignores.
   `--no-gitignore` has no variable.
+- `HAKKIRI_GENERATED` takes `true` or `false`, so `HAKKIRI_GENERATED=true` reads the generated files.
 - `HAKKIRI_ON_UNMATCHED` takes `warn`, `error` or `ignore`.
 - `HAKKIRI_ON_UNKNOWN` takes `text`, `warn`, `error` or `ignore`.
+- `HAKKIRI_ON_UNUSED_IGNORE` and `HAKKIRI_ON_MISSING_REASON` take `warn`, `error` or `ignore`.
 
 Pretty output of `check` has no colour, so `--color` changes nothing there, and `--quiet` hides a successful pretty run.
 A flag on the command line wins over its variable, and an empty variable counts as unset.
-The config sets `fail_level`, `gitignore` and `on_unmatched` too.
+
+The config sets `fail_level`, `gitignore`, `generated` and the four `on_` options too.
 The order is the flag, then the variable, then the config, then the default.
 
 ## The config
@@ -225,11 +248,15 @@ level: suggestion
 packages:
   - path: styles
 vocab: [ProseStyle]
+ignore:
+  - CHANGELOG.md
+  - paths: [vendor/**, NOTICE.md]
+    reason: Third-party text, quoted as written.
+  - '!vendor/README.md'
 files:
   '*.{md,mdx,rs}': {styles: [ProseStyle]}
   'docs/**': {vocab: [Docs]}
   '*.rs': {ProseStyle.BareURL: off}
-  CHANGELOG.md: {styles: []}
 ```
 
 ### Config file and root
@@ -254,8 +281,39 @@ So `docs/*.md` matches `docs/a.md` and not `docs/x/a.md`.
 A key the config does not define is an error that shows the key and its line.
 `level` is the lowest level reported: `suggestion`, `warning` or `error`.
 
-`fail_level`, `gitignore`, `on_unmatched` and `on_unknown` set the options of the same names for `check`.
-Only the project's config may set them, and a package's settings file that sets them is an error.
+`fail_level`, `gitignore`, `generated`, `on_unmatched`, `on_unknown`, `on_unused_ignore` and `on_missing_reason` set the options of the same names for `check`.
+Only the project's config may set them or `ignore`, and a package's settings file that sets one is an error.
+
+### `ignore`
+
+`ignore` lists the files that no rule reads, whatever `files` sets for them.
+An entry is a pattern, or a mapping with `paths`, which is one pattern or a list, and `reason`.
+
+A pattern reads as a line of a `.gitignore` in the project root.
+The last pattern that matches a file wins, and a pattern that starts with `!` takes the file back.
+Quote a pattern that starts with `!` or `*`, because YAML reads both as its own syntax.
+
+As in git, a file in an ignored folder cannot come back.
+So write `docs/*` and then `'!docs/a.md'`, and not `docs/`.
+
+A pattern with no text or that starts with `#` is an error with its line.
+So is a key other than `paths` and `reason`.
+A case of `hakkiri test` that runs through the config gets no alerts when a pattern matches `input.<format>`.
+
+#### Unused patterns
+
+A run that walks the whole project reports each pattern that decided no file, with its line.
+Such a pattern matches nothing, or a later pattern always wins over it.
+When git already ignores the files it matches, the message shows that.
+
+A run on given paths reports none.
+`--on-unused-ignore` or `on_unused_ignore` takes `warn`, the default, `error` or `ignore`.
+
+#### Reasons
+
+`--on-missing-reason` or `on_missing_reason` takes `ignore`, the default, `warn` or `error`.
+It reports each entry with no `reason`, with its line.
+An entry whose patterns all start with `!` needs none.
 
 ### `code_span_size`
 
@@ -580,7 +638,7 @@ A `hakkiri test` case with such a block cannot run.
 ### `styles`
 
 `styles` lists the styles whose rules run, and a list replaces the one of a lower rank.
-An empty list turns linting off for those files, and drops every rule setting of a lower rank.
+An empty list is an error with its line: to skip files, list them under `ignore`.
 
 ### Rule settings
 
@@ -610,7 +668,6 @@ A value reads as the field's kind, so `metrics: Gunning Fog` is a list of one.
 
 A parameter reaches the files of the glob that sets it.
 A glob of higher rank wins for the same parameter.
-An empty `styles` list drops the parameters of a lower rank.
 Vale applies a parameter to every file, whichever section sets it, and the last section wins everywhere.
 
 These parameters are errors, each on its line, and all are reported at once:
@@ -715,6 +772,9 @@ For a file with no extension, hakkiri reads the interpreter on its first line, w
 It takes a project's `formats` entry over a package's, where Vale keeps the first value.
 
 ### Settings
+
+hakkiri skips files with one list, `ignore`, and leaves generated files out.
+Vale skips a file with a section whose `BasedOnStyles` is empty, and has no marker for a generated one.
 
 hakkiri writes `on` and `off` where Vale writes `YES` and `NO`.
 A key that is no rule name is an error.

@@ -45,6 +45,6 @@ The operator decided on 2026-12-22 that hakkiri follows them, with the key `igno
 - The config of this repository comes from the shared template, and its lint task runs a released hakkiri.
   So that file moves to `ignore` with the template release that pins the new version.
 
-[ledger]: ../../../tasks.yaml
+[ledger]: ../../../../tasks.yaml
 [eslint-ignore]: https://eslint.org/docs/latest/use/configure/ignore
 [oxlint-ignore]: https://oxc.rs/docs/guide/usage/linter/ignore-files.html

@@ -204,6 +204,10 @@ fn a_chain_of_eleven_packages_is_an_error() -> TestResult {
 #[case::fail_level(3, "fail_level")]
 #[case::on_unmatched(4, "on_unmatched")]
 #[case::on_unknown(5, "on_unknown")]
+#[case::ignore(6, "ignore")]
+#[case::on_unused_ignore(7, "on_unused_ignore")]
+#[case::on_missing_reason(8, "on_missing_reason")]
+#[case::generated(9, "generated")]
 fn a_package_that_sets_a_run_option_is_an_error(
     #[case] line: usize,
     #[case] key: &str,
@@ -225,6 +229,10 @@ fn a_package_that_sets_a_run_option_is_an_error(
             fail_level: warning
             on_unmatched: error
             on_unknown: warn
+            ignore: [CHANGELOG.md]
+            on_unused_ignore: error
+            on_missing_reason: error
+            generated: true
         "},
     );
     let result = run(root.path(), &["check"], &[])?;
@@ -233,6 +241,30 @@ fn a_package_that_sets_a_run_option_is_an_error(
         "failed pkg/.config/hakkiri.yaml: line {line}: {key}: belongs to the project's config"
     );
     assert!(result.err.contains(&want), "{}", result.err);
+    Ok(())
+}
+
+#[test]
+fn an_empty_styles_list_in_a_package_is_an_error() -> TestResult {
+    let suite = Suite::new("package-settings-empty-styles");
+    let root = project(
+        &suite,
+        "empty-styles",
+        indoc! {"
+        packages:
+          - path: pkg/styles
+    "},
+    );
+    root.file(
+        "pkg/.config/hakkiri.yaml",
+        indoc! {"
+            files:
+              '*.md': {styles: []}
+        "},
+    );
+    let result = run(root.path(), &["check"], &[])?;
+    assert_eq!(result.code, 2, "{}{}", result.out, result.err);
+    insta::assert_snapshot!(result.err.trim(), @"failed pkg/.config/hakkiri.yaml: line 2: styles: is empty: list a style, or remove the key");
     Ok(())
 }
 

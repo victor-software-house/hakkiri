@@ -39,6 +39,8 @@ An editor server follows in the second release.
   In Markdown it is an HTML comment, such as `<!-- hakkiri Style.Rule: off -->`.
   In MDX it is `{/* hakkiri Style.Rule: off */}`.
   Vale's own `<!-- vale off -->` comments work too.
+- The files no rule reads are in one list, `ignore`, of gitignore patterns, each with a reason.
+  A pattern that decides no file is reported, and a generated file is skipped by its `@generated` header.
 - A walk skips what git ignores, as ripgrep does.
   A file given on the command line draws a warning when no glob selects it.
   The config, a flag and a variable each set both.

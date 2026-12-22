@@ -62,24 +62,6 @@ fn styles_add_up_under_the_same_glob_and_replace_under_another() -> TestResult {
         ],
         "{err}"
     );
-
-    let root = project(
-        &suite,
-        "empty",
-        indoc! {"
-            packages:
-              - path: pkg/styles
-              - path: own/styles
-            files:
-              '*.md': {styles: []}
-        "},
-    );
-    root.file("pkg/.config/hakkiri.yaml", settings);
-    let (_, lines, err) = check(&root)?;
-    assert!(
-        lines.iter().all(|line| !line.contains("Team.")),
-        "{lines:?}{err}"
-    );
     Ok(())
 }
 
@@ -110,16 +92,16 @@ fn at_equal_specificity_the_project_beats_a_package() -> TestResult {
 }
 
 #[test]
-fn a_skip_list_with_alternatives_ranks_as_the_alternative_that_matches() -> TestResult {
-    let suite = Suite::new("package-settings-skip-list");
+fn a_glob_with_alternatives_ranks_as_the_alternative_that_matches() -> TestResult {
+    let suite = Suite::new("package-settings-alternatives");
     let root = project(
         &suite,
-        "skip-list",
+        "alternatives",
         indoc! {"
             packages:
               - path: pkg/styles
             files:
-              '{CHANGELOG.md,notes/**}': {styles: []}
+              '{CHANGELOG.md,notes/**}': {Team.Filler: off}
         "},
     );
     root.file(

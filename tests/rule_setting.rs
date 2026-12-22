@@ -276,33 +276,6 @@ fn a_later_list_of_styles_keeps_the_rule_an_earlier_glob_enabled() -> TestResult
 }
 
 #[test]
-fn an_empty_list_of_styles_drops_every_rule_a_glob_of_lower_rank_enabled() -> TestResult {
-    let suite = Suite::new("rule-setting-empty-list");
-    let root = project(
-        &suite,
-        "empty-list",
-        &indent::two(indoc! {"
-            '*.md': {styles: [Other], Team.Filler: warning}
-            'a.md': {styles: []}
-            'b.md': {styles: [], Team.Hint: warning}
-        "}),
-    );
-    root.file("c.md", TEXT);
-    let result = run(root.path(), &["check"], &[])?;
-    assert_eq!(result.code, 0, "{}{}", result.out, result.err);
-    assert_eq!(
-        result.lines(),
-        [
-            "b.md:1:23: warning Team.Hint: Say 'maybe' less.",
-            "c.md:1:9: warning Team.Filler: Remove 'very'.",
-            "c.md:1:29: warning Other.Bland: Plain 'bland'.",
-            "3 alerts in 2 files"
-        ]
-    );
-    Ok(())
-}
-
-#[test]
 fn the_order_of_keys_inside_a_glob_does_not_matter() -> TestResult {
     let suite = Suite::new("rule-setting-key-order");
     let root = project(

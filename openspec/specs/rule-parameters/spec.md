@@ -35,7 +35,6 @@ This SHALL apply whether the rule comes from a rule file or is `Vale.Repetition`
 A parameter SHALL apply to the files that the glob setting it matches.
 The globs that match a file SHALL apply in the order of the settings cascade of `project-config`.
 For the same parameter of the same rule, a more specific glob SHALL win.
-An empty `styles` list SHALL drop the parameters of the globs that rank below it.
 
 #### Scenario: A file outside the glob
 
@@ -49,8 +48,8 @@ An empty `styles` list SHALL drop the parameters of the globs that rank below it
 
 #### Scenario: An empty styles list
 
-- **WHEN** `'*.md'` lists `styles: [Vale]` and sets `max: 2`, and `'a.md'` has `styles: []` and `Vale.Repetition: on`
-- **THEN** `a.md` runs `Vale.Repetition` with `max` 0 and `b.md` with `max` 2
+- **WHEN** `'*.md'` lists `styles: [Vale]` and sets `max: 2`, and `'a.md'` has `styles: []`
+- **THEN** hakkiri reports an error on the line of the empty list, and drops no parameter
 
 #### Scenario: A package and the project
 

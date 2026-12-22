@@ -138,7 +138,7 @@ A package that sets one is an error, as for `gitignore` ([decision 5 of that cha
 A project that upgrades must rewrite its skips, because the old form stops the run.
 The error gives the line and the new form of each one.
 
-[gitignore-walk]: ../archive/2026-11-12-gitignore-walk/design.md
+[gitignore-walk]: ../2026-11-12-gitignore-walk/design.md
 [eslint-ignore]: https://eslint.org/docs/latest/use/configure/ignore
 [eslint-rules]: https://eslint.org/docs/latest/use/configure/rules#report-unused-eslint-disable-comments
 [oxlint-ignore]: https://oxc.rs/docs/guide/usage/linter/ignore-files.html

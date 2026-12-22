@@ -11,6 +11,8 @@
 //! the values the project tags `!override` apply after all the others.
 //! [`Project::plan`] then says which rules run on a file.
 
+mod ignored;
+mod options;
 mod raw;
 
 use std::cmp::Reverse;
@@ -28,10 +30,12 @@ use hakkiri::rule::{
     Exceptions, Level, LoadError, LoadProblem, Param, Rule, Unrunnable, read_style,
     vale_repetition, vale_spelling, vocabulary_rules,
 };
-use raw::{Ordered, Setting, Value};
+use ignored::IgnoreList;
+use options::RunOptions;
+use raw::{Ignored, Ordered, Setting, Value};
 use serde::Deserialize;
 
-use crate::cli::{FailLevel, OnUnknown, OnUnmatched};
+use crate::cli::{FailLevel, OnUnknown, Reaction};
 use crate::formats::Formats;
 use crate::package;
 use crate::vocabulary::{self, SETTINGS_FOLDER, Vocabulary};
@@ -115,10 +119,23 @@ struct Raw {
     gitignore: Option<bool>,
     #[serde(default)]
     #[garde(skip)]
-    on_unmatched: Option<OnUnmatched>,
+    generated: Option<bool>,
+    #[serde(default)]
+    #[garde(skip)]
+    on_unmatched: Option<Reaction>,
     #[serde(default)]
     #[garde(skip)]
     on_unknown: Option<OnUnknown>,
+    #[serde(default)]
+    #[garde(skip)]
+    on_unused_ignore: Option<Reaction>,
+    #[serde(default)]
+    #[garde(skip)]
+    on_missing_reason: Option<Reaction>,
+    /// The files no rule reads, which only the project's config lists.
+    #[serde(default)]
+    #[garde(skip)]
+    ignore: Option<Vec<Ignored>>,
     /// The reader of each extension, file name or glob.
     #[serde(default)]
     #[garde(skip)]
@@ -502,14 +519,12 @@ pub(crate) struct Project {
     /// The top-level `code_span_size` the project tags `!override`, which
     /// applies after every value without the tag.
     forced_code_span_size: Option<u8>,
-    /// The config's `fail_level`.
-    pub(crate) fail_level: Option<FailLevel>,
-    /// The config's `gitignore`.
-    pub(crate) gitignore: Option<bool>,
-    /// The config's `on_unmatched`.
-    pub(crate) on_unmatched: Option<OnUnmatched>,
-    /// The config's `on_unknown`.
-    pub(crate) on_unknown: Option<OnUnknown>,
+    /// The config file, as a message shows it.
+    pub(crate) name: String,
+    /// The options of a run that the config sets.
+    pub(crate) options: RunOptions,
+    /// The files no rule reads, whatever the globs set for them.
+    pub(crate) ignore: IgnoreList,
     /// The `formats` of the packages and the project, a later one winning for
     /// the same key.
     formats: Formats,
@@ -710,8 +725,6 @@ impl Project {
     /// Then the values the project tags `!override` apply in the same order.
     ///
     /// A `styles` list replaces the one of a lower rank.
-    /// An empty list also drops every rule setting of a lower rank, as Vale's
-    /// empty `BasedOnStyles` does.
     ///
     /// A rule runs when a listed style contains it and the config does not turn
     /// it off.
@@ -722,8 +735,6 @@ impl Project {
     ///
     /// A parameter a glob sets reaches the files that glob matches.
     /// A higher rank wins for the same parameter.
-    /// An empty `styles` list drops the parameters of a lower rank, as it drops
-    /// the levels.
     ///
     /// The lists of `vocab`, `block_ignores` and `token_ignores` add up over
     /// every matching glob.
@@ -916,11 +927,6 @@ impl<'a> Fold<'a> {
         }
         if let Some(listed) = &sets.styles {
             self.styles = listed;
-            if listed.is_empty() {
-                self.switches.clear();
-                self.set_levels.clear();
-                self.set_params.clear();
-            }
         }
         for (rule, params) in &sets.params {
             self.set_params.entry(rule.as_str()).or_default().extend(
@@ -1283,20 +1289,7 @@ impl<'a> Walk<'a> {
             file: &name,
             problems: Vec::new(),
         };
-        for (key, set) in [
-            ("fail_level", raw.fail_level.is_some()),
-            ("gitignore", raw.gitignore.is_some()),
-            ("on_unmatched", raw.on_unmatched.is_some()),
-            ("on_unknown", raw.on_unknown.is_some()),
-        ] {
-            if set {
-                faults.add(
-                    key_line_of(&input, &FieldPath::root().key(key)),
-                    key,
-                    "belongs to the project's config, not a package's settings".to_owned(),
-                );
-            }
-        }
+        options::refuse_in_package(&raw, &input, &mut faults);
         self.problems.append(&mut faults.problems);
         self.entries(&raw.packages, &input, &name, depth + 1);
         self.layers.push(Layer { name, input, raw });
@@ -1326,12 +1319,7 @@ impl<'a> Walk<'a> {
 pub(crate) fn load(path: &Path, cache_dir: Option<&Path>) -> Result<Project, LoadError> {
     let input = Input::read(path).map_err(LoadError::from)?;
     let raw: Raw = input.load().map_err(LoadError::from)?;
-    let (fail_level, gitignore, on_unmatched, on_unknown) = (
-        raw.fail_level,
-        raw.gitignore,
-        raw.on_unmatched,
-        raw.on_unknown,
-    );
+    let options = RunOptions::of(&raw);
     let name = input.name().to_owned();
     let mut faults = Faults {
         file: &name,
@@ -1346,6 +1334,8 @@ pub(crate) fn load(path: &Path, cache_dir: Option<&Path>) -> Result<Project, Loa
             });
         }
     };
+    let entries = raw.ignore.as_deref().unwrap_or_default();
+    let ignore = IgnoreList::read(entries, &input, &mut faults);
     let mut walk = Walk::new(&root, cache_dir);
     walk.entries(&raw.packages, &input, input.name(), 0);
     faults.problems.append(&mut walk.problems);
@@ -1412,10 +1402,9 @@ pub(crate) fn load(path: &Path, cache_dir: Option<&Path>) -> Result<Project, Loa
         level,
         code_span_size,
         forced_code_span_size,
-        fail_level,
-        gitignore,
-        on_unmatched,
-        on_unknown,
+        name,
+        options,
+        ignore,
         formats,
         packages: loaded.packages,
         warnings: loaded.warnings,
@@ -1482,16 +1471,13 @@ fn last_settings(layers: &[Layer]) -> (Option<Level>, Option<u8>, Option<u8>) {
 /// Makes the `styles` list of `glob` add to the list an earlier config file
 /// gave the same glob text, as Vale merges the sections of one name.
 ///
-/// An empty list stays empty, which drops the earlier styles and the rule
-/// settings of a lower rank. `listed` stores the list each glob text ended
-/// with. A list the project forces is taken as written, so it is not added up.
+/// `listed` stores the list each glob text ended with. A list the project
+/// forces is taken as written, so it is not added up.
 fn add_up(glob: &mut Glob, listed: &mut HashMap<String, Vec<String>>) {
     let Some(own) = glob.normal.styles.as_mut() else {
         return;
     };
-    if !own.is_empty()
-        && let Some(earlier) = listed.get(&glob.pattern)
-    {
+    if let Some(earlier) = listed.get(&glob.pattern) {
         let mut all = earlier.clone();
         for name in own.iter() {
             if !all.contains(name) {
@@ -1675,6 +1661,7 @@ fn read_globs(
             let sets = if force { &mut forced } else { &mut normal };
             match (key.as_str(), setting) {
                 ("styles", Setting::List(names)) => {
+                    refuse_empty_styles(&names, at, &pattern, project, faults);
                     refuse_unknown_styles(&names, input, &glob, loaded, faults);
                     sets.styles = Some(names);
                 }
@@ -1737,6 +1724,26 @@ fn read_globs(
         });
     }
     globs
+}
+
+/// Refuses a `styles` list with no name, which is on the line `at` under the
+/// glob `pattern`.
+/// The fault gives the replacement, which only the project's config may write.
+fn refuse_empty_styles(
+    names: &[String],
+    at: Option<usize>,
+    pattern: &str,
+    project: bool,
+    faults: &mut Faults<'_>,
+) {
+    if names.is_empty() {
+        let message = if project {
+            format!("is empty: to skip these files, list `{pattern}` under `ignore`")
+        } else {
+            "is empty: list a style, or remove the key".to_owned()
+        };
+        faults.add(at, "styles", message);
+    }
 }
 
 /// Refuses each name of the `styles` list under the glob at `glob` that no
@@ -1904,9 +1911,7 @@ fn refuse_names(globs: &[Glob], loaded: &Loaded, faults: &mut Faults<'_>) {
 /// Refuses a parameter its rule cannot take.
 ///
 /// A file gets the parameters of the globs that match it, in rank order.
-/// An empty `styles` list drops those of a lower rank.
 /// Then it gets the forced parameters of the same globs, in the same order.
-/// An empty forced list drops every parameter before it.
 ///
 /// Each glob either matches a file or does not.
 /// So the sets a rule can get are those that each choice leaves.
@@ -1944,24 +1949,13 @@ fn build_variants(
         let mut sets: Vec<Params> = vec![Params::new()];
         for half in halves {
             for glob in globs {
-                let held = half(glob);
-                let clears = held.styles.as_ref().is_some_and(Vec::is_empty);
-                let own = held
-                    .params
-                    .iter()
-                    .find(|(rule, _)| rule == name)
-                    .map(|(_, params)| params);
-                if !clears && own.is_none() {
+                let Some((_, own)) = half(glob).params.iter().find(|(rule, _)| rule == name) else {
                     continue;
-                }
+                };
                 let mut next = sets.clone();
                 for set in &sets {
-                    let mut matched = if clears { Params::new() } else { set.clone() };
-                    matched.extend(
-                        own.into_iter()
-                            .flatten()
-                            .map(|(k, v)| (k.clone(), v.clone())),
-                    );
+                    let mut matched = set.clone();
+                    matched.extend(own.iter().map(|(k, v)| (k.clone(), v.clone())));
                     next.push(matched);
                 }
                 let mut seen = HashSet::new();

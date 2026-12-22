@@ -185,6 +185,21 @@ It fails the file with the line of the parser's problem, and the rest of the fil
 Vale lints none of that file.
 The ignore rewrite leaves the front matter as written.
 
+#### Ignored files
+
+`ignore` is the one way to skip a file, and `styles: []` is an error (row `HKR-083`, operator, 2026-12-22).
+`src/config/ignored.rs` gives each pattern to the gitignore matcher of the `ignore` crate.
+So the syntax, the order and a leading `!` are the crate's.
+
+`IgnoreList::decide` matches each folder above a file, from the root, and then the file, as git does.
+It returns the pattern that decided.
+`Finder` in `src/files.rs` collects these, and reports the others after a walk of the whole root.
+A second walk without git's rules finds the patterns whose files git ignores.
+
+`src/files/header.rs` finds the generated marker in the comments that open a file.
+It reads text and builds no tree, because it runs on every selected file.
+No comment at the top of a source file here may contain the marker, or hakkiri skips that file.
+
 #### Paths and globs
 
 Every `path` and `files` glob is relative to the project root, the folder that contains `.config`.
@@ -201,14 +216,14 @@ It exits 2 when the config, a rule or a file failed.
 Then it exits 1 when a reported alert reaches `--fail-level` (default `error`), and otherwise 0.
 `--fail-level` takes the place of Vale's `--no-exit`.
 
-`fail_level`, `gitignore`, `on_unmatched` and `on_unknown` are flags, variables and config keys.
+`fail_level`, `gitignore`, `generated`, `on_unmatched`, `on_unknown`, `on_unused_ignore` and `on_missing_reason` are flags, variables and config keys.
 hakkiri resolves them in that order, and then the default.
-Only the project's config has the keys, and a package's settings file that has them is an error.
+Only the project's config has these keys and `ignore`, and a package's settings file that has them is an error.
 
 #### Walks and readers
 
 A walk is the `ignore` crate's, with git rules only.
-It skips what git ignores unless `gitignore` is false, and a file given by path is never filtered.
+It skips what git ignores unless `gitignore` is false, and it never filters a file given by path.
 
 A file has the langdex language of its path: its file name, then its extension.
 When the path gives none, hakkiri reads the interpreter on the first line, in at most the first 4096 bytes.

@@ -13,7 +13,7 @@ use hakkiri::engine::lint_accepting;
 use hakkiri::rule::{Level, Unrunnable};
 use hakkiri::{Tree, parse_ignoring};
 
-use crate::cli::CheckArgs;
+use crate::cli::{CheckArgs, Reaction};
 use crate::config::{self, Plan};
 use crate::files::{Job, Options, find};
 use crate::report::{Check, Failure, Row};
@@ -38,14 +38,24 @@ pub(crate) fn check(args: &CheckArgs) -> Check {
             return Check::stopped(&error, Level::from(level));
         }
     };
-    let fail_level = Level::from(args.fail_level.or(project.fail_level).unwrap_or_default());
+    let set = project.options;
+    let fail_level = Level::from(args.fail_level.or(set.fail_level).unwrap_or_default());
     let options = Options {
-        gitignore: args.gitignore(project.gitignore),
+        gitignore: args.gitignore(set.gitignore),
+        generated: args.generated.or(set.generated).unwrap_or_default(),
         on_unmatched: args
             .on_unmatched
-            .or(project.on_unmatched)
-            .unwrap_or_default(),
-        on_unknown: args.on_unknown.or(project.on_unknown).unwrap_or_default(),
+            .or(set.on_unmatched)
+            .unwrap_or(Reaction::Warn),
+        on_unknown: args.on_unknown.or(set.on_unknown).unwrap_or_default(),
+        on_unused_ignore: args
+            .on_unused_ignore
+            .or(set.on_unused_ignore)
+            .unwrap_or(Reaction::Warn),
+        on_missing_reason: args
+            .on_missing_reason
+            .or(set.on_missing_reason)
+            .unwrap_or(Reaction::Ignore),
         code_span_size: args.code_span_size,
     };
     let found = find(&project, &args.paths, options);
@@ -54,8 +64,8 @@ pub(crate) fn check(args: &CheckArgs) -> Check {
     }
     let (jobs, mut failures) = (found.jobs, found.failures);
     if !found.reached {
-        failures.push(Failure::root(
-            &config,
+        failures.push(Failure::in_config(
+            &project.name,
             format!(
                 "no path given lies under the project root `{}`, so nothing was linted",
                 project.root().display()
