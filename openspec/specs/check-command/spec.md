@@ -355,8 +355,9 @@ In a run that walks the whole project root, `on_unused_ignore` SHALL set what ha
 `warn`, the default, SHALL draw a warning, `error` a failure with exit 2, and `ignore` nothing.
 Each message SHALL show the pattern and its line.
 
-A pattern that decides only files that git ignores SHALL be unused, and its message SHALL say that git already ignores them.
-A run on given paths that do not contain the project root SHALL report no unused pattern.
+A pattern that decides only files git ignores SHALL be unused.
+Its message SHALL say so, unless the pattern opens with a wildcard.
+A run on paths that do not contain the project root SHALL report none.
 
 #### Scenario: A pattern that matches no file
 
@@ -377,7 +378,7 @@ A run on given paths that do not contain the project root SHALL report no unused
 
 A file SHALL NOT be linted when one of the comment lines that open it contains the marker `@generated`.
 hakkiri SHALL read at most the first 12 lines, and SHALL stop at the first content that is no comment.
-The comment SHALL be one of the file's language, and in Markdown and MDX an HTML comment and a braces comment.
+The comment SHALL be one of the file's language: an HTML comment in Markdown, and a braces comment in MDX.
 
 `--generated`, its variable or `generated: true` SHALL lint these files.
 A generated file given on the command line SHALL draw what `on_unmatched` sets.

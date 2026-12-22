@@ -237,13 +237,18 @@ fn a_pattern_for_files_git_ignores_says_so() -> TestResult {
         ignore:
           - build/**
           - gone.md
+          - node_modules/**
+          - '*.log'
     "};
     let root = repository(&suite, "behind-git", &listing(list));
+    root.file("node_modules/a.md", "This is very good.\n");
     let result = run(root.path(), &["check"], &[])?;
     assert_eq!(result.lines(), ONLY_A);
     insta::assert_snapshot!(result.err.trim(), @"
     warning .config/hakkiri.yaml: line 2: ignore: `build/**` decides no file, because git already ignores what it matches, so remove it
     warning .config/hakkiri.yaml: line 3: ignore: `gone.md` decides no file, so remove it
+    warning .config/hakkiri.yaml: line 4: ignore: `node_modules/**` decides no file, so remove it
+    warning .config/hakkiri.yaml: line 5: ignore: `*.log` decides no file, so remove it
     ");
     let read = run(
         root.path(),
@@ -271,7 +276,7 @@ const REASONS: &str = indoc! {"
       - '!docs/a.md'
 "};
 
-const REASON_FILES: [&str; 5] = ["docs/a.md", "docs/b.md", "vendor/a.txt", "a.md", "b.md"];
+const REASON_FILES: [&str; 5] = ["docs/a.md", "docs/c.md", "vendor/a.txt", "a.md", "b.md"];
 
 const REASON_MESSAGES: [&str; 2] = [
     ".config/hakkiri.yaml: line 2: ignore: the entry for `docs/*` has no `reason`",

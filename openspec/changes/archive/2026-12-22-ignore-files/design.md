@@ -79,9 +79,11 @@ So is a pattern that a later one always overrules.
 A run on given paths sees only a part of the files, so it reports none.
 
 Git's rules act before the list, so a pattern for files that git ignores decides nothing.
-When a pattern is unused, hakkiri walks the root once more without git's rules.
-A pattern that decides a file only there gets a message that git already ignores its files.
-The second walk runs only when some pattern is unused.
+For an unused pattern, hakkiri walks the path it spells out from the root, without git's rules.
+When it decides a file there, the message shows that git already ignores its files.
+
+A pattern that opens with a wildcard spells out no path, so it gets the plain message.
+A second walk of the whole root would read every build folder to improve one message.
 
 The default is `warn`.
 ESLint reports an unused disable comment [as a warning by default][eslint-rules], and [Biome reports an unused suppression][biome-suppressions].

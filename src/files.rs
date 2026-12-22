@@ -3,6 +3,7 @@
 
 mod header;
 
+use std::cell::OnceCell;
 use std::collections::{BTreeSet, HashSet};
 use std::ffi::OsStr;
 use std::io::Read;
@@ -200,17 +201,22 @@ impl Finder<'_> {
             }
         }
         let first = self.seen.insert(relative.clone());
+        if !first && !named {
+            return;
+        }
         let Some(mut plan) = self.project.plan(&relative) else {
             if named && !self.project.selects(&relative) {
                 self.not_linted(relative, &path, UNSELECTED);
             }
             return;
         };
-        let own = file_language(&relative, || head(file));
+        let read = OnceCell::new();
+        let start = || read.get_or_init(|| head(file));
+        let own = file_language(&relative, || start().clone());
         let mapped = self.project.mapped_language(&relative);
         let reader = mapped.or_else(|| own.and_then(Language::of));
         if !self.options.generated
-            && reader.is_some_and(|reader| header::is_generated(reader, &head(file)))
+            && reader.is_some_and(|reader| header::is_generated(reader, start()))
         {
             if named {
                 self.not_linted(relative, &path, GENERATED);
@@ -295,13 +301,12 @@ impl Finder<'_> {
         }
         let project = self.project;
         let patterns = project.ignore.patterns();
-        let unused: BTreeSet<usize> = (0..patterns.len())
+        let unused: Vec<usize> = (0..patterns.len())
             .filter(|place| !self.decided.contains(place))
             .collect();
-        let behind_git = self.behind_git(&unused);
         for place in unused {
             let pattern = &patterns[place];
-            let cause = if behind_git.contains(&place) {
+            let cause = if self.behind_git(place) {
                 ", because git already ignores what it matches"
             } else {
                 ""
@@ -311,33 +316,31 @@ impl Finder<'_> {
         }
     }
 
-    /// Those of the `unused` patterns that decide a file git ignores.
-    /// It takes a second walk, without git's rules.
-    fn behind_git(&self, unused: &BTreeSet<usize>) -> BTreeSet<usize> {
-        let mut found = BTreeSet::new();
-        if unused.is_empty() || !self.options.gitignore {
-            return found;
+    /// Whether the unused pattern at `place` decides a file git ignores.
+    ///
+    /// It walks the path the pattern spells out from the project root, without
+    /// git's rules, and stops at the first file the pattern decides.
+    /// A pattern that opens with a wildcard spells out none, so the answer is
+    /// no.
+    fn behind_git(&self, place: usize) -> bool {
+        let list = &self.project.ignore;
+        let spelled = spelled_path(&list.patterns()[place].text);
+        if !self.options.gitignore || spelled.as_os_str().is_empty() {
+            return false;
         }
         let root = self.project.root();
-        for entry in self.walker(root, false).flatten() {
-            if !is_file(&entry) {
-                continue;
-            }
-            let decision = entry
-                .path()
-                .strip_prefix(root)
-                .ok()
-                .and_then(|relative| self.project.ignore.decide(relative));
-            found.extend(
-                decision
-                    .map(|decision| decision.pattern)
-                    .filter(|place| unused.contains(place)),
-            );
-            if found.len() == unused.len() {
-                break;
-            }
-        }
-        found
+        let start = root.join(spelled);
+        let never_walked = start
+            .ancestors()
+            .take_while(|at| *at != root)
+            .any(|at| skips(root, &self.project.packages, at));
+        !never_walked
+            && self
+                .walker(&start, false)
+                .flatten()
+                .filter(is_file)
+                .filter_map(|entry| list.decide(entry.path().strip_prefix(root).ok()?))
+                .any(|decision| decision.pattern == place)
     }
 
     /// The entries of `directory` in name order, without what [`skips`]
@@ -390,6 +393,16 @@ impl Finder<'_> {
             }
         }
     }
+}
+
+/// The leading folders and names of the ignore pattern `text` that have no
+/// wildcard.
+fn spelled_path(text: &str) -> PathBuf {
+    text.trim_start_matches('!')
+        .trim_matches('/')
+        .split('/')
+        .take_while(|part| !part.contains(['*', '?', '[', '{', '\\']))
+        .collect()
 }
 
 /// Whether `entry` is a file, or a symlink to one.

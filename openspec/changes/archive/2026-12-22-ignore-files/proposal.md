@@ -40,7 +40,7 @@ The operator decided on 2026-12-22 that hakkiri follows them, with the key `igno
 ## Impact
 
 - Changed: `src/config.rs`, `src/cli.rs`, `src/files.rs`, `src/run.rs`, `src/report.rs`, `src/suite.rs`.
-- New: `src/config/ignore.rs`, `src/config/options.rs`, `src/files/header.rs`.
+- New: `src/config/ignored.rs`, `src/config/options.rs`, `src/files/header.rs`.
 - No new dependency: the `ignore` crate already walks the folders.
 - The config of this repository comes from the shared template, and its lint task runs a released hakkiri.
   So that file moves to `ignore` with the template release that pins the new version.
