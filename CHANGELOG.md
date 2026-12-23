@@ -1,5 +1,13 @@
 # Changelog
 
+## hakkiri [0.2.3](https://github.com/victor-software-house/hakkiri/compare/v0.2.2...v0.2.3) - 2026-12-23
+
+### Breaking
+
+- Replace `hakkiri instructions` with `hakkiri skill` and `hakkiri describe` on `ctl-core` `0.9.0-rc.9`.
+  Pack `share/skills/hakkiri/SKILL.md` in release tarballs via `packslip`, and drop `skills/hakkiri/SKILL.md`.
+  `hakkiri skill` prints a short stub, a compact guide, and topic pages ([`51dd4b2`](https://github.com/victor-software-house/hakkiri/commit/51dd4b2a9f4f649a9bfdff03625add978bba2706)).
+
 ## hakkiri [0.2.2](https://github.com/victor-software-house/hakkiri/compare/v0.2.1...v0.2.2) - 2026-12-22
 
 ### Breaking
