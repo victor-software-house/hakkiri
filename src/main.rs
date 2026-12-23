@@ -9,13 +9,12 @@ mod formats;
 mod package;
 mod report;
 mod run;
-mod skill;
 mod suite;
 mod vocabulary;
 
 use ctl_core::prelude::{App, ExitCode};
 
-use crate::cli::{Cli, Command};
+use crate::cli::{Cli, Command, skill};
 use crate::report::Output;
 
 /// musl's own allocator makes a parallel `check` about eight times slower, so

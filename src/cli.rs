@@ -1,6 +1,8 @@
 //! The command-line grammar: one struct of arguments per verb. A flag's doc
 //! comment is its `--help` text.
 
+pub(crate) mod skill;
+
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};

@@ -11,8 +11,44 @@ use std::process::Command;
 
 use regex::Regex;
 use rstest::rstest;
+use serde_json::Value;
 
 type TestResult = Result<(), Box<dyn Error>>;
+
+/// Collects every `--<long>` flag, `--<alias>`, and `env` binding from a
+/// `CommandArgument` JSON array.
+fn collect_argument_tokens(args: Option<&Value>, out: &mut BTreeSet<String>) {
+    let Some(items) = args.and_then(Value::as_array) else {
+        return;
+    };
+    for arg in items {
+        if let Some(long) = arg.get("long").and_then(Value::as_str) {
+            out.insert(format!("--{long}"));
+        }
+        if let Some(aliases) = arg.get("aliases").and_then(Value::as_array) {
+            for alias in aliases.iter().filter_map(Value::as_str) {
+                out.insert(format!("--{alias}"));
+            }
+        }
+        if let Some(env) = arg.get("env").and_then(Value::as_str) {
+            out.insert(env.to_owned());
+        }
+    }
+}
+
+/// Collects every documented flag and environment binding from `describe
+/// --json`.
+fn describe_tokens(json: &Value) -> BTreeSet<String> {
+    let mut found = BTreeSet::new();
+    collect_argument_tokens(json.get("arguments"), &mut found);
+    if let Some(commands) = json.get("commands").and_then(Value::as_array) {
+        for command in commands {
+            collect_argument_tokens(command.get("arguments"), &mut found);
+            collect_argument_tokens(command.get("inherited_arguments"), &mut found);
+        }
+    }
+    found
+}
 
 /// The standard output of `hakkiri` with `args`, with colour variables removed.
 fn output(args: &[&str]) -> Result<String, Box<dyn Error>> {
@@ -87,14 +123,12 @@ fn describe_and_live_guide_cover_flags_variables_and_exit_codes() -> TestResult 
     let required = BTreeSet::from(["--fail-level", "HAKKIRI_CONFIG"]);
     assert!(required.is_subset(&wanted), "{help}");
 
-    let describe = output(&["describe", "--json"])?;
+    let describe: Value = serde_json::from_str(&output(&["describe", "--json"])?)?;
+    let described = describe_tokens(&describe);
     let missing_in_describe: Vec<&str> = wanted
         .iter()
         .copied()
-        .filter(|name| {
-            let clean = name.trim_start_matches("--");
-            !describe.contains(clean) && !describe.contains(name)
-        })
+        .filter(|name| !described.contains(*name))
         .collect();
     assert_eq!(
         missing_in_describe,
