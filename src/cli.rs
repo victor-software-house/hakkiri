@@ -1,6 +1,8 @@
 //! The command-line grammar: one struct of arguments per verb. A flag's doc
 //! comment is its `--help` text.
 
+pub(crate) mod skill;
+
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -39,8 +41,6 @@ pub(crate) enum Command {
     Check(CheckArgs),
     /// Run the test cases of rule files and of `*.test.yml` files.
     Test(TestArgs),
-    /// Print the installed-version operator contract.
-    Instructions,
 }
 
 /// Arguments of `hakkiri test`.

@@ -6,6 +6,8 @@ extend-ignore-re = ["\\[`[0-9a-f]{7,40}`\\]"]
 
 # Word endings in the syllable rules of `src/readability.rs`.
 [default.extend-words]
+# arbitre lints the workflows.
+arbitre = "arbitre"
 ful = "ful"
 ment = "ment"
 thm = "thm"

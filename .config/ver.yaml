@@ -32,8 +32,14 @@ runners:
 #
 # A declared prepare replaces the one verctl ships, so the release:prepare
 # task adds the Rust target.
+# The committed packslip manifest: the hakkiri executable and its skill.
+packslip: { manifest: .config/packslip.toml }
+
 assets:
   prepare: [mise, run, "release:prepare", "{triple}"]
+  generated:
+    - path: share/skills/hakkiri/SKILL.md
+      run: ["{binary}", "skill", "--stub"]
   darwin-arm64: {}
   linux-x64:
     triple: x86_64-unknown-linux-musl
@@ -50,18 +56,11 @@ patterns:
     match: "mise use github:victor-software-house/hakkiri@{version}"
     whole_line: true
     occurrences: once
-  skill:
-    match: "version: {version}"
-    whole_line: true
-    occurrences: once
 
 pins:
   - file: README.md
     package: hakkiri
     patterns: [install]
-  - file: skills/hakkiri/SKILL.md
-    package: hakkiri
-    patterns: [skill]
 
 # Maintainers and Apps a changelog never credits.
 changelog:
