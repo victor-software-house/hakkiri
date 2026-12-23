@@ -14,8 +14,6 @@ pub(crate) enum Output {
     Check(Check),
     /// `hakkiri test`.
     Test(Tests),
-    /// `hakkiri instructions`.
-    Instructions(Instructions),
 }
 
 impl Present for Output {
@@ -23,7 +21,6 @@ impl Present for Output {
         match self {
             Self::Check(check) => check.present(),
             Self::Test(tests) => tests.present(),
-            Self::Instructions(instructions) => instructions.present(),
         }
     }
 
@@ -31,7 +28,6 @@ impl Present for Output {
         match self {
             Self::Check(check) => check.outcome(),
             Self::Test(tests) => tests.outcome(),
-            Self::Instructions(instructions) => instructions.outcome(),
         }
     }
 
@@ -39,20 +35,7 @@ impl Present for Output {
         match self {
             Self::Check(check) => check.exit_code(),
             Self::Test(tests) => tests.exit_code(),
-            Self::Instructions(instructions) => instructions.exit_code(),
         }
-    }
-}
-
-/// The operator contract built into the binary.
-#[derive(Debug, Serialize)]
-pub(crate) struct Instructions {
-    pub(crate) markdown: String,
-}
-
-impl Present for Instructions {
-    fn present(&self) -> Document {
-        Document::new().verbatim(self.markdown.clone())
     }
 }
 

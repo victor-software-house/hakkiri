@@ -2,7 +2,7 @@
 
 A prose linter for Markdown, MDX and source comments, built on ctl-core.
 This file is the development contract.
-The operator contract is `hakkiri instructions` (`src/instructions.md`) and `skills/hakkiri/SKILL.md`.
+The operator contract is `hakkiri skill` (`src/skill.rs`), `hakkiri describe`, and the archive-shipped `share/skills/hakkiri/SKILL.md` stub.
 
 ## Decisions
 
@@ -363,5 +363,5 @@ Where Vale differs, it also needs a case in `tests/sentence_differences.rs`.
 - The pull request's CI verifies.
   Do not build or test before a push.
 - A change that makes hakkiri differ from Vale, or removes a difference, updates [`openspec/specs/vale-differences/spec.md`](openspec/specs/vale-differences/spec.md) in the same pull request.
-- A behaviour change moves code, tests, `src/instructions.md`, `skills/hakkiri/SKILL.md`, this file and its OpenSpec change together (the ctl bundle contract).
+- A behaviour change moves code, tests, `src/skill.rs`, this file and its OpenSpec change together (the ctl bundle contract).
 - Prose in this repository follows ProseStyle: plain words, short sentences, no dashes as punctuation.

@@ -1,0 +1,10 @@
+# Packslip manifest for hakkiri: its binary and its skill stub.
+# The release workflow signs this file with each release tarball.
+bin = ["hakkiri"]
+
+# Each tarball packs this skill stub from `hakkiri skill --stub`.
+# Linking it into an agent skill folder stays up to each user.
+[[resource]]
+kind = "skill"
+name = "hakkiri"
+archive = "share/skills/hakkiri"

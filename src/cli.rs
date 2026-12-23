@@ -39,8 +39,6 @@ pub(crate) enum Command {
     Check(CheckArgs),
     /// Run the test cases of rule files and of `*.test.yml` files.
     Test(TestArgs),
-    /// Print the installed-version operator contract.
-    Instructions,
 }
 
 /// Arguments of `hakkiri test`.

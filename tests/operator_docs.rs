@@ -1,29 +1,18 @@
-//! The operator contract: `hakkiri instructions` prints `src/instructions.md`,
-//! and the instructions and the usage skill name every flag, variable and exit
-//! code of `check`.
+//! Tests for `hakkiri skill` and `hakkiri describe`.
 
 #![expect(
     clippy::panic_in_result_fn,
     reason = "A test returns Result for `?` and fails through an assertion."
 )]
 
-#[path = "common/fixture.rs"]
-mod fixture;
-
 use std::collections::BTreeSet;
 use std::error::Error;
-use std::fs;
 use std::process::Command;
 
 use regex::Regex;
 use rstest::rstest;
 
 type TestResult = Result<(), Box<dyn Error>>;
-
-/// The text of `relative`, a file of the crate.
-fn crate_file(relative: &str) -> Result<String, Box<dyn Error>> {
-    Ok(fs::read_to_string(fixture::path(relative))?)
-}
 
 /// The standard output of `hakkiri` with `args`, with colour variables removed.
 fn output(args: &[&str]) -> Result<String, Box<dyn Error>> {
@@ -38,23 +27,56 @@ fn output(args: &[&str]) -> Result<String, Box<dyn Error>> {
         command.env_remove(name);
     }
     let output = command.args(args).env("COLUMNS", "1000").output()?;
+    assert!(
+        output.status.success(),
+        "hakkiri {args:?} failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     Ok(String::from_utf8(output.stdout)?)
 }
 
 #[test]
-fn the_command_prints_the_instructions_file() -> TestResult {
-    let printed = output(&["instructions"])?;
+fn skill_stub_omits_binary_version_and_stub_version() -> TestResult {
+    let stub = output(&["skill", "--stub"])?;
+    let frontmatter: Vec<&str> = stub
+        .lines()
+        .skip(1)
+        .take_while(|line| *line != "---")
+        .collect();
+    assert_eq!(stub.lines().next(), Some("---"), "{stub}");
     assert_eq!(
-        printed.trim_end(),
-        crate_file("src/instructions.md")?.trim_end()
+        frontmatter.first().copied(),
+        Some("name: hakkiri"),
+        "{stub}"
+    );
+    assert!(
+        frontmatter
+            .iter()
+            .all(|line| !line.starts_with("version:") && !line.starts_with("stub-version:")),
+        "stub frontmatter must omit version keys: {stub}"
     );
     Ok(())
 }
 
 #[rstest]
-#[case::instructions("src/instructions.md")]
-#[case::skill("skills/hakkiri/SKILL.md")]
-fn both_documents_name_every_flag_variable_and_exit_code(#[case] file: &str) -> TestResult {
+#[case::check("check")]
+#[case::testing("testing")]
+#[case::config("config")]
+#[case::vocab("vocab")]
+#[case::scopes("scopes")]
+#[case::vale("vale")]
+#[case::troubleshooting("troubleshooting")]
+fn skill_topics_render_cleanly(#[case] slug: &str) -> TestResult {
+    let rendered = output(&["skill", slug])?;
+    assert_eq!(
+        rendered.lines().next(),
+        Some(format!("# hakkiri skill: {slug}").as_str())
+    );
+    Ok(())
+}
+
+#[test]
+fn describe_and_live_guide_cover_flags_variables_and_exit_codes() -> TestResult {
     let help = [output(&["check", "--help"])?, output(&["test", "--help"])?].join("\n");
     let names = Regex::new(r"--[a-z][a-z-]*|HAKKIRI_[A-Z_]+")?;
     let wanted: BTreeSet<&str> = names
@@ -64,25 +86,27 @@ fn both_documents_name_every_flag_variable_and_exit_code(#[case] file: &str) -> 
         .collect();
     let required = BTreeSet::from(["--fail-level", "HAKKIRI_CONFIG"]);
     assert!(required.is_subset(&wanted), "{help}");
-    let text = crate_file(file)?;
-    let missing_names: Vec<&str> = wanted
+
+    let describe = output(&["describe", "--json"])?;
+    let missing_in_describe: Vec<&str> = wanted
         .iter()
         .copied()
-        .filter(|name| !text.contains(name))
+        .filter(|name| {
+            let clean = name.trim_start_matches("--");
+            !describe.contains(clean) && !describe.contains(name)
+        })
         .collect();
-    assert_eq!(missing_names, Vec::<&str>::new(), "{file}");
+    assert_eq!(
+        missing_in_describe,
+        Vec::<&str>::new(),
+        "describe --json missing flags/env vars"
+    );
+
+    let guide = output(&["skill"])?;
     let missing_codes: Vec<&str> = ["| 0 |", "| 1 |", "| 2 |"]
         .into_iter()
-        .filter(|code| !text.contains(code))
+        .filter(|code| !guide.contains(code))
         .collect();
-    assert_eq!(missing_codes, Vec::<&str>::new(), "{file}");
-    Ok(())
-}
-
-#[test]
-fn the_skill_names_the_crate_version() -> TestResult {
-    let skill = crate_file("skills/hakkiri/SKILL.md")?;
-    let line = format!("version: {}\n", env!("CARGO_PKG_VERSION"));
-    assert!(skill.contains(&line), "the skill's version is not {line}");
+    assert_eq!(missing_codes, Vec::<&str>::new(), "hakkiri skill guide");
     Ok(())
 }
