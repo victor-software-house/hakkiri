@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use crate::formula::{Formula, Value};
+use crate::formula::{Formula, Scalar};
 use crate::readability::{Counts, quoted_words};
 use crate::rule::{Metric, Readability};
 use crate::splitter::Model;
@@ -52,14 +52,19 @@ const ELEMENTS: [&str; 10] = [
     "heading_h6",
 ];
 
+/// Whether a metric rule defines `tokens` or `raw`, which expose `occurrences`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum TokenCount {
+    Present,
+    Absent,
+}
+
 /// Whether `name` is a variable of a formula.
-/// `counted` is true when the rule has `tokens` or `raw`, which give
-/// `occurrences`.
-pub(crate) fn is_variable(name: &str, counted: bool) -> bool {
+pub(crate) fn is_variable(name: &str, counted: TokenCount) -> bool {
     COUNTS.contains(&name)
         || SCORES.contains(&name)
         || ELEMENTS.contains(&name)
-        || (counted && name == "occurrences")
+        || (counted == TokenCount::Present && name == "occurrences")
 }
 
 /// A float from a count, which stays far below 2^32.
@@ -132,7 +137,7 @@ pub(crate) fn measure(
         .condition
         .eval(&|name| found.get(name).copied())
         .ok()?;
-    (holds == Value::Bool(true)).then_some(result)
+    (holds == Scalar::Bool(true)).then_some(result)
 }
 
 /// The average of the scores of `readability` over a text with the variables
@@ -156,7 +161,7 @@ pub(crate) fn graded(readability: &Readability, base: &Variables) -> Option<f64>
 
 /// Whether `formula` is one that reads `result`; the name is a variable of a
 /// condition only.
-pub(crate) fn is_condition_variable(name: &str, counted: bool) -> bool {
+pub(crate) fn is_condition_variable(name: &str, counted: TokenCount) -> bool {
     name == "result" || name == LEFT || is_variable(name, counted)
 }
 

@@ -127,24 +127,25 @@ impl IgnoreList {
         {
             match self.matcher.matched(at, is_folder) {
                 Match::None => {}
-                Match::Ignore(glob) => return self.decided_by(glob, true),
-                Match::Whitelist(glob) => decision = self.decided_by(glob, false),
+                Match::Ignore(glob) => return self.decided_by(glob, MatchEffect::Ignore),
+                Match::Whitelist(glob) => decision = self.decided_by(glob, MatchEffect::Keep),
             }
         }
         decision
     }
 
-    fn decided_by(&self, glob: &Glob, ignored: bool) -> Option<Decision> {
-        self.places
-            .get(glob.original())
-            .map(|&pattern| Decision { pattern, ignored })
+    fn decided_by(&self, glob: &Glob, effect: MatchEffect) -> Option<Decision> {
+        self.places.get(glob.original()).map(|&pattern| Decision {
+            pattern,
+            ignored: effect == MatchEffect::Ignore,
+        })
     }
 
     /// The first ignored folder on the way to what the `!` pattern at `place`
     /// takes back, and the pattern that ignores the folder.
     /// No file in such a folder comes back.
     pub(crate) fn ignored_folder(&self, place: usize) -> Option<(&Path, &str)> {
-        let pattern = &self.patterns[place];
+        let pattern = self.patterns.get(place)?;
         if !pattern.text.starts_with('!') {
             return None;
         }
@@ -172,6 +173,13 @@ impl IgnoreList {
     pub(crate) fn reasonless(&self) -> &[Listed] {
         &self.reasonless
     }
+}
+
+/// Whether a matching ignore rule skips or re-includes the path.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum MatchEffect {
+    Ignore,
+    Keep,
 }
 
 /// Adds the pattern `text` to `builder`, or returns why it is none.

@@ -10,14 +10,14 @@ use std::ops::Range;
 
 /// Characters split off the front of a span, in the order they are tried.
 const PREFIXES: &[&str] = &[
-    "$", "(", "\"", "[", "\u{201c}", "\u{2018}", "\u{ab}", "\u{201e}", "\u{201a}", "\u{2039}",
+    "$", "(", r#"""#, "[", "\u{201c}", "\u{2018}", "\u{ab}", "\u{201e}", "\u{201a}", "\u{2039}",
     "\u{bf}", "\u{a1}", "\u{ff08}", "\u{300c}", "\u{300e}", "\u{3010}", "\u{300a}", "\u{3008}",
     "\u{3014}",
 ];
 
 /// Characters split off the end of a span, in the order they are tried.
 const SUFFIXES: &[&str] = &[
-    ",", ")", "\"", "]", "!", ";", ".", "?", ":", "'", "\u{201d}", "\u{2019}", "\u{bb}",
+    ",", ")", r#"""#, "]", "!", ";", ".", "?", ":", "'", "\u{201d}", "\u{2019}", "\u{bb}",
     "\u{201c}", "\u{2018}", "\u{203a}", "\u{2026}", "\u{3002}", "\u{ff0c}", "\u{3001}", "\u{ff01}",
     "\u{ff1f}", "\u{ff1a}", "\u{ff1b}", "\u{ff09}", "\u{300d}", "\u{300f}", "\u{3011}", "\u{300b}",
     "\u{3009}", "\u{3015}",

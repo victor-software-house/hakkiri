@@ -1,0 +1,793 @@
+---
+source: tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+{
+  "name": "hakkiri",
+  "version": "<VERSION>",
+  "about": "A prose linter for Markdown, MDX and source comments",
+  "arguments": [
+    {
+      "id": "format",
+      "long": "format",
+      "value_names": [
+        "FORMAT"
+      ],
+      "help": "Output representation",
+      "env": "HAKKIRI_FORMAT",
+      "possible_values": [
+        "pretty",
+        "json",
+        "tsv",
+        "csv",
+        "markdown"
+      ],
+      "requirement": "optional",
+      "scope": "global",
+      "hidden": false,
+      "takes_values": true
+    },
+    {
+      "id": "quiet",
+      "short": "q",
+      "long": "quiet",
+      "value_names": [
+        "QUIET"
+      ],
+      "help": "Suppress successful pretty output",
+      "env": "HAKKIRI_QUIET",
+      "default_values": [
+        "false"
+      ],
+      "requirement": "optional",
+      "scope": "global",
+      "hidden": false,
+      "takes_values": false
+    },
+    {
+      "id": "stream",
+      "long": "stream",
+      "value_names": [
+        "STREAM"
+      ],
+      "help": "Write each record when the command produces it",
+      "env": "HAKKIRI_STREAM",
+      "default_values": [
+        "false"
+      ],
+      "requirement": "optional",
+      "scope": "global",
+      "hidden": false,
+      "takes_values": false
+    },
+    {
+      "id": "json",
+      "long": "json",
+      "help": "Shorthand for `--format json`",
+      "env": "HAKKIRI_JSON",
+      "default_values": [
+        "false"
+      ],
+      "requirement": "optional",
+      "scope": "global",
+      "hidden": false,
+      "takes_values": false
+    },
+    {
+      "id": "color",
+      "long": "color",
+      "value_names": [
+        "COLOR"
+      ],
+      "help": "Pretty-output colour policy. JSON never contains ANSI",
+      "env": "HAKKIRI_COLOR",
+      "default_values": [
+        "auto"
+      ],
+      "possible_values": [
+        "auto",
+        "always",
+        "never"
+      ],
+      "requirement": "optional",
+      "scope": "global",
+      "hidden": false,
+      "takes_values": true
+    },
+    {
+      "id": "no_color",
+      "long": "no-color",
+      "value_names": [
+        "NO_COLOR"
+      ],
+      "help": "Force colourless pretty output. Wins over `--color`",
+      "default_values": [
+        "false"
+      ],
+      "requirement": "optional",
+      "scope": "global",
+      "hidden": false,
+      "takes_values": false
+    }
+  ],
+  "commands": [
+    {
+      "path": [
+        "check"
+      ],
+      "about": "Lint files and directories under the project config",
+      "hidden": false,
+      "aliases": [],
+      "arguments": [
+        {
+          "id": "paths",
+          "index": 1,
+          "value_names": [
+            "PATHS"
+          ],
+          "help": "Files and directories to lint. Defaults to the current directory",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "The project config. Searches upward for `.config/hakkiri.yaml` or `.config/hakkiri.yml` to the repository boundary",
+          "env": "HAKKIRI_CONFIG",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "cache_dir",
+          "long": "cache-dir",
+          "value_names": [
+            "CACHE_DIR"
+          ],
+          "help": "The folder that keeps fetched packages. Defaults to the per-user cache folder `hakkiri`",
+          "env": "HAKKIRI_CACHE_DIR",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "fail_level",
+          "long": "fail-level",
+          "value_names": [
+            "FAIL_LEVEL"
+          ],
+          "help": "The lowest level of an alert that makes the run exit 1. Defaults to the config's `fail_level`, then to `error`",
+          "env": "HAKKIRI_FAIL_LEVEL",
+          "possible_values": [
+            "suggestion",
+            "warning",
+            "error"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "gitignore",
+          "long": "gitignore",
+          "value_names": [
+            "BOOL"
+          ],
+          "help": "Whether a walk skips what git ignores: `--gitignore=false` reads it. Defaults to the config's `gitignore`, then to `true`",
+          "env": "HAKKIRI_GITIGNORE",
+          "possible_values": [
+            "true",
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_gitignore",
+          "long": "no-gitignore",
+          "value_names": [
+            "NO_GITIGNORE"
+          ],
+          "help": "Read the files git ignores: the same as `--gitignore=false`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "generated",
+          "long": "generated",
+          "value_names": [
+            "BOOL"
+          ],
+          "help": "Lint the files whose header comment has the marker `@generated`. Defaults to the config's `generated`, then to `false`",
+          "env": "HAKKIRI_GENERATED",
+          "possible_values": [
+            "true",
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "on_unmatched",
+          "long": "on-unmatched",
+          "value_names": [
+            "ON_UNMATCHED"
+          ],
+          "help": "What to do with a file given on the command line that is not linted. No glob selects it, `ignore` matches it, or it is generated. Defaults to the config's `on_unmatched`, then to `warn`",
+          "env": "HAKKIRI_ON_UNMATCHED",
+          "possible_values": [
+            "warn",
+            "error",
+            "ignore"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "on_unused_ignore",
+          "long": "on-unused-ignore",
+          "value_names": [
+            "ON_UNUSED_IGNORE"
+          ],
+          "help": "What to do with a pattern of `ignore` that decides no file, in a run that walks the whole project. Defaults to the config's `on_unused_ignore`, then to `warn`",
+          "env": "HAKKIRI_ON_UNUSED_IGNORE",
+          "possible_values": [
+            "warn",
+            "error",
+            "ignore"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "on_missing_reason",
+          "long": "on-missing-reason",
+          "value_names": [
+            "ON_MISSING_REASON"
+          ],
+          "help": "What to do with an entry of `ignore` that has no `reason`. Defaults to the config's `on_missing_reason`, then to `ignore`",
+          "env": "HAKKIRI_ON_MISSING_REASON",
+          "possible_values": [
+            "warn",
+            "error",
+            "ignore"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "on_unknown",
+          "long": "on-unknown",
+          "value_names": [
+            "ON_UNKNOWN"
+          ],
+          "help": "What to do with a selected file that no reader reads: read it as plain text, or warn, fail or print nothing. Defaults to the config's `on_unknown`, then to `text`",
+          "env": "HAKKIRI_ON_UNKNOWN",
+          "possible_values": [
+            "text",
+            "warn",
+            "error",
+            "ignore"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "code_span_size",
+          "long": "code-span-size",
+          "value_names": [
+            "WORDS"
+          ],
+          "help": "How many words a code span counts as in a word count, and in the metrics built on words. 0 counts it as Vale does. Defaults to the `code_span_size` of the file's glob, then of the config, then to 1",
+          "env": "HAKKIRI_CODE_SPAN_SIZE",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "HAKKIRI_FORMAT",
+          "possible_values": [
+            "pretty",
+            "json",
+            "tsv",
+            "csv",
+            "markdown"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "HAKKIRI_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "HAKKIRI_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "HAKKIRI_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "color",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "HAKKIRI_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "cache-dir": {
+            "description": "The folder that keeps fetched packages. Defaults to the per-user cache folder `hakkiri`",
+            "type": "string",
+            "x-ctl-flag": "--cache-dir"
+          },
+          "code-span-size": {
+            "description": "How many words a code span counts as in a word count, and in the metrics built on words. 0 counts it as Vale does. Defaults to the `code_span_size` of the file's glob, then of the config, then to 1",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer",
+            "x-ctl-flag": "--code-span-size"
+          },
+          "config": {
+            "description": "The project config. Searches upward for `.config/hakkiri.yaml` or `.config/hakkiri.yml` to the repository boundary",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "fail-level": {
+            "description": "The lowest level of an alert that makes the run exit 1. Defaults to the config's `fail_level`, then to `error`",
+            "enum": [
+              "suggestion",
+              "warning",
+              "error"
+            ],
+            "type": "string",
+            "x-ctl-flag": "--fail-level"
+          },
+          "generated": {
+            "description": "Lint the files whose header comment has the marker `@generated`. Defaults to the config's `generated`, then to `false`",
+            "type": "boolean",
+            "x-ctl-flag": "--generated"
+          },
+          "gitignore": {
+            "description": "Whether a walk skips what git ignores: `--gitignore=false` reads it. Defaults to the config's `gitignore`, then to `true`",
+            "type": "boolean",
+            "x-ctl-flag": "--gitignore"
+          },
+          "no-gitignore": {
+            "default": false,
+            "description": "Read the files git ignores: the same as `--gitignore=false`",
+            "type": "boolean",
+            "x-ctl-flag": "--no-gitignore"
+          },
+          "on-missing-reason": {
+            "description": "What to do with an entry of `ignore` that has no `reason`. Defaults to the config's `on_missing_reason`, then to `ignore`",
+            "enum": [
+              "warn",
+              "error",
+              "ignore"
+            ],
+            "type": "string",
+            "x-ctl-flag": "--on-missing-reason"
+          },
+          "on-unknown": {
+            "description": "What to do with a selected file that no reader reads: read it as plain text, or warn, fail or print nothing. Defaults to the config's `on_unknown`, then to `text`",
+            "enum": [
+              "text",
+              "warn",
+              "error",
+              "ignore"
+            ],
+            "type": "string",
+            "x-ctl-flag": "--on-unknown"
+          },
+          "on-unmatched": {
+            "description": "What to do with a file given on the command line that is not linted. No glob selects it, `ignore` matches it, or it is generated. Defaults to the config's `on_unmatched`, then to `warn`",
+            "enum": [
+              "warn",
+              "error",
+              "ignore"
+            ],
+            "type": "string",
+            "x-ctl-flag": "--on-unmatched"
+          },
+          "on-unused-ignore": {
+            "description": "What to do with a pattern of `ignore` that decides no file, in a run that walks the whole project. Defaults to the config's `on_unused_ignore`, then to `warn`",
+            "enum": [
+              "warn",
+              "error",
+              "ignore"
+            ],
+            "type": "string",
+            "x-ctl-flag": "--on-unused-ignore"
+          },
+          "paths": {
+            "description": "Files and directories to lint. Defaults to the current directory",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-positional": 0
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          }
+        },
+        "required": [],
+        "type": "object",
+        "x-ctl-conflicts": [
+          [
+            "gitignore",
+            "no-gitignore"
+          ]
+        ]
+      },
+      "hints": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": false
+      },
+      "errors": [
+        {
+          "kind": "alerts",
+          "exit_code": 1,
+          "description": "Reported alert reached --fail-level, or a rule test failed / was uncovered"
+        },
+        {
+          "kind": "config_or_usage",
+          "exit_code": 2,
+          "description": "Config or rule error, unreadable file, path outside project root, or invalid CLI arguments"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "check",
+      "as_resource": false
+    },
+    {
+      "path": [
+        "test"
+      ],
+      "about": "Run the test cases of rule files and of `*.test.yml` files",
+      "hidden": false,
+      "aliases": [],
+      "arguments": [
+        {
+          "id": "paths",
+          "index": 1,
+          "value_names": [
+            "PATHS"
+          ],
+          "help": "Rule files, test files and directories that contain them. Defaults to the current directory",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "config",
+          "long": "config",
+          "value_names": [
+            "CONFIG"
+          ],
+          "help": "The project config, read only by a case that runs through it. Searches upward for `.config/hakkiri.yaml` or `.config/hakkiri.yml` to the repository boundary",
+          "env": "HAKKIRI_CONFIG",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "cache_dir",
+          "long": "cache-dir",
+          "value_names": [
+            "CACHE_DIR"
+          ],
+          "help": "The folder that keeps fetched packages, read only by a case that runs through a config that pins a package by `url`. Defaults to the per-user cache folder `hakkiri`",
+          "env": "HAKKIRI_CACHE_DIR",
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "coverage",
+          "long": "coverage",
+          "value_names": [
+            "COVERAGE"
+          ],
+          "help": "Fail when a rule under the paths flags nothing in any case",
+          "env": "HAKKIRI_COVERAGE",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "local",
+          "hidden": false,
+          "takes_values": false
+        }
+      ],
+      "inherited_arguments": [
+        {
+          "id": "format",
+          "long": "format",
+          "value_names": [
+            "FORMAT"
+          ],
+          "help": "Output representation",
+          "env": "HAKKIRI_FORMAT",
+          "possible_values": [
+            "pretty",
+            "json",
+            "tsv",
+            "csv",
+            "markdown"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "quiet",
+          "short": "q",
+          "long": "quiet",
+          "value_names": [
+            "QUIET"
+          ],
+          "help": "Suppress successful pretty output",
+          "env": "HAKKIRI_QUIET",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "stream",
+          "long": "stream",
+          "value_names": [
+            "STREAM"
+          ],
+          "help": "Write each record when the command produces it",
+          "env": "HAKKIRI_STREAM",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "help": "Shorthand for `--format json`",
+          "env": "HAKKIRI_JSON",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        },
+        {
+          "id": "color",
+          "long": "color",
+          "value_names": [
+            "COLOR"
+          ],
+          "help": "Pretty-output colour policy. JSON never contains ANSI",
+          "env": "HAKKIRI_COLOR",
+          "default_values": [
+            "auto"
+          ],
+          "possible_values": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": true
+        },
+        {
+          "id": "no_color",
+          "long": "no-color",
+          "value_names": [
+            "NO_COLOR"
+          ],
+          "help": "Force colourless pretty output. Wins over `--color`",
+          "default_values": [
+            "false"
+          ],
+          "requirement": "optional",
+          "scope": "global",
+          "hidden": false,
+          "takes_values": false
+        }
+      ],
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "cache-dir": {
+            "description": "The folder that keeps fetched packages, read only by a case that runs through a config that pins a package by `url`. Defaults to the per-user cache folder `hakkiri`",
+            "type": "string",
+            "x-ctl-flag": "--cache-dir"
+          },
+          "config": {
+            "description": "The project config, read only by a case that runs through it. Searches upward for `.config/hakkiri.yaml` or `.config/hakkiri.yml` to the repository boundary",
+            "type": "string",
+            "x-ctl-flag": "--config"
+          },
+          "coverage": {
+            "default": false,
+            "description": "Fail when a rule under the paths flags nothing in any case",
+            "type": "boolean",
+            "x-ctl-flag": "--coverage"
+          },
+          "paths": {
+            "description": "Rule files, test files and directories that contain them. Defaults to the current directory",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "x-ctl-positional": 0
+          },
+          "quiet": {
+            "default": false,
+            "description": "Suppress successful pretty output",
+            "type": "boolean",
+            "x-ctl-flag": "--quiet"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "hints": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": false
+      },
+      "errors": [
+        {
+          "kind": "alerts",
+          "exit_code": 1,
+          "description": "Reported alert reached --fail-level, or a rule test failed / was uncovered"
+        },
+        {
+          "kind": "config_or_usage",
+          "exit_code": 2,
+          "description": "Config or rule error, unreadable file, path outside project root, or invalid CLI arguments"
+        }
+      ],
+      "examples": [],
+      "expose": {
+        "cli": true,
+        "usage_spec": true,
+        "describe": true,
+        "skill": true,
+        "mcp": true
+      },
+      "mcp_name": "test",
+      "as_resource": false
+    }
+  ]
+}

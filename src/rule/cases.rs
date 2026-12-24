@@ -8,7 +8,7 @@
 use std::collections::HashSet;
 
 use ctl_core::input::Input;
-use garde::Validate;
+use garde::{Error, Validate};
 use serde::Deserialize;
 
 use super::field::{Text, Texts, valid};
@@ -52,8 +52,8 @@ pub(super) struct CaseFields {
 )]
 fn named(value: &Text, ctx: &()) -> garde::Result {
     valid(value, ctx)?;
-    if value.value().trim().is_empty() {
-        Err(garde::Error::new("every case needs a name"))
+    if value.as_str().trim().is_empty() {
+        Err(Error::new("every case needs a name"))
     } else {
         Ok(())
     }
@@ -73,13 +73,15 @@ fn wanted(value: &Option<Text>, ctx: &()) -> garde::Result {
     reason = "garde calls a custom rule with a reference to its context."
 )]
 fn asserts(case: &CaseFields, _: &()) -> garde::Result {
-    if case.want.is_some() || !case.contains.values().is_empty() || !case.absent.values().is_empty()
+    if case.want.is_some()
+        || !case.contains.as_slice().is_empty()
+        || !case.absent.as_slice().is_empty()
     {
         Ok(())
     } else {
-        Err(garde::Error::new(format!(
+        Err(Error::new(format!(
             "the case `{}` needs one of `want`, `contains` or `absent`, or it passes whatever the rule does",
-            case.name.value()
+            case.name.as_str()
         )))
     }
 }
@@ -93,10 +95,10 @@ pub(super) fn unique(cases: &[CaseFields], _: &()) -> garde::Result {
     let mut seen = HashSet::new();
     cases
         .iter()
-        .map(|case| case.name.value())
+        .map(|case| case.name.as_str())
         .find(|name| !seen.insert(*name))
         .map_or(Ok(()), |name| {
-            Err(garde::Error::new(format!(
+            Err(Error::new(format!(
                 "the name `{name}` is used by two cases: give each case its own name"
             )))
         })
@@ -131,18 +133,18 @@ pub struct TestCase {
 
 impl From<&CaseFields> for TestCase {
     fn from(fields: &CaseFields) -> Self {
-        let format = fields.format.value().trim_start_matches('.');
+        let format = fields.format.as_str().trim_start_matches('.');
         Self {
-            name: fields.name.value().to_owned(),
-            about: fields.about.value().to_owned(),
-            input: fields.input.value().to_owned(),
+            name: fields.name.as_str().to_owned(),
+            about: fields.about.as_str().to_owned(),
+            input: fields.input.as_str().to_owned(),
             format: if format.is_empty() { "md" } else { format }.to_owned(),
-            rule: Some(fields.rule.value())
+            rule: Some(fields.rule.as_str())
                 .filter(|rule| !rule.is_empty())
                 .map(str::to_owned),
-            want: fields.want.as_ref().map(|want| want.value().to_owned()),
-            contains: fields.contains.values().to_vec(),
-            absent: fields.absent.values().to_vec(),
+            want: fields.want.as_ref().map(|want| want.as_str().to_owned()),
+            contains: fields.contains.as_slice().to_vec(),
+            absent: fields.absent.as_slice().to_vec(),
         }
     }
 }

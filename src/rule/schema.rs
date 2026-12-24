@@ -4,11 +4,12 @@
 //! Validation then rejects a field of the wrong kind, a `level` Vale does not
 //! define, and the Vale features hakkiri does not run.
 
-use garde::Validate;
+use garde::{Error, Validate};
 use serde::Deserialize;
 
 use super::cases::{CaseFields, unique};
 use super::field::{Count, Flag, Number, Pairs, Text, Texts, valid};
+use super::inherit::is_rule_ref;
 
 /// The check types of Vale 3.26.0 that hakkiri runs.
 pub(super) const RUNNABLE: [&str; 11] = [
@@ -52,13 +53,13 @@ pub(super) struct ScopeProbe {
 )]
 fn extends_ok(value: &Text, ctx: &()) -> garde::Result {
     valid(value, ctx)?;
-    let name = value.value();
+    let name = value.as_str();
     // A rule name is an inheritance, read before the rule is. A `script` is
     // valid Vale that hakkiri cannot run, which the loader reports apart.
-    if RUNNABLE.contains(&name) || name == "script" || super::inherit::is_rule_ref(name) {
+    if RUNNABLE.contains(&name) || name == "script" || is_rule_ref(name) {
         Ok(())
     } else {
-        Err(garde::Error::new(format!(
+        Err(Error::new(format!(
             "`{name}` is not a check type: use one of {}",
             RUNNABLE.join(", ")
         )))
@@ -71,11 +72,11 @@ fn extends_ok(value: &Text, ctx: &()) -> garde::Result {
 )]
 fn level_ok(value: &Text, ctx: &()) -> garde::Result {
     valid(value, ctx)?;
-    let name = value.value();
+    let name = value.as_str();
     if name.is_empty() || LEVELS.contains(&name) {
         Ok(())
     } else {
-        Err(garde::Error::new(format!(
+        Err(Error::new(format!(
             "`{name}` is not a level: use one of {}",
             LEVELS.join(", ")
         )))
@@ -85,8 +86,11 @@ fn level_ok(value: &Text, ctx: &()) -> garde::Result {
 /// Whether `tokens` and `raw` contain a pattern to match: a pattern of nothing
 /// matches at every position.
 fn has_pattern(tokens: &Texts, raw: &Texts) -> bool {
-    raw.values().iter().any(|part| !part.is_empty())
-        || tokens.values().iter().any(|token| !token.trim().is_empty())
+    raw.as_slice().iter().any(|part| !part.is_empty())
+        || tokens
+            .as_slice()
+            .iter()
+            .any(|token| !token.trim().is_empty())
 }
 
 const NO_PATTERN: &str = "`tokens` and `raw` have nothing to match, so the pattern would \
@@ -100,7 +104,7 @@ fn existence_ok(fields: &ExistenceFields, _: &()) -> garde::Result {
     if has_pattern(&fields.tokens, &fields.raw) {
         Ok(())
     } else {
-        Err(garde::Error::new(NO_PATTERN))
+        Err(Error::new(NO_PATTERN))
     }
 }
 
@@ -112,11 +116,11 @@ fn existence_ok(fields: &ExistenceFields, _: &()) -> garde::Result {
     reason = "garde calls a custom rule with a reference to its context."
 )]
 fn metric_ok(fields: &MetricFields, _: &()) -> garde::Result {
-    let listed = !fields.tokens.values().is_empty() || !fields.raw.values().is_empty();
+    let listed = !fields.tokens.as_slice().is_empty() || !fields.raw.as_slice().is_empty();
     if !listed || has_pattern(&fields.tokens, &fields.raw) {
         Ok(())
     } else {
-        Err(garde::Error::new(NO_PATTERN))
+        Err(Error::new(NO_PATTERN))
     }
 }
 
@@ -127,7 +131,7 @@ fn metric_ok(fields: &MetricFields, _: &()) -> garde::Result {
 fn consistency_ok(fields: &ConsistencyFields, _: &()) -> garde::Result {
     let entries = fields.either.entries();
     if entries.is_empty() {
-        return Err(garde::Error::new(
+        return Err(Error::new(
             "`either` has no pair: list at least one `form: other form`",
         ));
     }
@@ -135,7 +139,7 @@ fn consistency_ok(fields: &ConsistencyFields, _: &()) -> garde::Result {
         .iter()
         .any(|(first, second)| first.trim().is_empty() || second.trim().is_empty())
     {
-        return Err(garde::Error::new(
+        return Err(Error::new(
             "`either` has a form with no text, which would match at every position",
         ));
     }
@@ -144,7 +148,10 @@ fn consistency_ok(fields: &ConsistencyFields, _: &()) -> garde::Result {
 
 /// Whether `tokens` contains a pattern to match.
 fn has_tokens(tokens: &Texts) -> bool {
-    tokens.values().iter().any(|token| !token.trim().is_empty())
+    tokens
+        .as_slice()
+        .iter()
+        .any(|token| !token.trim().is_empty())
 }
 
 #[expect(
@@ -155,7 +162,7 @@ fn repetition_ok(fields: &RepetitionFields, _: &()) -> garde::Result {
     if has_tokens(&fields.tokens) {
         Ok(())
     } else {
-        Err(garde::Error::new(
+        Err(Error::new(
             "`tokens` has nothing to match, so the pattern would match at every position: \
              list a token",
         ))

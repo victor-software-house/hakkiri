@@ -9,10 +9,17 @@ use super::{Controls, Setting, cut, outside, setting};
 use crate::rule::Level;
 use crate::tree::{Comment, Node, Scope};
 
-fn key(name: &str, disabled: bool) -> Setting {
+fn key_off(name: &str) -> Setting {
     Setting::Key {
         key: name.to_owned(),
-        disabled,
+        disabled: true,
+    }
+}
+
+fn key_on(name: &str) -> Setting {
+    Setting::Key {
+        key: name.to_owned(),
+        disabled: false,
     }
 }
 
@@ -26,27 +33,18 @@ fn vale_turns_every_rule_off_and_on() {
 
 #[test]
 fn vale_turns_a_rule_or_a_style_off_and_on() {
-    assert_eq!(
-        setting("vale Team.Words = NO"),
-        Some(key("Team.Words", true))
-    );
-    assert_eq!(
-        setting("vale Team.Words = YES"),
-        Some(key("Team.Words", false))
-    );
+    assert_eq!(setting("vale Team.Words = NO"), Some(key_off("Team.Words")));
+    assert_eq!(setting("vale Team.Words = YES"), Some(key_on("Team.Words")));
     assert_eq!(
         setting("vale Team.Really = off"),
-        Some(key("Team.Really", true))
+        Some(key_off("Team.Really"))
     );
     assert_eq!(
         setting("vale Team.Really = on"),
-        Some(key("Team.Really", false))
+        Some(key_on("Team.Really"))
     );
-    assert_eq!(setting("vale Team = NO"), Some(key("Team", true)));
-    assert_eq!(
-        setting("vale team.words = NO"),
-        Some(key("team.words", true))
-    );
+    assert_eq!(setting("vale Team = NO"), Some(key_off("Team")));
+    assert_eq!(setting("vale team.words = NO"), Some(key_off("team.words")));
 }
 
 #[test]
@@ -102,13 +100,13 @@ fn hakkiri_writes_the_words_of_the_config() {
     );
     assert_eq!(
         setting("hakkiri Team.Words: off"),
-        Some(key("Team.Words", true))
+        Some(key_off("Team.Words"))
     );
     assert_eq!(
         setting("hakkiri Team.Words: on"),
-        Some(key("Team.Words", false))
+        Some(key_on("Team.Words"))
     );
-    assert_eq!(setting("hakkiri Team: off"), Some(key("Team", true)));
+    assert_eq!(setting("hakkiri Team: off"), Some(key_off("Team")));
     assert_eq!(
         setting("hakkiri Team.Words: suggestion"),
         Some(Setting::Level {
@@ -210,10 +208,10 @@ fn the_styles_comment_turns_off_the_styles_it_leaves_out() {
 
 #[test]
 fn the_matches_comment_gates_one_match() {
-    let source = indoc! {"
-        <!-- vale Team.Words[\"very\"] = NO -->
+    let source = indoc! {r#"
+        <!-- vale Team.Words["very"] = NO -->
         x
-    "};
+    "#};
     let controls = Controls::new(&comments(source), source, &[]);
     let x = source.find('x').expect("x is there");
     assert!(controls.hides("Team.Words", "very", (2, 1), x));
@@ -270,6 +268,9 @@ fn cut_drops_the_text_between_off_and_on_and_the_nodes_it_empties() {
         Node::new(Scope::Paragraph, d..d + 3, Vec::new()),
     ];
     cut(&mut nodes, &comments(source), source.len());
-    let spans: Vec<_> = nodes.iter().map(|node| node.span.clone()).collect();
-    assert_eq!(spans, [0..3, d..d + 3]);
+    let [first, second] = nodes.as_slice() else {
+        panic!("expected 2 nodes, got {}", nodes.len());
+    };
+    assert_eq!(first.span, 0..3);
+    assert_eq!(second.span, d..d + 3);
 }

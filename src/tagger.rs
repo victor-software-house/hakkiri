@@ -38,6 +38,7 @@ use std::sync::LazyLock;
 pub use model::FormatError;
 use model::Model;
 use regex::Regex;
+use tokens::tokens;
 
 use crate::assets::TAGGER_MODEL;
 
@@ -138,7 +139,7 @@ impl Tagger {
         sentence: &'a str,
         is_code: impl Fn(&Range<usize>) -> bool,
     ) -> Vec<Tagged<'a>> {
-        let ranges = tokens::with_link_brackets(sentence, &tokens::tokens(sentence), &is_code);
+        let ranges = tokens::with_link_brackets(sentence, &tokens(sentence), &is_code);
         let code: Vec<bool> = ranges.iter().map(&is_code).collect();
         let words: Vec<&str> =
             ranges
@@ -174,7 +175,7 @@ impl Tagger {
         sentence: &'a str,
         tag_words: fn(&'a Self, &[&'a str]) -> Vec<&'a str>,
     ) -> Vec<Tagged<'a>> {
-        let ranges = tokens::tokens(sentence);
+        let ranges = tokens(sentence);
         let words: Vec<&str> = ranges
             .iter()
             .map(|range| sentence.get(range.clone()).unwrap_or_default())

@@ -107,12 +107,21 @@ fn numeric(text: &[u8]) -> Option<Reference> {
     Some(Reference::of(read, at))
 }
 
+/// Where an HTML character reference appears.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Context {
+    /// Body text, where legacy names without `;` are also read.
+    Text,
+    /// An attribute value, where a name without `;` before `=` is left alone
+    /// and legacy names are read only whole.
+    Attribute,
+}
+
 /// The reference at the start of `text`, which starts with `&`.
 ///
-/// `attribute` is true for the value of an attribute.
-/// There, a name with no `;` that `=` follows is not a reference.
-/// A legacy name is read only whole.
-fn reference(text: &str, attribute: bool) -> Option<Reference> {
+/// In [`Context::Attribute`], a name with no `;` that `=` follows is not a
+/// reference, and a legacy name is read only whole.
+fn reference(text: &str, context: Context) -> Option<Reference> {
     let bytes = text.as_bytes();
     if bytes.get(1) == Some(&b'#') {
         return numeric(bytes);
@@ -129,7 +138,7 @@ fn reference(text: &str, attribute: bool) -> Option<Reference> {
         break;
     }
     let name = text.get(1..end).filter(|name| !name.is_empty())?;
-    if attribute && !name.ends_with(';') && bytes.get(end) == Some(&b'=') {
+    if context == Context::Attribute && !name.ends_with(';') && bytes.get(end) == Some(&b'=') {
         return None;
     }
     if let Some(found) = named(name) {
@@ -139,7 +148,7 @@ fn reference(text: &str, attribute: bool) -> Option<Reference> {
             length: end,
         });
     }
-    if attribute {
+    if context == Context::Attribute {
         return None;
     }
     let longest = (name.len() - 1).min(LONGEST_WITHOUT_SEMICOLON);
@@ -150,15 +159,12 @@ fn reference(text: &str, attribute: bool) -> Option<Reference> {
 }
 
 /// Each reference in `text`, as the bytes it takes and what it reads as.
-pub(crate) fn references(text: &str, attribute: bool) -> Vec<(Range<usize>, String)> {
+pub(crate) fn references(text: &str, context: Context) -> Vec<(Range<usize>, String)> {
     let mut found = Vec::new();
     let mut at = 0;
     while let Some(offset) = text.get(at..).and_then(|rest| rest.find('&')) {
         let start = at + offset;
-        let Some(reference) = text
-            .get(start..)
-            .and_then(|rest| reference(rest, attribute))
-        else {
+        let Some(reference) = text.get(start..).and_then(|rest| reference(rest, context)) else {
             at = start + 1;
             continue;
         };
@@ -172,8 +178,8 @@ pub(crate) fn references(text: &str, attribute: bool) -> Vec<(Range<usize>, Stri
 }
 
 /// `text` with each reference read.
-pub(crate) fn unescape(text: &str, attribute: bool) -> Cow<'_, str> {
-    let found = references(text, attribute);
+pub(crate) fn unescape(text: &str, context: Context) -> Cow<'_, str> {
+    let found = references(text, context);
     if found.is_empty() {
         return Cow::Borrowed(text);
     }

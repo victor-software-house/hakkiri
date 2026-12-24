@@ -321,6 +321,7 @@ impl Reading<'_> {
             self.problem(at, "an entry needs a term".to_owned());
             return None;
         }
+        let letter_case = if entry.ignorecase { LetterCase::Ignore } else { LetterCase::Exact };
         let mut patterns = if entry.regex && !entry.flags.is_empty() {
             self.problem(at, format!("`{term}` cannot have both `regex` and `flags`"));
             return None;
@@ -331,7 +332,7 @@ impl Reading<'_> {
             }
             vec![term.to_owned()]
         } else if entry.flags.is_empty() {
-            vec![literal(term, entry.ignorecase)]
+            vec![literal(term, letter_case)]
         } else {
             // A problem with the affix file was reported when it was read.
             let words = match expander?.expand(term, &entry.flags) {
@@ -343,7 +344,7 @@ impl Reading<'_> {
             };
             words
                 .iter()
-                .map(|word| literal(word, entry.ignorecase))
+                .map(|word| literal(word, letter_case))
                 .collect()
         };
         if entry.ignorecase {
@@ -445,16 +446,25 @@ fn is_file_name(name: &str) -> bool {
     )
 }
 
+/// Whether a literal YAML vocabulary term is matched with or without case.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum LetterCase {
+    Exact,
+    Ignore,
+}
+
 /// The pattern that matches `term` as written.
 /// A term whose only special character is a period stays as it is.
 /// A text list reads it as plain text with a literal period, as Vale does.
-/// With `ignorecase` the pattern starts with `(?i)`.
+/// Under [`LetterCase::Ignore`] the pattern starts with `(?i)`.
 /// That makes a text list read it as a regular expression, so the period is
 /// quoted as well.
-fn literal(term: &str, ignorecase: bool) -> String {
+fn literal(term: &str, letter_case: LetterCase) -> String {
     const SPECIAL: &str = "\\.+*?()|[]{}^$";
     let bare = term.replace('.', "");
-    if !ignorecase && bare.chars().all(|character| !SPECIAL.contains(character)) {
+    if letter_case == LetterCase::Exact
+        && bare.chars().all(|character| !SPECIAL.contains(character))
+    {
         return term.to_owned();
     }
     let mut quoted = String::with_capacity(term.len() * 2);

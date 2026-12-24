@@ -10,12 +10,13 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::hash::{BuildHasher as _, Hasher as _, RandomState};
-use std::io::{self, Cursor, Read};
+use std::io::{self, Cursor, Error as IoError, ErrorKind, Read};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use std::{env, process};
 
 use sha2::{Digest, Sha256};
+use ureq::{Agent, Error as UreqError};
 use zip::ZipArchive;
 
 /// The largest download allowed, 32 MiB.
@@ -100,13 +101,13 @@ fn absolute_variable(name: &str) -> Option<PathBuf> {
 /// [`BEFORE_BODY_TIMEOUT`] or [`BODY_TIMEOUT`], or exceeds
 /// [`MAX_DOWNLOAD`] bytes.
 fn download(url: &str) -> Result<Vec<u8>, String> {
-    let config = ureq::Agent::config_builder()
+    let config = Agent::config_builder()
         .timeout_resolve(Some(BEFORE_BODY_TIMEOUT))
         .timeout_connect(Some(BEFORE_BODY_TIMEOUT))
         .timeout_recv_response(Some(BEFORE_BODY_TIMEOUT))
         .timeout_recv_body(Some(BODY_TIMEOUT))
         .build();
-    let agent = ureq::Agent::new_with_config(config);
+    let agent = Agent::new_with_config(config);
     let mut response = agent
         .get(url)
         .call()
@@ -120,13 +121,17 @@ fn download(url: &str) -> Result<Vec<u8>, String> {
 }
 
 /// The fault of a failed request.
-fn fetch_fault(url: &str, error: &ureq::Error) -> String {
-    if let ureq::Error::StatusCode(code) = error {
-        format!("could not fetch `{url}`: the server answered {code}")
-    } else if let ureq::Error::BodyExceedsLimit(_) = error {
-        format!("`{url}` is over 32 MiB")
-    } else {
-        format!("could not fetch `{url}`: {error}")
+#[expect(
+    clippy::wildcard_enum_match_arm,
+    reason = "ureq::Error is non-exhaustive, and every other transport error renders as itself."
+)]
+fn fetch_fault(url: &str, error: &UreqError) -> String {
+    match error {
+        UreqError::StatusCode(code) => {
+            format!("could not fetch `{url}`: the server answered {code}")
+        }
+        UreqError::BodyExceedsLimit(_) => format!("`{url}` is over 32 MiB"),
+        _ => format!("could not fetch `{url}`: {error}"),
     }
 }
 
@@ -185,7 +190,7 @@ fn staging_folder(cache: &Path) -> Result<PathBuf, String> {
         let staging = cache.join(format!(".unpacking-{}-{random:016x}", process::id()));
         match fs::create_dir(&staging) {
             Ok(()) => return Ok(staging),
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
             Err(error) => {
                 return Err(format!(
                     "cannot create a folder in the cache folder `{}`: {error}",
@@ -269,7 +274,7 @@ fn package_folder(folder: &Path) -> io::Result<PathBuf> {
         .filter_map(Result::ok)
         .map(|entry| entry.path())
         .find(|path| path.is_dir())
-        .ok_or_else(|| io::Error::other("the package contains no folder"))?;
+        .ok_or_else(|| IoError::other("the package contains no folder"))?;
     let styles = top.join("styles");
     Ok(if styles.is_dir() { styles } else { folder.to_path_buf() })
 }

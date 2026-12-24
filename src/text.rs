@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use std::ops::Range;
 use std::sync::OnceLock;
 
-use crate::entity;
+use crate::entity::{self, Context};
 use crate::tree::{Join, Node, Reading};
 
 /// How a span inside a node's text reads.
@@ -27,6 +27,13 @@ pub(crate) enum Decode {
     /// As in the value of an attribute, where a name with no `;` that `=`
     /// follows stays as written.
     Attribute,
+}
+
+/// Whether copied characters keep their text or are replaced with `*`.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum CopyMode {
+    Literal,
+    Mask,
 }
 
 /// The text of one block, built from the segments of a node.
@@ -120,7 +127,7 @@ impl Text {
                 }
             }
             if reading.masked {
-                built.copy(source, segment.clone(), parts.decode, true)?;
+                built.copy(source, segment.clone(), parts.decode, CopyMode::Mask)?;
                 previous_end = Some(segment.end);
                 continue;
             }
@@ -134,7 +141,7 @@ impl Text {
                 }
                 let from = range.start.max(segment.start);
                 let to = range.end.min(segment.end);
-                built.copy(source, cursor..from, parts.decode, false)?;
+                built.copy(source, cursor..from, parts.decode, CopyMode::Literal)?;
                 match kind {
                     Replace::Code => {
                         if range.start >= segment.start {
@@ -153,7 +160,7 @@ impl Text {
                 }
                 cursor = to;
             }
-            built.copy(source, cursor..segment.end, parts.decode, false)?;
+            built.copy(source, cursor..segment.end, parts.decode, CopyMode::Literal)?;
             previous_end = Some(segment.end);
         }
         built.origin.push(previous_end.unwrap_or_default());
@@ -174,20 +181,20 @@ impl Text {
 
     /// Appends the file bytes `range`, each as itself.
     ///
-    /// With `decode`, a character reference reads as its character, and with
-    /// `mask`, every character reads as `*`.
+    /// With `decode`, a character reference reads as its character, and under
+    /// [`CopyMode::Mask`], every character reads as `*`.
     fn copy(
         &mut self,
         source: &str,
         range: Range<usize>,
         decode: Decode,
-        mask: bool,
+        mode: CopyMode,
     ) -> Option<()> {
         if range.start >= range.end {
             return Some(());
         }
         let text = source.get(range.clone())?;
-        if decode == Decode::No && !mask {
+        if decode == Decode::No && mode == CopyMode::Literal {
             self.content.push_str(text);
             for byte in range {
                 self.origin.push(byte);
@@ -195,10 +202,10 @@ impl Text {
             }
             return Some(());
         }
-        let mut references = if decode == Decode::No {
-            Vec::new()
-        } else {
-            entity::references(text, decode == Decode::Attribute)
+        let mut references = match decode {
+            Decode::No => Vec::new(),
+            Decode::Text => entity::references(text, Context::Text),
+            Decode::Attribute => entity::references(text, Context::Attribute),
         }
         .into_iter()
         .peekable();
@@ -213,12 +220,12 @@ impl Text {
                 skip_to = reference.end;
                 for read in read.chars() {
                     self.push(
-                        if mask { '*' } else { read },
+                        if mode == CopyMode::Mask { '*' } else { read },
                         range.start + reference.start,
                         range.start + reference.end,
                     );
                 }
-            } else if mask {
+            } else if mode == CopyMode::Mask {
                 self.push('*', start, start + c.len_utf8());
             } else {
                 // A character of the file keeps a place for each of its bytes.

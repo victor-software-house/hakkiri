@@ -1,6 +1,7 @@
 //! The errors a parse reports.
 
-use std::{error, fmt};
+use std::error::Error as StdError;
+use std::fmt;
 
 use markdown::message::Message;
 
@@ -33,8 +34,8 @@ impl fmt::Display for Error {
     }
 }
 
-impl error::Error for Error {
-    fn source(&self) -> Option<&(dyn error::Error + 'static)> {
+impl StdError for Error {
+    fn source(&self) -> Option<&(dyn StdError + 'static)> {
         match self {
             Self::Mdx(_) | Self::Syntax => None,
             Self::Grammar(error) => Some(error),

@@ -56,14 +56,11 @@ pub fn fill(template: &str, values: &[&str]) -> String {
     let mut out = String::with_capacity(template.len());
     let mut next = 0;
     let mut rest = template;
-    while let Some(at) = rest.find('%') {
-        out.push_str(&rest[..at]);
-        rest = &rest[at + 1..];
-        let Some((index, after)) = verb(rest) else {
+    while let Some((before, after_percent)) = rest.split_once('%') {
+        out.push_str(before);
+        let Some((index, after)) = verb(after_percent) else {
             out.push('%');
-            if let Some(after) = rest.strip_prefix('%') {
-                rest = after;
-            }
+            rest = after_percent.strip_prefix('%').unwrap_or(after_percent);
             continue;
         };
         let position = index.map_or(Some(next), |number| number.checked_sub(1));

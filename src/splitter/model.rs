@@ -13,8 +13,9 @@
 //! | `orthography` | word, bits | How the word was capitalized where it was seen. |
 
 use std::collections::{HashMap, HashSet};
+use std::error::Error;
+use std::fmt;
 use std::sync::LazyLock;
-use std::{error, fmt};
 
 use crate::assets::SPLITTER_MODEL;
 
@@ -136,7 +137,7 @@ impl fmt::Display for FormatError {
     }
 }
 
-impl error::Error for FormatError {}
+impl Error for FormatError {}
 
 impl Model {
     /// The English model that ships in the binary.

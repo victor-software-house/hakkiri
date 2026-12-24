@@ -221,7 +221,7 @@ fn float(count: usize) -> f64 {
 }
 
 /// The counts of a text.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Counts {
     /// The words.
     pub words: usize,
@@ -337,15 +337,17 @@ impl Counts {
         vec![
             (
                 "automated_readability",
-                4.71 * (characters / words) + 0.5 * (words / sentences) - 21.43,
+                0.5_f64.mul_add(words / sentences, 4.71 * (characters / words)) - 21.43,
             ),
             (
                 "coleman_liau",
-                0.0588 * (characters / words) * 100.0 - 0.296 * (sentences / words) * 100.0 - 15.8,
+                (0.296 * (sentences / words))
+                    .mul_add(-100.0, 0.0588 * (characters / words) * 100.0)
+                    - 15.8,
             ),
             (
                 "dale_chall",
-                0.1579 * ((hard / words) * 100.0) + 0.0496 * (words / sentences),
+                0.0496_f64.mul_add(words / sentences, 0.1579 * ((hard / words) * 100.0)),
             ),
             (
                 "flesch_kincaid",
@@ -357,7 +359,7 @@ impl Counts {
             ),
             (
                 "gunning_fog",
-                0.4 * (words / sentences + 100.0 * (float(self.complex_words) / words)),
+                0.4 * 100.0_f64.mul_add(float(self.complex_words) / words, words / sentences),
             ),
             (
                 "lix",
@@ -365,7 +367,10 @@ impl Counts {
             ),
             (
                 "smog",
-                1.043 * (float(self.polysyllabic_words) * 30.0 / sentences).sqrt() + 3.1291,
+                1.043_f64.mul_add(
+                    (float(self.polysyllabic_words) * 30.0 / sentences).sqrt(),
+                    3.1291,
+                ),
             ),
         ]
     }

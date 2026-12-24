@@ -5,13 +5,14 @@ mod header;
 
 use std::cell::OnceCell;
 use std::collections::{BTreeSet, HashSet};
+use std::env;
 use std::ffi::OsStr;
+use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
-use std::{env, fs};
 
 use hakkiri::Language;
-use ignore::{DirEntry, Walk, WalkBuilder};
+use ignore::{DirEntry, Error, Walk, WalkBuilder};
 
 use crate::cli::{OnUnknown, Reaction};
 use crate::config::{Plan, Project, leads_to};
@@ -60,7 +61,7 @@ const SNIFF: u64 = 8192;
 /// A file that cannot be read is not binary here, and the run reports the
 /// failure when it reads the file.
 fn is_binary(path: &Path) -> bool {
-    let Ok(file) = fs::File::open(path) else {
+    let Ok(file) = File::open(path) else {
         return false;
     };
     let mut head = Vec::new();
@@ -75,7 +76,7 @@ pub(crate) const FIRST_LINE: usize = 4096;
 /// the run reports the failure when it reads the file.
 fn head(path: &Path) -> Vec<u8> {
     let mut head = Vec::new();
-    if let Ok(file) = fs::File::open(path) {
+    if let Ok(file) = File::open(path) {
         // A read that fails midway leaves what it read.
         let _ = file
             .take(u64::try_from(FIRST_LINE).unwrap_or(u64::MAX))
@@ -182,7 +183,8 @@ impl Finder<'_> {
     /// The tree records the reader, and a scope may use either language.
     /// So `text.md` selects text in a `.txt` file that `formats` maps to `md`,
     /// and `text.txt` still does.
-    fn file(&mut self, file: &Path, named: bool) {
+    fn file(&mut self, file: &Path, arrival: Arrival) {
+        let named = arrival == Arrival::Named;
         let path = display(file, self.current.as_deref());
         let Some(relative) = self.project.relative(file) else {
             return;
@@ -191,8 +193,8 @@ impl Finder<'_> {
         if let Some(decision) = ignore.decide(Path::new(&relative)) {
             self.decided.insert(decision.pattern);
             if decision.ignored {
-                if named {
-                    let pattern = &ignore.patterns()[decision.pattern].text;
+                if named && let Some(entry) = ignore.patterns().get(decision.pattern) {
+                    let pattern = &entry.text;
                     let why =
                         format!("the ignore pattern `{pattern}` matches it, so it is not linted");
                     self.not_linted(relative, &path, &why);
@@ -305,7 +307,9 @@ impl Finder<'_> {
             .filter(|place| !self.decided.contains(place))
             .collect();
         for place in unused {
-            let pattern = &patterns[place];
+            let Some(pattern) = patterns.get(place) else {
+                continue;
+            };
             let why = if let Some((folder, by)) = project.ignore.ignored_folder(place) {
                 let folder = folder.display();
                 format!(
@@ -329,7 +333,10 @@ impl Finder<'_> {
     /// folder, and for a pattern that opens with a wildcard.
     fn behind_git(&self, place: usize) -> bool {
         let list = &self.project.ignore;
-        let spelled = list.patterns()[place].spelled();
+        let Some(entry) = list.patterns().get(place) else {
+            return false;
+        };
+        let spelled = entry.spelled();
         if !self.options.gitignore || spelled.as_os_str().is_empty() {
             return false;
         }
@@ -341,7 +348,7 @@ impl Finder<'_> {
             .any(|at| skips(root, &self.project.packages, at));
         !never_walked
             && self
-                .walker(&start, false)
+                .walker(&start, GitRules::Skip)
                 .flatten()
                 .filter(is_file)
                 .filter_map(|entry| list.decide(entry.path().strip_prefix(root).ok()?))
@@ -349,8 +356,9 @@ impl Finder<'_> {
     }
 
     /// The entries of `directory` in name order, without what [`skips`]
-    /// matches, and without what git ignores when `git` is true.
-    fn walker(&self, directory: &Path, git: bool) -> Walk {
+    /// matches, and without what git ignores under [`GitRules::Apply`].
+    fn walker(&self, directory: &Path, rules: GitRules) -> Walk {
+        let git = rules == GitRules::Apply;
         let root = self.project.root().to_path_buf();
         let packages = self.project.packages.clone();
         WalkBuilder::new(directory)
@@ -375,19 +383,20 @@ impl Finder<'_> {
     /// that `.gitignore`, `.git/info/exclude` and the global git excludes
     /// ignore.
     fn walk(&mut self, directory: &Path) {
-        for entry in self.walker(directory, self.options.gitignore) {
+        let rules = if self.options.gitignore { GitRules::Apply } else { GitRules::Skip };
+        for entry in self.walker(directory, rules) {
             match entry {
                 Ok(entry) => {
                     if is_file(&entry) {
-                        self.file(entry.path(), false);
+                        self.file(entry.path(), Arrival::Walked);
                     }
                 }
                 Err(error) => {
                     let mut inner = &error;
-                    while let ignore::Error::WithDepth { err, .. } = inner {
+                    while let Error::WithDepth { err, depth: _ } = inner {
                         inner = err;
                     }
-                    let at = if let ignore::Error::WithPath { path, .. } = inner {
+                    let at = if let Error::WithPath { path, err: _ } = inner {
                         path.as_path()
                     } else {
                         directory
@@ -398,6 +407,20 @@ impl Finder<'_> {
             }
         }
     }
+}
+
+/// Whether a file path came directly from the command line or a directory walk.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Arrival {
+    Named,
+    Walked,
+}
+
+/// Whether a directory walk applies gitignore rules.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum GitRules {
+    Apply,
+    Skip,
 }
 
 /// Whether `entry` is a file, or a symlink to one.
@@ -449,7 +472,7 @@ pub(crate) fn find<'a>(project: &'a Project, paths: &[PathBuf], options: Options
     finder.missing_reasons();
     for root in roots {
         match fs::metadata(&root) {
-            Ok(meta) if !project.reaches(&root, meta.is_dir()) => finder.warnings.push(format!(
+            Ok(meta) if !project.reaches(&root, &meta) => finder.warnings.push(format!(
                 "{}: outside the project root, so no glob matches it and it is not linted",
                 display(&root, finder.current.as_deref())
             )),
@@ -460,7 +483,7 @@ pub(crate) fn find<'a>(project: &'a Project, paths: &[PathBuf], options: Options
             }
             Ok(_) => {
                 reached = true;
-                finder.file(&root, true);
+                finder.file(&root, Arrival::Named);
             }
             Err(error) => {
                 reached = true;

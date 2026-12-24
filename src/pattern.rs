@@ -1,8 +1,13 @@
 //! Patterns: the `regex` crate, and `fancy-regex` for a pattern that needs
 //! lookaround or a backreference.
 
+use std::borrow::Cow;
+use std::error::Error;
+use std::fmt;
 use std::ops::Range;
-use std::{error, fmt};
+
+use fancy_regex::{Error as FancyError, RegexBuilder as FancyRegexBuilder, RuntimeError};
+use regex::{Regex, RegexBuilder};
 
 /// How many steps `fancy-regex` takes on one search before it gives up.
 pub const BACKTRACK_LIMIT: usize = 1_000_000;
@@ -50,7 +55,7 @@ pub struct Pattern {
 
 #[derive(Debug)]
 enum Engine {
-    Regex(regex::Regex),
+    Regex(Regex),
     Fancy(fancy_regex::Regex),
 }
 
@@ -73,7 +78,7 @@ impl fmt::Display for PatternError {
     }
 }
 
-impl error::Error for PatternError {}
+impl Error for PatternError {}
 
 /// Why a search of a text did not finish.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -104,15 +109,12 @@ impl fmt::Display for SearchError {
     }
 }
 
-impl error::Error for SearchError {}
+impl Error for SearchError {}
 
 impl SearchError {
-    fn new(pattern: &str, error: &fancy_regex::Error) -> Self {
+    fn new(pattern: &str, error: &FancyError) -> Self {
         let pattern = pattern.to_owned();
-        if matches!(
-            error,
-            fancy_regex::Error::RuntimeError(fancy_regex::RuntimeError::StackOverflow)
-        ) {
+        if matches!(error, FancyError::RuntimeError(RuntimeError::StackOverflow)) {
             Self::Stack { pattern }
         } else {
             Self::BacktrackLimit { pattern }
@@ -144,16 +146,13 @@ impl Pattern {
     ///
     /// Returns a [`PatternError`] when neither engine compiles `source`.
     pub fn new(source: &str) -> Result<Self, PatternError> {
-        let engine = match regex::RegexBuilder::new(source)
-            .size_limit(SIZE_LIMIT)
-            .build()
-        {
+        let engine = match RegexBuilder::new(source).size_limit(SIZE_LIMIT).build() {
             Ok(regex) => Engine::Regex(regex),
             Err(refused) => {
                 let message = refused.to_string();
                 let backtracking =
                     message.contains("look-around") || message.contains("backreference");
-                match fancy_regex::RegexBuilder::new(source)
+                match FancyRegexBuilder::new(source)
                     .backtrack_limit(BACKTRACK_LIMIT)
                     .build()
                 {
@@ -320,22 +319,30 @@ impl Pattern {
         let mut found = Vec::new();
         match &self.engine {
             Engine::Regex(regex) => {
-                let grouped = regex.captures_len() > 1;
+                let groups = if regex.captures_len() > 1 {
+                    CaptureGroups::Present
+                } else {
+                    CaptureGroups::None
+                };
                 for captures in regex.captures_iter(text) {
                     found.extend(replaceable(
-                        grouped,
+                        groups,
                         captures.get(0).map(|hit| hit.range()),
                         captures.get(1).map(|hit| hit.range()),
                     ));
                 }
             }
             Engine::Fancy(regex) => {
-                let grouped = regex.captures_len() > 1;
+                let groups = if regex.captures_len() > 1 {
+                    CaptureGroups::Present
+                } else {
+                    CaptureGroups::None
+                };
                 for captures in regex.captures_iter(text) {
                     let captures =
                         captures.map_err(|error| SearchError::new(&self.source, &error))?;
                     found.extend(replaceable(
-                        grouped,
+                        groups,
                         captures.get(0).map(|hit| hit.range()),
                         captures.get(1).map(|hit| hit.range()),
                     ));
@@ -356,7 +363,7 @@ impl Pattern {
             Engine::Regex(regex) => Ok(regex.replace_all(text, replacement).into_owned()),
             Engine::Fancy(regex) => regex
                 .try_replacen(text, 0, replacement)
-                .map(std::borrow::Cow::into_owned)
+                .map(Cow::into_owned)
                 .map_err(|error| SearchError::new(&self.source, &error)),
         }
     }
@@ -374,19 +381,25 @@ impl Pattern {
     }
 }
 
+/// Whether a pattern declares a first capture group.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum CaptureGroups {
+    None,
+    Present,
+}
+
 /// The match `whole`, with what its first group `first` contains, or `None` for
 /// a match of no bytes.
-/// `grouped` is true when the pattern has a capture group.
 fn replaceable(
-    grouped: bool,
+    groups: CaptureGroups,
     whole: Option<Range<usize>>,
     first: Option<Range<usize>>,
 ) -> Option<Replaceable> {
     let whole = whole.filter(|whole| !whole.is_empty())?;
-    let first = match (grouped, first) {
-        (false, _) => FirstGroup::Missing,
-        (true, None) => FirstGroup::Skipped,
-        (true, Some(first)) => FirstGroup::At(first),
+    let first = match (groups, first) {
+        (CaptureGroups::None, _) => FirstGroup::Missing,
+        (CaptureGroups::Present, None) => FirstGroup::Skipped,
+        (CaptureGroups::Present, Some(first)) => FirstGroup::At(first),
     };
     Some(Replaceable { whole, first })
 }

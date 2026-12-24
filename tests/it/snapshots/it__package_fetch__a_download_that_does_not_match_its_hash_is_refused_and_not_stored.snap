@@ -1,0 +1,7 @@
+---
+source: tests/it/package_fetch.rs
+assertion_line: 294
+expression: "result.err.replace(&url, \"<URL>\").trim()"
+---
+failed .config/hakkiri.yaml: line 2: url: `<URL>` does not match its `sha256`: expected 0000000000000000000000000000000000000000000000000000000000000000, got 69c6ce94db62052c9b383536874bed0f580bd03ab680876bdc34f56d4604c028
+failed .config/hakkiri.yaml: line 5: styles: `Team` is not a style in any package

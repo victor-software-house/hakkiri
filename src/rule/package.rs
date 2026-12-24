@@ -176,12 +176,12 @@ pub(super) fn speller(source: &Source<'_>, fields: &SpellingFields) -> Result<Sp
         source.package.into_iter().collect()
     };
     let (aff, dic, dicpath) = (
-        fields.aff.value(),
-        fields.dic.value(),
-        fields.dicpath.value(),
+        fields.aff.as_str(),
+        fields.dic.as_str(),
+        fields.dicpath.as_str(),
     );
-    let names = fields.dictionaries.values();
-    let ignore = fields.ignore.values();
+    let names = fields.dictionaries.as_slice();
+    let ignore = fields.ignore.as_slice();
     let reads_files = [aff, dic, dicpath].iter().any(|text| !text.is_empty())
         || !names.is_empty()
         || !ignore.is_empty();
@@ -235,7 +235,7 @@ pub(super) fn speller(source: &Source<'_>, fields: &SpellingFields) -> Result<Sp
         for name in names {
             books.push(named(source, package, folder, name)?);
         }
-        if names.is_empty() || fields.append.value() {
+        if names.is_empty() || fields.append.is_on() {
             books.push(builtin(source)?);
         }
         if internal && names.is_empty() {

@@ -216,9 +216,9 @@ fn cut(run: &str, base: usize, words: &mut Vec<Word>) {
         let long = token.len() > 1;
         let first = token.as_bytes().first().copied();
         let last = token.as_bytes().last().copied();
-        if !special && long && first.is_some_and(|b| b"$(\"['".contains(&b)) {
+        if !special && long && first.is_some_and(|b| br#"$("['"#.contains(&b)) {
             start += 1;
-        } else if !special && long && last.is_some_and(|b| b",)\"]!;.?:'".contains(&b)) {
+        } else if !special && long && last.is_some_and(|b| br#",)"]!;.?:'"#.contains(&b)) {
             end -= 1;
         } else {
             if !no_letter(token) {
@@ -262,6 +262,13 @@ fn tokenize(text: &str) -> Vec<Word> {
     words
 }
 
+/// Whether identifiers are checked whole or split into parts.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Identifiers {
+    Whole,
+    Split,
+}
+
 /// Whether the filters a rule has unless it sets `custom` skip `word`.
 ///
 /// They skip a word that has a character other than an ASCII letter, `_` or
@@ -269,10 +276,10 @@ fn tokenize(text: &str) -> Vec<Word> {
 /// They also skip a word made of a capital, lower-case letters and more
 /// capitals, such as `FooBar`.
 ///
-/// With `split` an identifier is taken apart and not skipped.
+/// With [`Identifiers::Split`] an identifier is taken apart and not skipped.
 /// Only a word with a character that no identifier has is skipped.
-fn skipped(split: bool, word: &str) -> bool {
-    if split {
+fn skipped(identifiers: Identifiers, word: &str) -> bool {
+    if identifiers == Identifiers::Split {
         return NOT_IDENTIFIER.is_match(word);
     }
     word.bytes()
@@ -491,13 +498,14 @@ pub(crate) fn run(
 ) -> Vec<Hit> {
     let mut hits = Vec::new();
     let content = masked(spelling, text.as_str());
-    let held = accepted_spans(accepted, &content, true).unwrap_or_default();
+    let held = accepted_spans(accepted, &content).unwrap_or_default();
+    let identifiers = if spelling.split { Identifiers::Split } else { Identifiers::Whole };
     for word in tokenize(&content) {
         if text.overlaps_code(&word.range) {
             continue;
         }
         let converted = spelling.speller.convert(&word.text);
-        if spelling.standard && skipped(spelling.split, &converted) {
+        if spelling.standard && skipped(identifiers, &converted) {
             continue;
         }
         if spelling
@@ -522,7 +530,7 @@ pub(crate) fn run(
                     }
                     hits.push(Hit {
                         range: word.span(&(part.at..part.at + part.text.len())),
-                        values: vec![part.text.to_owned()],
+                        args: vec![part.text.to_owned()],
                         numbered: false,
                         message: None,
                     });
@@ -533,7 +541,7 @@ pub(crate) fn run(
         let message = explain(spelling, &converted, &word.text, extension);
         hits.push(Hit {
             range: word.range,
-            values: vec![converted],
+            args: vec![converted],
             numbered: false,
             message,
         });

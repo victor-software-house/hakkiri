@@ -7,6 +7,7 @@
 use std::cmp::Reverse;
 use std::path::{Path, PathBuf};
 
+use super::field::Flag;
 use super::schema::{
     CapitalizationFields, ConditionalFields, ConsistencyFields, ExistenceFields, MetricFields,
     OccurrenceFields, ReadabilityFields, RepetitionFields, SequenceFields, SpellingFields,
@@ -18,7 +19,7 @@ use super::{
     Sequence, Spelling, Substitution, Swap, TestCase, Token, affix, level_of, package,
 };
 use crate::formula::Formula;
-use crate::metric;
+use crate::metric::{self, TokenCount};
 use crate::pattern::{Pattern, PatternError};
 use crate::scope::Selector;
 use crate::sequence::{sentence_scope, upos};
@@ -85,10 +86,32 @@ impl Source<'_> {
     }
 }
 
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Boundaries {
+    Word,
+    Free,
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum CaseFold {
+    Sensitive,
+    Insensitive,
+}
+
+fn template_for(nonword: &Flag, ignorecase: &Flag, body: &str) -> String {
+    let boundaries = if nonword.is_on() { Boundaries::Free } else { Boundaries::Word };
+    let case_fold = if ignorecase.is_on() { CaseFold::Insensitive } else { CaseFold::Sensitive };
+    template(boundaries, case_fold, body)
+}
+
 /// The text a flag-and-word template wraps its alternatives in.
-fn template(word: bool, ignorecase: bool, body: &str) -> String {
-    let wrapped = if word { format!(r"(?m)\b(?:{body})\b") } else { format!("(?m)(?:{body})") };
-    if ignorecase { format!("(?i){wrapped}") } else { wrapped }
+fn template(boundaries: Boundaries, case_fold: CaseFold, body: &str) -> String {
+    let prefix = if case_fold == CaseFold::Insensitive { "(?i)" } else { "" };
+    if boundaries == Boundaries::Word {
+        format!(r"{prefix}(?m)\b(?:{body})\b")
+    } else {
+        format!("{prefix}(?m)(?:{body})")
+    }
 }
 
 /// `pattern`, where each run of spaces between words also matches a line wrap.
@@ -200,7 +223,14 @@ fn exceptions_with<E>(
     }
     let alternatives = kept_words(terms);
     let parts: Vec<&str> = terms.iter().map(String::as_str).collect();
-    let words = compile(&template(true, false, &alternatives.join("|")), &parts)?;
+    let words = compile(
+        &template(
+            Boundaries::Word,
+            CaseFold::Sensitive,
+            &alternatives.join("|"),
+        ),
+        &parts,
+    )?;
     let phrases = terms
         .iter()
         .filter(|term| term.contains([' ', '\t']) || term.contains(r"\s"))
@@ -217,9 +247,9 @@ fn exceptions_with<E>(
 
 /// A rule's own `exceptions`, then the accepted terms when the rule reads
 /// them, before either is rewritten and sorted.
-fn with_accepted(source: &Source<'_>, own: &[String], reads: bool) -> Vec<String> {
+fn with_accepted(source: &Source<'_>, own: &[String], vocab: &Flag) -> Vec<String> {
     let mut terms = own.to_vec();
-    if reads {
+    if vocab.is_on() {
         terms.extend(source.accepted.iter().cloned());
     }
     terms
@@ -231,9 +261,9 @@ fn tokens_pattern(
     source: &Source<'_>,
     raw: &[String],
     tokens: &[String],
-    append: bool,
-    nonword: bool,
-    ignorecase: bool,
+    append: &Flag,
+    nonword: &Flag,
+    ignorecase: &Flag,
 ) -> Result<Pattern, LoadError> {
     let parsed: Vec<String> = tokens
         .iter()
@@ -241,10 +271,18 @@ fn tokens_pattern(
         .map(|token| wrap_spaces(token))
         .collect();
     let raw_text = raw.concat();
-    let word = !nonword && !tokens.is_empty();
-    let body = template(word, false, &parsed.join("|"));
-    let joined = if append { format!("{body}{raw_text}") } else { format!("{raw_text}{body}") };
-    let pattern = if ignorecase { format!("(?i){joined}") } else { joined };
+    let effective = if nonword.is_on() || tokens.is_empty() {
+        Boundaries::Free
+    } else {
+        Boundaries::Word
+    };
+    let body = template(effective, CaseFold::Sensitive, &parsed.join("|"));
+    let joined = if append.is_on() {
+        format!("{body}{raw_text}")
+    } else {
+        format!("{raw_text}{body}")
+    };
+    let pattern = if ignorecase.is_on() { format!("(?i){joined}") } else { joined };
     let parts: Vec<&str> = parsed
         .iter()
         .map(String::as_str)
@@ -254,30 +292,28 @@ fn tokens_pattern(
 }
 
 fn existence(source: &Source<'_>, fields: &ExistenceFields) -> Result<Existence, LoadError> {
-    let nonword = fields.nonword.value();
     let tokens = affix::expand(
         source,
         "tokens",
-        fields.affix.value(),
-        fields.tokens.values(),
+        fields.affix.as_str(),
+        fields.tokens.as_slice(),
     )?;
+    let own = fields.exceptions.as_slice();
+    let terms = if fields.nonword.is_on() {
+        own.to_vec()
+    } else {
+        with_accepted(source, own, &fields.vocab)
+    };
     Ok(Existence {
         pattern: tokens_pattern(
             source,
-            fields.raw.values(),
+            fields.raw.as_slice(),
             &tokens,
-            fields.append.value(),
-            nonword,
-            fields.ignorecase.value(),
+            &fields.append,
+            &fields.nonword,
+            &fields.ignorecase,
         )?,
-        exceptions: exceptions(
-            source,
-            &with_accepted(
-                source,
-                fields.exceptions.values(),
-                fields.vocab.value() && !nonword,
-            ),
-        )?,
+        exceptions: exceptions(source, &terms)?,
     })
 }
 
@@ -301,7 +337,7 @@ fn substitution(
         .iter()
         .map(|(key, _)| key.clone())
         .collect();
-    let keys = affix::expand(source, "swap", fields.affix.value(), &written)?;
+    let keys = affix::expand(source, "swap", fields.affix.as_str(), &written)?;
     let mut swaps: Vec<Swap> = fields
         .swap
         .entries()
@@ -309,7 +345,7 @@ fn substitution(
         .zip(keys)
         .map(|((_, value), key)| Swap {
             key,
-            value: value.clone(),
+            replacement: value.clone(),
         })
         .collect();
     swaps.sort_by_key(|swap| Reverse(swap.key.len()));
@@ -318,21 +354,17 @@ fn substitution(
         .enumerate()
         .map(|(index, swap)| format!("(?P<{}{index}>{})", Swap::GROUP, wrap_spaces(&swap.key)))
         .collect();
-    let pattern = template(
-        !fields.nonword.value(),
-        fields.ignorecase.value(),
-        &alternatives.join("|"),
-    );
+    let pattern = template_for(&fields.nonword, &fields.ignorecase, &alternatives.join("|"));
     let keys: Vec<&str> = swaps.iter().map(|swap| swap.key.as_str()).collect();
     let expanders = swaps
         .iter()
         .map(|swap| {
-            if !has_group_reference(&swap.value) {
+            if !has_group_reference(&swap.replacement) {
                 return Ok(None);
             }
             // The key as the main pattern reads it, spaces matching a line
             // wrap included, and held to the whole match.
-            let flags = if fields.ignorecase.value() { "(?m)(?i)" } else { "(?m)" };
+            let flags = if fields.ignorecase.is_on() { "(?m)(?i)" } else { "(?m)" };
             let key = format!(r"{flags}\A(?:{})\z", wrap_spaces(&swap.key));
             source.compile("swap", &key, &[&swap.key]).map(Some)
         })
@@ -343,46 +375,47 @@ fn substitution(
         expanders,
         exceptions: exceptions(
             source,
-            &with_accepted(source, fields.exceptions.values(), fields.vocab.value()),
+            &with_accepted(source, fields.exceptions.as_slice(), &fields.vocab),
         )?,
-        capitalize: fields.capitalize.value(),
-        ignorecase: fields.ignorecase.value(),
+        capitalize: fields.capitalize.is_on(),
+        ignorecase: fields.ignorecase.is_on(),
         terms: false,
     })
 }
 
 fn occurrence(source: &Source<'_>, fields: &OccurrenceFields) -> Result<Occurrence, LoadError> {
-    let token = fields.token.value();
-    let pattern = if fields.ignorecase.value() {
+    let token = fields.token.as_str();
+    let pattern = if fields.ignorecase.is_on() {
         format!("(?i)(?:{token})")
     } else {
         format!("(?:{token})")
     };
     Ok(Occurrence {
         pattern: source.compile("token", &pattern, &[token])?,
-        max: fields.max.value(),
-        min: fields.min.value(),
+        max: fields.max.get(),
+        min: fields.min.get(),
     })
 }
 
 fn metric(source: &Source<'_>, fields: &MetricFields) -> Result<Metric, LoadError> {
-    let counted = !fields.tokens.values().is_empty() || !fields.raw.values().is_empty();
-    let tokens = if counted {
+    let empty = fields.tokens.as_slice().is_empty() && fields.raw.as_slice().is_empty();
+    let counted = if empty { TokenCount::Absent } else { TokenCount::Present };
+    let tokens = if counted == TokenCount::Present {
         Some(Existence {
             pattern: tokens_pattern(
                 source,
-                fields.raw.values(),
-                fields.tokens.values(),
-                fields.append.value(),
-                fields.nonword.value(),
-                fields.ignorecase.value(),
+                fields.raw.as_slice(),
+                fields.tokens.as_slice(),
+                &fields.append,
+                &fields.nonword,
+                &fields.ignorecase,
             )?,
-            exceptions: exceptions(source, fields.exceptions.values())?,
+            exceptions: exceptions(source, fields.exceptions.as_slice())?,
         })
     } else {
         None
     };
-    let formula = source.formula("formula", &read_headings(fields.formula.value()), |name| {
+    let formula = source.formula("formula", &read_headings(fields.formula.as_str()), |name| {
         metric::is_variable(name, counted)
     })?;
     if formula.is_truth() {
@@ -400,7 +433,7 @@ fn metric(source: &Source<'_>, fields: &MetricFields) -> Result<Metric, LoadErro
         &format!(
             "{} {}",
             metric::LEFT,
-            read_headings(fields.condition.value())
+            read_headings(fields.condition.as_str())
         ),
         |name| metric::is_condition_variable(name, counted),
     )?;
@@ -451,7 +484,7 @@ fn has_capture_group(pattern: &str) -> bool {
 }
 
 fn conditional(source: &Source<'_>, fields: &ConditionalFields) -> Result<Conditional, LoadError> {
-    if !fields.within.value().is_empty() {
+    if !fields.within.as_str().is_empty() {
         return Err(source.problem(
             "in",
             format!(
@@ -461,7 +494,7 @@ fn conditional(source: &Source<'_>, fields: &ConditionalFields) -> Result<Condit
         ));
     }
     for (field, pattern) in [("first", &fields.first), ("second", &fields.second)] {
-        if pattern.value().is_empty() {
+        if pattern.as_str().is_empty() {
             return Err(source.problem(
                 field,
                 format!(
@@ -472,7 +505,7 @@ fn conditional(source: &Source<'_>, fields: &ConditionalFields) -> Result<Condit
             ));
         }
     }
-    let ignorecase = fields.ignorecase.value();
+    let ignorecase = fields.ignorecase.is_on();
     let compile = |field: &str, pattern: &str| {
         let written = if ignorecase { format!("(?i){pattern}") } else { pattern.to_owned() };
         let compiled = source.compile(field, &written, &[pattern])?;
@@ -488,15 +521,15 @@ fn conditional(source: &Source<'_>, fields: &ConditionalFields) -> Result<Condit
         }
         Ok(compiled)
     };
-    let second = fields.second.value();
+    let second = fields.second.as_str();
     Ok(Conditional {
-        first: compile("first", fields.first.value())?,
+        first: compile("first", fields.first.as_str())?,
         second: compile("second", second)?,
         defines: has_capture_group(second),
         ignorecase,
         exceptions: exceptions(
             source,
-            &with_accepted(source, fields.exceptions.values(), fields.vocab.value()),
+            &with_accepted(source, fields.exceptions.as_slice(), &fields.vocab),
         )?,
     })
 }
@@ -517,7 +550,7 @@ fn consistency(source: &Source<'_>, fields: &ConsistencyFields) -> Result<Consis
                 wrap_spaces(second),
                 form = Consistency::FORM
             );
-            let pattern = template(!fields.nonword.value(), fields.ignorecase.value(), &body);
+            let pattern = template_for(&fields.nonword, &fields.ignorecase, &body);
             source.compile("either", &pattern, &[first, second])
         })
         .collect::<Result<Vec<_>, _>>()?;
@@ -531,31 +564,31 @@ fn repetition(source: &Source<'_>, fields: &RepetitionFields) -> Result<Repetiti
     // it would match the empty string at every position.
     let tokens: Vec<&str> = fields
         .tokens
-        .values()
+        .as_slice()
         .iter()
         .map(String::as_str)
         .filter(|token| !token.trim().is_empty())
         .collect();
     let group = format!("({})", tokens.join("|"));
-    let pattern = if fields.ignorecase.value() { format!("(?i){group}") } else { group };
+    let pattern = if fields.ignorecase.is_on() { format!("(?i){group}") } else { group };
     Ok(Repetition {
         pattern: source.compile("tokens", &pattern, &tokens)?,
-        max: fields.max.value(),
-        ignorecase: fields.ignorecase.value(),
-        letters: if fields.alpha.value() {
+        max: fields.max.get(),
+        ignorecase: fields.ignorecase.is_on(),
+        letters: if fields.alpha.is_on() {
             Some(source.compile("alpha", r"\A\p{L}+\z", &[])?)
         } else {
             None
         },
         exceptions: exceptions(
             source,
-            &with_accepted(source, fields.exceptions.values(), fields.vocab.value()),
+            &with_accepted(source, fields.exceptions.as_slice(), &fields.vocab),
         )?,
     })
 }
 
 fn readability(source: &Source<'_>, fields: &ReadabilityFields) -> Result<Readability, LoadError> {
-    let names = fields.metrics.values();
+    let names = fields.metrics.as_slice();
     if names.is_empty() {
         return Err(source.problem(
             "metrics",
@@ -584,7 +617,7 @@ fn readability(source: &Source<'_>, fields: &ReadabilityFields) -> Result<Readab
     }
     Ok(Readability {
         scores,
-        grade: fields.grade.value(),
+        grade: fields.grade.get(),
     })
 }
 
@@ -623,7 +656,7 @@ fn capitalization(
     source: &Source<'_>,
     fields: &CapitalizationFields,
 ) -> Result<Capitalization, LoadError> {
-    let style = match fields.style.value() {
+    let style = match fields.style.as_str() {
         "" | "AP" => Style::Ap,
         "Chicago" => Style::Chicago,
         other => {
@@ -636,7 +669,7 @@ fn capitalization(
             ));
         }
     };
-    let matching = fields.pattern.value();
+    let matching = fields.pattern.as_str();
     if matching.is_empty() {
         return Err(source.problem(
             "match",
@@ -647,10 +680,10 @@ fn capitalization(
             ),
         ));
     }
-    let terms = with_accepted(source, fields.exceptions.values(), fields.vocab.value());
+    let terms = with_accepted(source, fields.exceptions.as_slice(), &fields.vocab);
     let exceptions = exceptions(source, &terms)?;
     let kept = kept_words(&terms);
-    let prefix = fields.prefix.value();
+    let prefix = fields.prefix.as_str();
     if !prefix.is_empty() {
         source.compile("prefix", prefix, &[prefix])?;
     }
@@ -659,14 +692,14 @@ fn capitalization(
             Title::new(style, &kept, prefix).map_err(|error| refused(source, "prefix", &error))?,
         ),
         "$sentence" => Case::Sentence(
-            Sentence::new(&kept, prefix, fields.indicators.values())
+            Sentence::new(&kept, prefix, fields.indicators.as_slice())
                 .map_err(|error| refused(source, "exceptions", &error))?,
         ),
         "$lower" => Case::Lower,
         "$upper" => Case::Upper,
         other => Case::Pattern(source.compile("match", other, &[other])?),
     };
-    let threshold = fields.threshold.value();
+    let threshold = fields.threshold.get();
     let words = match &exceptions.words {
         Some(words) => source.compile("exceptions", &format!("{}|{WORD}", words.source()), &[])?,
         None => source.compile("exceptions", WORD, &[])?,
@@ -683,7 +716,7 @@ fn capitalization(
 /// The fields every check type has, and the check built from the rest.
 macro_rules! rule_of {
     ($source:expr, $fields:expr, $check:expr) => {
-        rule_of!($source, $fields, $check, $fields.scope.values())
+        rule_of!($source, $fields, $check, $fields.scope.as_slice())
     };
     ($source:expr, $fields:expr, $check:expr, $scope:expr) => {{
         let fields = $fields;
@@ -692,15 +725,15 @@ macro_rules! rule_of {
         })?;
         Rule {
             name: $source.name.to_owned(),
-            level: level_of(fields.level.value()),
-            message: fields.message.value().to_owned(),
-            description: fields.description.value().to_owned(),
-            link: fields.link.value().to_owned(),
-            limit: fields.limit.value(),
+            level: level_of(fields.level.as_str()),
+            message: fields.message.as_str().to_owned(),
+            description: fields.description.as_str().to_owned(),
+            link: fields.link.as_str().to_owned(),
+            limit: fields.limit.get(),
             scope,
             action: fields.action.as_ref().map(|action| Action {
-                name: action.name.value().to_owned(),
-                params: action.params.values().to_vec(),
+                name: action.name.as_str().to_owned(),
+                params: action.params.as_slice().to_vec(),
             }),
             tests: fields.tests.iter().map(TestCase::from).collect(),
             check: $check,
@@ -816,9 +849,9 @@ fn sequence_token(
 ) -> Result<Token, LoadError> {
     let name = source.name;
     let at = |part: &str| format!("{place}.{part}");
-    let pattern = written.pattern.value();
-    let universal = written.upos.value();
-    let mut tag = written.tag.value().to_owned();
+    let pattern = written.pattern.as_str();
+    let universal = written.upos.as_str();
+    let mut tag = written.tag.as_str().to_owned();
     let mut words = None;
     if !universal.is_empty() {
         if !tag.is_empty() {
@@ -860,10 +893,10 @@ fn sequence_token(
         word,
         tag,
         words,
-        negate: written.negate.value(),
-        target: written.target.value(),
-        skip: written.skip.value(),
-        copies: written.min.value().max(1),
+        negate: written.negate.is_on(),
+        target: written.target.is_on(),
+        skip: written.skip.get(),
+        copies: written.min.get().max(1),
         required,
     })
 }
@@ -898,7 +931,7 @@ fn form(
                 )
             })?;
         ends.push(end);
-        patterns.push(token_fields.pattern.value());
+        patterns.push(token_fields.pattern.as_str());
         tokens.push(token);
     }
     let mut form = Form {
@@ -908,9 +941,8 @@ fn form(
         candidates: None,
     };
     let first = |has: fn(&Token) -> bool| {
-        (0..form.tokens.len()).find(|index| {
-            let token = &form.tokens[*index];
-            !token.negate && has(token) && !form.block(*index).is_empty()
+        form.tokens.iter().enumerate().find_map(|(index, token)| {
+            (!token.negate && has(token) && !form.block(index).is_empty()).then_some(index)
         })
     };
     let anchor_token = first(|token| token.word.is_some())
@@ -925,8 +957,12 @@ fn form(
             )
         })?;
     let anchor = form.block(anchor_token).start;
-    let candidates = if form.tokens[anchor_token].word.is_some() {
-        let pattern = patterns[anchor_token];
+    let candidates = if form
+        .tokens
+        .get(anchor_token)
+        .is_some_and(|token| token.word.is_some())
+        && let Some(&pattern) = patterns.get(anchor_token)
+    {
         Some(source.compile(
             &format!("{place}[{anchor_token}].pattern"),
             &format!("{flag}(?m)(?:{pattern})"),
@@ -944,7 +980,7 @@ fn form(
 /// or each list of `forms`.
 fn sequence(source: &Source<'_>, fields: &SequenceFields) -> Result<Sequence, LoadError> {
     let name = source.name;
-    if !fields.model.value().is_empty() {
+    if !fields.model.as_str().is_empty() {
         return Err(source.problem(
             "model",
             format!(
@@ -952,7 +988,7 @@ fn sequence(source: &Source<'_>, fields: &SequenceFields) -> Result<Sequence, Lo
             ),
         ));
     }
-    let flag = if fields.ignorecase.value() { "(?i)" } else { "" };
+    let flag = if fields.ignorecase.is_on() { "(?i)" } else { "" };
     let forms = match (fields.tokens.is_empty(), fields.forms.is_empty()) {
         (false, false) => {
             return Err(source.problem(
@@ -989,7 +1025,7 @@ fn sequence(source: &Source<'_>, fields: &SequenceFields) -> Result<Sequence, Lo
     };
     let exceptions = fields
         .exceptions
-        .values()
+        .as_slice()
         .iter()
         .map(|exception| source.compile("exceptions", exception, &[]))
         .collect::<Result<Vec<_>, _>>()?;
@@ -1002,13 +1038,13 @@ pub(super) fn sequence_rule(
 ) -> Result<Rule, LoadError> {
     // A scope that names no scope is refused under the name it was written
     // with, before it is joined to `sentence`.
-    Selector::parse(fields.scope.values())
+    Selector::parse(fields.scope.as_slice())
         .map_err(|refused| source.problem("scope", format!("rule `{}`: {refused}", source.name)))?;
     Ok(rule_of!(
         source,
         fields,
         Check::Sequence(sequence(source, fields)?),
-        &sentence_scope(fields.scope.values())
+        &sentence_scope(fields.scope.as_slice())
     ))
 }
 
@@ -1019,7 +1055,7 @@ pub(super) fn sequence_rule(
 /// `threshold` of 0 reads as unset, as it does in a `capitalization` rule.
 fn spelling(source: &Source<'_>, fields: &SpellingFields) -> Result<Spelling, LoadError> {
     let name = source.name;
-    if !fields.exceptions.values().is_empty() {
+    if !fields.exceptions.as_slice().is_empty() {
         return Err(source.problem(
             "exceptions",
             format!(
@@ -1027,7 +1063,7 @@ fn spelling(source: &Source<'_>, fields: &SpellingFields) -> Result<Spelling, Lo
             ),
         ));
     }
-    if fields.threshold.value() != 0.0 {
+    if fields.threshold.get() != 0.0 {
         return Err(source.problem(
             "threshold",
             format!("rule `{name}`: `threshold` has no effect on a spelling rule; remove it"),
@@ -1035,7 +1071,7 @@ fn spelling(source: &Source<'_>, fields: &SpellingFields) -> Result<Spelling, Lo
     }
     let filters = fields
         .filters
-        .values()
+        .as_slice()
         .iter()
         .map(|filter| source.compile("filters", filter, &[]))
         .collect::<Result<Vec<_>, _>>()?;
@@ -1045,8 +1081,8 @@ fn spelling(source: &Source<'_>, fields: &SpellingFields) -> Result<Spelling, Lo
         filters,
         accepted,
         masks,
-        standard: !fields.custom.value(),
-        split: fields.split.value(),
+        standard: !fields.custom.is_on(),
+        split: fields.split.is_on(),
     })
 }
 
@@ -1148,10 +1184,10 @@ pub(super) fn terms_rule(name: &str, terms: &[String]) -> Result<Rule, LoadError
     for term in terms {
         let key = format!(r"(?<!\w){}(?!\w)", term_pattern(&lowercase_literals(term)));
         match swaps.iter_mut().find(|swap| swap.key == key) {
-            Some(swap) => swap.value.clone_from(term),
+            Some(swap) => swap.replacement.clone_from(term),
             None => swaps.push(Swap {
                 key,
-                value: term.clone(),
+                replacement: term.clone(),
             }),
         }
     }
@@ -1162,7 +1198,11 @@ pub(super) fn terms_rule(name: &str, terms: &[String]) -> Result<Rule, LoadError
         .map(|(index, swap)| format!("(?P<{}{index}>{})", Swap::GROUP, wrap_spaces(&swap.key)))
         .collect();
     let keys: Vec<&str> = swaps.iter().map(|swap| swap.key.as_str()).collect();
-    let pattern = template(false, true, &alternatives.join("|"));
+    let pattern = template(
+        Boundaries::Free,
+        CaseFold::Insensitive,
+        &alternatives.join("|"),
+    );
     let expanders = swaps.iter().map(|_| None).collect();
     let check = Check::Substitution(Substitution {
         pattern: source.compile("swap", &pattern, &keys)?,
@@ -1186,8 +1226,9 @@ pub(super) fn avoid_rule(
 ) -> Result<Rule, LoadError> {
     let source = vocabulary_source(name);
     let tokens: Vec<String> = rejected.iter().map(|term| term_pattern(term)).collect();
+    let off = Flag::default();
     let check = Check::Existence(Existence {
-        pattern: tokens_pattern(&source, &[], &tokens, false, false, false)?,
+        pattern: tokens_pattern(&source, &[], &tokens, &off, &off, &off)?,
         exceptions: exceptions(&source, accepted)?,
     });
     vocabulary_rule(name, "Avoid using '%s'.", check)

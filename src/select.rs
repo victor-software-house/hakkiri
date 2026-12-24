@@ -4,10 +4,11 @@ use std::borrow::Cow;
 #[cfg(test)]
 use std::cell::Cell;
 use std::cmp::Reverse;
+use std::error::Error;
 use std::ops::Range;
-use std::{error, fmt, slice};
+use std::{fmt, slice};
 
-use crate::scope::{Inline, Selector};
+use crate::scope::{Inline, Selector, Unit};
 use crate::splitter::{FormatError, Model};
 use crate::text::{Decode, Parts, Replace, Text};
 use crate::tree::{Node, Reading, Scope, Tree};
@@ -67,7 +68,7 @@ impl fmt::Display for SelectError {
     }
 }
 
-impl error::Error for SelectError {}
+impl Error for SelectError {}
 
 /// The scope a node has when it is the one element a block of text is read
 /// under.
@@ -517,12 +518,12 @@ pub fn select(
         let held: Vec<&str> = named.iter().map(AsRef::as_ref).collect();
         let around = context(node, parent);
         let node_languages = language.as_ref().map_or(languages, slice::from_ref);
-        let own = selector.reads(&held, &around, node_languages, false);
+        let own = selector.reads(&held, &around, node_languages, Unit::Block);
         let prose = is_prose(node.scope);
         let sentences = if prose && model.is_some() {
             let mut with_sentence = vec!["sentence"];
             with_sentence.extend(&held);
-            selector.reads(&with_sentence, &around, node_languages, true)
+            selector.reads(&with_sentence, &around, node_languages, Unit::Sentence)
         } else {
             None
         };

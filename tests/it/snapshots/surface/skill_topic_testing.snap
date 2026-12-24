@@ -1,0 +1,15 @@
+---
+source: tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+# hakkiri skill: testing
+
+Rule test cases, *.test.yml files, rule names, --coverage, and test output
+
+- Cases live under `tests` inside a rule file or as lists in `*.test.yml` (`check` ignores them). Each case has unique `name`, optional `about`, `input`, `format` (default `md`), optional `rule`, and at least one of `want`, `contains`, or `absent`.
+- Alerts compare as `line:column:Rule:message` (empty `want` expects no alerts). Inline rule cases and cases with `rule` run that rule alone at every level; other cases run `input.<format>` through the project config.
+- A rule's name joins its style folder, subfolders, and filename up to the first dot (`Team/Sub/Bar.yml` becomes `Team.Sub.Bar`).
+- `--coverage` fails (exit 1) when any rule under the paths triggers in zero cases. `--format json` emits `passed`, `failed`, `files`, `results`, `uncovered`, and `failures`. Exit 0 passes, exit 1 means failure or uncovered rule, exit 2 means config/file/empty error.
+
+[hakkiri:skill:testing] end of topic v<VERSION>

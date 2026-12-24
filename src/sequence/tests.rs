@@ -131,14 +131,14 @@ fn fills_indexed_verbs_as_vale_does() -> TestResult {
 }
 
 /// A rule that reads four nouns in a row, as `NounStack` does.
-const FOUR_NOUNS: &str = indoc! {"
+const FOUR_NOUNS: &str = indoc! {r#"
     extends: sequence
-    message: \"Noun stack '%s'.\"
+    message: "Noun stack '%s'."
     tokens:
       - tag: NN|NNS
         pattern: '[a-z][a-z-]*'
         min: 4
-"};
+"#};
 
 #[test]
 fn a_verb_after_a_noun_phrase_ends_a_noun_stack() -> TestResult {
@@ -156,13 +156,13 @@ fn a_verb_after_a_noun_phrase_ends_a_noun_stack() -> TestResult {
 }
 
 /// A rule that gives a noun the verb `says`, as `ThingsSpeakNoun` does.
-const NOUN_SAYS: &str = indoc! {"
+const NOUN_SAYS: &str = indoc! {r#"
     extends: sequence
-    message: \"'%s %s' speaks.\"
+    message: "'%s %s' speaks."
     tokens:
       - tag: NN|NNS
       - pattern: says
-"};
+"#};
 
 /// The matches of the rule `text` in `sentence`, where the bytes `code` read a
 /// code span.

@@ -6,18 +6,18 @@ use std::time::{Duration, Instant};
 use ctl_core::{formatdoc, indoc};
 use markdown::{ParseOptions, to_mdast};
 
-use super::{find, inline_spans, mask};
+use super::{Braces, find, inline_spans, mask};
 
 /// `source` masked: each inline span a code span, each display line blank.
 fn masked(source: &str) -> String {
     let root = to_mdast(source, &ParseOptions::gfm()).expect("the Markdown parses");
-    mask(source, &find(&root, source, false))
+    mask(source, &find(&root, source, Braces::Plain))
 }
 
 /// The spans of `source`, as the text of each.
 fn spans(source: &str) -> Vec<String> {
     let root = to_mdast(source, &ParseOptions::gfm()).expect("the Markdown parses");
-    find(&root, source, false)
+    find(&root, source, Braces::Plain)
         .inline
         .into_iter()
         .filter_map(|span| source.get(span).map(str::to_owned))
@@ -364,7 +364,7 @@ fn a_paragraph_of_unclosed_openers_costs_its_length() {
         "<a".repeat(100_000),
         "$a$5 ".repeat(100_000),
     ] {
-        let _ = inline_spans(&text, 0, false);
+        let _ = inline_spans(&text, 0, Braces::Plain);
     }
     assert!(
         started.elapsed() < Duration::from_secs(5),

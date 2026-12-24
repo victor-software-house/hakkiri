@@ -1,0 +1,22 @@
+---
+source: tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+# hakkiri skill: vocab
+
+Vocabularies (text and YAML), Vale.Terms, Vale.Avoid, Vale.Repetition, and Vale.Spelling
+
+## Text and YAML vocabularies
+
+- `vocab` loads `config/vocabularies/<name>/` from packages, reading `accept.txt`, `reject.txt`, `vocab.yml`, and `vocab.yaml`.
+- YAML vocabularies support `affix`, `accept`, and `reject` with literal entries or per-term options (`regex`, `ignorecase`, `flags`; `regex` and `flags` are mutually exclusive). Unknown keys and invalid entries all report with file and line; `$DICPATH` is never read.
+- Top-level accepted terms suppress alerts in `capitalization`, `conditional`, `existence`, `repetition`, `substitution`, and `spelling` rules (unless `vocab: false` or `nonword`). Glob-scoped vocabularies apply to matching files.
+
+## Built-in Vale style rules
+
+- `Vale.Terms` flags accepted terms written in the wrong case (preserving pattern escapes and flags); `Vale.Avoid` flags rejected terms. Glob-scoped vocabularies synthesize `Vale.<Name>.Terms` and `Vale.<Name>.Avoid`.
+- `Vale.Repetition` flags repeated words (`the the`) across letters in the same sentence unless separated by a code span or covered by an accepted term.
+- `Vale.Spelling` loads only when a glob references `Vale` or `Vale.*`, merging each package's `config/dictionaries` and `config/ignore/*.txt` onto the built-in English dictionary. Configure via `Vale.Spelling: off` or `params`.
+
+[hakkiri:skill:vocab] end of topic v<VERSION>

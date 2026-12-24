@@ -12,14 +12,19 @@
 use super::model::Model;
 use super::token::{Mark, NUMBER, Token};
 
+/// Whether a bare number immediately precedes the current token.
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(super) enum Preceding {
+    Number,
+    Other,
+}
+
 /// Whether `current`, which is followed by `next`, ends a sentence.
-///
-/// `after_number` is whether a number comes right before `current`.
 pub(super) fn ends_sentence(
     model: &Model,
     current: &Token<'_>,
     next: &Token<'_>,
-    after_number: bool,
+    preceding: Preceding,
 ) -> bool {
     if current.internal_after {
         return false;
@@ -27,12 +32,17 @@ pub(super) fn ends_sentence(
     match current.mark {
         Mark::None => false,
         Mark::Strong => true,
-        Mark::Period | Mark::Ellipsis => after_period(model, current, next, after_number),
+        Mark::Period | Mark::Ellipsis => after_period(model, current, next, preceding),
     }
 }
 
 /// The decision for a token that ends in a period or an ellipsis.
-fn after_period(model: &Model, current: &Token<'_>, next: &Token<'_>, after_number: bool) -> bool {
+fn after_period(
+    model: &Model,
+    current: &Token<'_>,
+    next: &Token<'_>,
+    preceding: Preceding,
+) -> bool {
     // `vs.` sets two things against each other.
     // A capital or a number after it stays in the same sentence.
     if current.is_versus() {
@@ -41,7 +51,7 @@ fn after_period(model: &Model, current: &Token<'_>, next: &Token<'_>, after_numb
     let first = current.first_look(model.abbreviations());
     let next_first = next.first_look(model.abbreviations());
     let kind = current.kind_without_period();
-    let next_kind = next.kind_without_sentence_period(next_first.sentence_break);
+    let next_kind = next.kind_without_sentence_period(next_first);
     // A collocation: the period belongs to an abbreviation here.
     if model.is_collocation(&kind, &next_kind) {
         return false;
@@ -50,7 +60,11 @@ fn after_period(model: &Model, current: &Token<'_>, next: &Token<'_>, after_numb
     let starts = starts_sentence(model, next, &next_kind);
     // The abbreviation of a unit after a number, as in `5 ms.`, ends the
     // sentence before a capitalized word, which no name follows.
-    if first.abbreviation && after_number && current.is_unit() && next.first_upper() {
+    if first.abbreviation
+        && preceding == Preceding::Number
+        && current.is_unit()
+        && next.first_upper()
+    {
         return true;
     }
     // An abbreviation or an ellipsis ends the sentence only when the next

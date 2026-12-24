@@ -6,13 +6,13 @@ use std::path::{Component, Path, PathBuf};
 use std::{fs, path};
 
 use hakkiri::alert::Alert;
-use hakkiri::rule::{self, LoadError, Rule, TestCase, alert_lines, cases_from_text};
+use hakkiri::rule::{LoadError, Rule, TestCase, alert_lines, cases_from_text, rule_name};
 use hakkiri::{Language, engine, parse, parse_ignoring};
 
 use crate::cli::{OnUnknown, TestArgs};
 use crate::config::{self, Project};
 use crate::files::{FIRST_LINE, file_language, is_skipped, languages_of};
-use crate::report::{CaseResult, Failure, Tests, Uncovered};
+use crate::report::{CaseResult, Coverage, Failure, Tests, Uncovered};
 use crate::run::lint_planned;
 
 /// The suffix of a file that contains only cases.
@@ -65,13 +65,8 @@ pub(crate) fn test(args: &TestArgs) -> Tests {
     } else {
         Vec::new()
     };
-    Tests::new(
-        runner.files,
-        runner.results,
-        uncovered,
-        failures,
-        args.coverage,
-    )
+    let coverage = if args.coverage { Coverage::Measured } else { Coverage::Skipped };
+    Tests::new(runner.files, runner.results, uncovered, failures, coverage)
 }
 
 /// `path` as a report prints it: `/` between the parts and no `.` part.
@@ -468,13 +463,13 @@ impl Runner {
                 let mut parts = relative.components();
                 if let (Some(first), Some(_)) = (parts.next(), parts.next()) {
                     let style = package.join(first);
-                    return Ok((rule::rule_name(&style, candidate)?, package.to_path_buf()));
+                    return Ok((rule_name(&style, candidate)?, package.to_path_buf()));
                 }
             }
         }
         let style = absolute.parent().ok_or("the rule has no style folder")?;
         let package = style.parent().ok_or("the rule has no package")?;
-        Ok((rule::rule_name(style, &absolute)?, package.to_path_buf()))
+        Ok((rule_name(style, &absolute)?, package.to_path_buf()))
     }
 
     /// The rule file at `path`, read once.

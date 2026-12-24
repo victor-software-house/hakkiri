@@ -11,9 +11,10 @@
 
 mod yaml;
 
+use std::fs::{self, DirEntry};
+use std::io;
 use std::path::Component::Normal;
 use std::path::{Path, PathBuf};
-use std::{fs, io};
 
 use hakkiri::rule::{Exceptions, LoadProblem};
 
@@ -50,7 +51,7 @@ pub(crate) fn find(package: &Path, name: &str) -> Option<PathBuf> {
 
 /// What a file of a vocabulary is.
 #[derive(Clone, Copy)]
-enum Kind {
+enum FileFormat {
     Accept,
     Reject,
     Yaml,
@@ -78,10 +79,10 @@ pub(crate) fn read(
     let mut accepted = Vec::new();
     let mut rejected = Vec::new();
     let mut problems = Vec::new();
-    for (path, kind) in lists {
+    for (path, format) in lists {
         let relative = path.strip_prefix(folder).unwrap_or(&path);
         let file = shown.join(relative);
-        if matches!(kind, Kind::Yaml) {
+        if matches!(format, FileFormat::Yaml) {
             match yaml::read(&path, &file, dictionaries) {
                 Ok(read) => {
                     accepted.extend(read.accepted);
@@ -91,7 +92,7 @@ pub(crate) fn read(
             }
             continue;
         }
-        let accepts = matches!(kind, Kind::Accept);
+        let accepts = matches!(format, FileFormat::Accept);
         let text = match fs::read_to_string(&path) {
             Ok(text) => text,
             Err(error) => {
@@ -129,19 +130,19 @@ pub(crate) fn read(
 }
 
 /// Each list under `folder`, in name order, and what it is.
-fn walk(folder: &Path, lists: &mut Vec<(PathBuf, Kind)>) -> io::Result<()> {
+fn walk(folder: &Path, lists: &mut Vec<(PathBuf, FileFormat)>) -> io::Result<()> {
     let mut entries = fs::read_dir(folder)?.collect::<io::Result<Vec<_>>>()?;
-    entries.sort_by_key(fs::DirEntry::file_name);
+    entries.sort_by_key(DirEntry::file_name);
     for entry in entries {
         let path = entry.path();
         if entry.file_type()?.is_dir() {
             walk(&path, lists)?;
         } else if entry.file_name() == "accept.txt" {
-            lists.push((path, Kind::Accept));
+            lists.push((path, FileFormat::Accept));
         } else if entry.file_name() == "reject.txt" {
-            lists.push((path, Kind::Reject));
+            lists.push((path, FileFormat::Reject));
         } else if entry.file_name() == "vocab.yml" || entry.file_name() == "vocab.yaml" {
-            lists.push((path, Kind::Yaml));
+            lists.push((path, FileFormat::Yaml));
         }
     }
     Ok(())

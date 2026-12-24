@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::{fs, io, panic, thread};
+use std::thread::{self, Builder};
+use std::{fs, io, panic};
 
 use hakkiri::alert::Alert;
 use hakkiri::control::apply_levels;
@@ -185,21 +186,17 @@ fn parallel<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> io:
     let mut done = thread::scope(|scope| -> io::Result<Vec<(usize, R)>> {
         let mut workers = Vec::new();
         for _ in 0..threads {
-            workers.push(
-                thread::Builder::new()
-                    .stack_size(STACK)
-                    .spawn_scoped(scope, || {
-                        let mut out = Vec::new();
-                        loop {
-                            let index = next.fetch_add(1, Ordering::Relaxed);
-                            let Some(item) = items.get(index) else {
-                                break;
-                            };
-                            out.push((index, work(item)));
-                        }
-                        out
-                    })?,
-            );
+            workers.push(Builder::new().stack_size(STACK).spawn_scoped(scope, || {
+                let mut out = Vec::new();
+                loop {
+                    let index = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(item) = items.get(index) else {
+                        break;
+                    };
+                    out.push((index, work(item)));
+                }
+                out
+            })?);
         }
         let mut done = Vec::new();
         for worker in workers {

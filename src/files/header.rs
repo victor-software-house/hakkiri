@@ -67,13 +67,14 @@ impl Comments {
 ///
 /// The `#!` line of a script is skipped.
 pub(super) fn is_generated(language: Language, head: &[u8]) -> bool {
-    let text = String::from_utf8_lossy(head);
+    let raw = String::from_utf8_lossy(head);
+    let text: &str = &raw;
     let end = text
         .match_indices('\n')
         .nth(LINES - 1)
         .map_or(text.len(), |(at, _)| at);
     let comments = Comments::of(language);
-    let mut rest = &text[..end];
+    let mut rest = text.get(..end).unwrap_or(text);
     // `#![` opens an attribute of a Rust file, which is content.
     if comments.line.is_some() && rest.starts_with("#!") && !rest.starts_with("#![") {
         rest = rest.split_once('\n').map_or("", |(_, after)| after);
@@ -91,7 +92,12 @@ pub(super) fn is_generated(language: Language, head: &[u8]) -> bool {
 fn has_marker(comment: &str) -> bool {
     let in_word = |c: char| c.is_alphanumeric() || c == '_';
     comment.match_indices(MARKER).any(|(at, _)| {
-        !comment[..at].ends_with(in_word) && !comment[at + MARKER.len()..].starts_with(in_word)
+        comment
+            .get(..at)
+            .is_none_or(|before| !before.ends_with(in_word))
+            && comment
+                .get(at + MARKER.len()..)
+                .is_none_or(|after| !after.starts_with(in_word))
     })
 }
 

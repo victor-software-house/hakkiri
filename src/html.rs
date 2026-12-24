@@ -42,7 +42,7 @@ use std::collections::HashMap;
 use std::mem;
 use std::ops::Range;
 
-use crate::entity;
+use crate::entity::{self, Context};
 use crate::tree::{Join, Reading, Scope};
 
 /// The inline tags: an end tag of one resets nothing.
@@ -96,7 +96,7 @@ struct Attribute {
     /// The name, in lowercase.
     key: String,
     /// The bytes of the value, quotes aside.
-    value: Range<usize>,
+    span: Range<usize>,
 }
 
 /// A start, end or self-closing tag.
@@ -113,7 +113,7 @@ impl Tag {
         self.attributes
             .iter()
             .find(|attribute| attribute.key == "class")
-            .and_then(|attribute| html.get(attribute.value.clone()))
+            .and_then(|attribute| html.get(attribute.span.clone()))
             .is_some_and(|class| class.split(' ').any(|name| SKIP_CLASSES.contains(&name)))
     }
 }
@@ -134,7 +134,7 @@ enum Token {
 /// A state of the script reader.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Script {
-    Data,
+    Text,
     LessThan,
     EndTagOpen,
     EscapeStart,
@@ -236,7 +236,7 @@ impl<'a> Tokenizer<'a> {
                     return Token::Comment(lt..self.at);
                 }
                 if c.is_ascii_alphabetic() {
-                    let tag = self.read_tag(false);
+                    let tag = self.read_tag(Attributes::Discard);
                     return if self.eof { Token::Eof } else { Token::End(tag) };
                 }
                 self.back();
@@ -283,7 +283,7 @@ impl<'a> Tokenizer<'a> {
     /// script.
     /// The HTML5 standard defines this.
     fn read_script(&mut self) {
-        let mut state = Script::Data;
+        let mut state = Script::Text;
         loop {
             let Some(next) = self.script_step(state) else {
                 return;
@@ -296,16 +296,17 @@ impl<'a> Tokenizer<'a> {
     /// when the content ends.
     fn script_step(&mut self, state: Script) -> Option<Script> {
         use Script::{
-            Data, DoubleEscapeEnd, DoubleEscapeStart, DoubleEscaped, DoubleEscapedDash,
+            DoubleEscapeEnd, DoubleEscapeStart, DoubleEscaped, DoubleEscapedDash,
             DoubleEscapedDashDash, DoubleEscapedLessThan, EndTagOpen, EscapeStart, EscapeStartDash,
             Escaped, EscapedDash, EscapedDashDash, EscapedEndTagOpen, EscapedLessThan, LessThan,
+            Text,
         };
         match state {
             EndTagOpen | EscapedEndTagOpen => {
                 if self.read_raw_end_tag("script") || self.eof {
                     return None;
                 }
-                Some(if state == EndTagOpen { Data } else { Escaped })
+                Some(if state == EndTagOpen { Text } else { Escaped })
             }
             DoubleEscapeStart => {
                 self.back();
@@ -333,7 +334,7 @@ impl<'a> Tokenizer<'a> {
                 }
                 Some(DoubleEscaped)
             }
-            Data
+            Text
             | LessThan
             | EscapeStart
             | EscapeStartDash
@@ -347,7 +348,7 @@ impl<'a> Tokenizer<'a> {
             | DoubleEscapedLessThan => {
                 let c = self.read()?;
                 Some(match (state, c) {
-                    (Data, b'<') => LessThan,
+                    (Text, b'<') => LessThan,
                     (LessThan, b'/') => EndTagOpen,
                     (LessThan, b'!') => EscapeStart,
                     (EscapeStart, b'-') => EscapeStartDash,
@@ -364,13 +365,13 @@ impl<'a> Tokenizer<'a> {
                     (DoubleEscapedLessThan, b'/') => DoubleEscapeEnd,
                     // The states above that read an end tag or a word give no
                     // byte here.
-                    (EscapedDashDash | DoubleEscapedDashDash, b'>') | (Data | EndTagOpen, _) => {
-                        Data
+                    (EscapedDashDash | DoubleEscapedDashDash, b'>') | (Text | EndTagOpen, _) => {
+                        Text
                     }
                     (LessThan | EscapeStart | EscapeStartDash | EscapedLessThan, _) => {
                         // A byte that starts nothing is read again as script.
                         self.back();
-                        Data
+                        Text
                     }
                     (DoubleEscapedLessThan, _) => {
                         self.back();
@@ -408,7 +409,7 @@ impl<'a> Tokenizer<'a> {
 
     /// Reads a start tag whose `<` and first letter are read.
     fn read_start_tag(&mut self) -> Token {
-        let tag = self.read_tag(true);
+        let tag = self.read_tag(Attributes::Keep);
         if self.eof {
             return Token::Eof;
         }
@@ -419,7 +420,7 @@ impl<'a> Tokenizer<'a> {
         let last_value_end = tag
             .attributes
             .last()
-            .map(|attribute| attribute.value.end.wrapping_sub(1));
+            .map(|attribute| attribute.span.end.wrapping_sub(1));
         let self_closing =
             self.bytes.get(before_close) == Some(&b'/') && last_value_end != Some(before_close);
         if self_closing { Token::SelfClosing(tag) } else { Token::Start(tag) }
@@ -427,7 +428,7 @@ impl<'a> Tokenizer<'a> {
 
     /// Reads the name and attributes of a tag whose `<` and first letter are
     /// read, up to its `>`.
-    fn read_tag(&mut self, save: bool) -> Tag {
+    fn read_tag(&mut self, attributes: Attributes) -> Tag {
         let name_start = self.at - 1;
         let name_end = loop {
             match self.read() {
@@ -460,12 +461,12 @@ impl<'a> Tokenizer<'a> {
                 Some(_) => self.back(),
             }
             let key = self.read_attribute_key();
-            let value = self.read_attribute_value();
+            let span = self.read_attribute_span();
             let key = String::from_utf8_lossy(self.bytes.get(key).unwrap_or_default())
                 .to_ascii_lowercase();
             let seen = tag.attributes.iter().any(|attribute| attribute.key == key);
-            if save && !key.is_empty() && !seen {
-                tag.attributes.push(Attribute { key, value });
+            if attributes == Attributes::Keep && !key.is_empty() && !seen {
+                tag.attributes.push(Attribute { key, span });
             }
             self.skip_blanks();
             if self.eof {
@@ -489,7 +490,7 @@ impl<'a> Tokenizer<'a> {
         start..self.at
     }
 
-    fn read_attribute_value(&mut self) -> Range<usize> {
+    fn read_attribute_span(&mut self) -> Range<usize> {
         let mut value = self.at..self.at;
         self.skip_blanks();
         if self.eof {
@@ -688,7 +689,7 @@ pub(crate) struct Piece {
 /// An inline element and the pieces it holds.
 #[derive(Debug)]
 pub(crate) struct Capture {
-    pub(crate) kind: Inline,
+    pub(crate) inline: Inline,
     /// The indexes of its first piece and the one after its last.
     pub(crate) pieces: Range<usize>,
 }
@@ -732,7 +733,7 @@ const fn is_blank_char(c: char) -> bool {
 /// A reference that stands for blank text, such as `&#32;`, counts as blank
 /// too. Vale reads the references of a text before it trims it.
 fn trim_blank(raw: &str) -> Range<usize> {
-    let references = entity::references(raw, false);
+    let references = entity::references(raw, Context::Text);
     let blank = |text: &str| text.chars().all(is_blank_char);
     let mut start = 0;
     let mut end = raw.len();
@@ -804,11 +805,30 @@ struct Spacer {
     pad_comment: Option<char>,
 }
 
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Attributes {
+    Keep,
+    Discard,
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Flow {
+    Inline,
+    Block,
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Masking {
+    None,
+    Class,
+    Href,
+}
+
 impl Spacer {
     /// A start tag that Vale reads as the opening of an element.
-    fn open(&mut self, inline_or_void: bool, masks: bool) {
-        self.inline = inline_or_void;
-        self.skip = masks;
+    fn open(&mut self, flow: Flow, name: &str) {
+        self.inline = flow == Flow::Inline;
+        self.skip = MASKED_TAGS.contains(&name) || SKIP_TAGS.contains(&name);
         self.closed_inline = false;
         self.pad_comment = None;
     }
@@ -851,11 +871,8 @@ impl Spacer {
         match Tokenizer::new(html).read_token() {
             Token::Start(tag) => {
                 let name = tag.name.as_str();
-                let inline = INLINE_TAGS.contains(&name) || VOID_TAGS.contains(&name);
-                self.open(
-                    inline,
-                    MASKED_TAGS.contains(&name) || SKIP_TAGS.contains(&name),
-                );
+                let is_inline = INLINE_TAGS.contains(&name) || VOID_TAGS.contains(&name);
+                self.open(if is_inline { Flow::Inline } else { Flow::Block }, name);
             }
             Token::End(tag) => {
                 if INLINE_TAGS.contains(&tag.name.as_str()) {
@@ -880,18 +897,11 @@ impl Spacer {
     /// A text token `decoded`, as the tokenizer gives it.
     ///
     /// `last` is the last character of the block so far.
-    /// `class_skipped` is whether the element before the text has a class that
-    /// Vale leaves out.
-    /// `is_href` is whether the text is the address of the link before it.
+    /// `masking` shows whether a skipped class or matching link `href` masks
+    /// the text.
     ///
     /// Returns how the text reads, or `None` when it is blank.
-    fn text(
-        &mut self,
-        decoded: &str,
-        last: Option<char>,
-        class_skipped: bool,
-        is_href: bool,
-    ) -> Option<Reading> {
+    fn text(&mut self, decoded: &str, last: Option<char>, masking: Masking) -> Option<Reading> {
         let body = decoded.trim_matches(is_blank_char);
         if body.is_empty() {
             self.trailing = separator(decoded.chars().next_back());
@@ -902,8 +912,8 @@ impl Spacer {
             sep = self.pad_comment;
         }
         self.pad_comment = None;
-        let masking = self.skip || class_skipped;
-        let starter = !masking && body.chars().next().is_some_and(closes);
+        let masked_before = self.skip || masking == Masking::Class;
+        let starter = !masked_before && body.chars().next().is_some_and(closes);
         let mut lead = if self.closed_inline && sep.is_some() {
             sep
         } else if !self.closed_inline && self.inline && !starter {
@@ -927,14 +937,14 @@ impl Spacer {
                 Some(_) => Join::Space,
                 None => Join::Nothing,
             },
-            masked: masking || is_href,
+            masked: masked_before || masking == Masking::Href,
         })
     }
 }
 
 /// An inline element that is still open.
 struct Open {
-    kind: Inline,
+    inline: Inline,
     tag: String,
     /// The index of the first piece after its start tag.
     first: usize,
@@ -942,7 +952,7 @@ struct Open {
 
 /// Which tag a token is.
 #[derive(Clone, Copy, Eq, PartialEq)]
-enum Kind {
+enum TagForm {
     Start,
     SelfClosing,
     End,
@@ -1152,16 +1162,16 @@ pub(crate) fn resets_scope(html: &str) -> bool {
 impl Walker {
     fn token(&mut self, html: &str, token: Token) {
         match token {
-            Token::Eof => self.flush(true),
+            Token::Eof => self.flush(None),
             Token::Text(range) => self.text(html, range),
             Token::Comment(_) => {
                 self.spacer.comment();
                 self.previous_skipped = false;
                 self.previous_href.clear();
             }
-            Token::Start(tag) => self.tag(html, &tag, Kind::Start),
-            Token::SelfClosing(tag) => self.tag(html, &tag, Kind::SelfClosing),
-            Token::End(tag) => self.tag(html, &tag, Kind::End),
+            Token::Start(tag) => self.tag(html, &tag, TagForm::Start),
+            Token::SelfClosing(tag) => self.tag(html, &tag, TagForm::SelfClosing),
+            Token::End(tag) => self.tag(html, &tag, TagForm::End),
         }
     }
 
@@ -1172,14 +1182,14 @@ impl Walker {
             .any(|tag| INLINE_TAGS.contains(&tag.as_str()))
     }
 
-    fn tag(&mut self, html: &str, tag: &Tag, kind: Kind) {
+    fn tag(&mut self, html: &str, tag: &Tag, form: TagForm) {
         let name = tag.name.as_str();
         let mut inline = INLINE_TAGS.contains(&name);
         let void = VOID_TAGS.contains(&name);
-        if kind == Kind::Start && !inline && !void && self.inside_inline() {
+        if form == TagForm::Start && !inline && !void && self.inside_inline() {
             *self.promoted.entry(tag.name.clone()).or_default() += 1;
             inline = true;
-        } else if kind == Kind::End
+        } else if form == TagForm::End
             && !inline
             && let Some(count) = self.promoted.get_mut(name)
             && *count > 0
@@ -1190,7 +1200,7 @@ impl Walker {
         if let Some((class_tag, begin, end)) = &mut self.class_block
             && class_tag == name
         {
-            if kind == Kind::Start {
+            if form == TagForm::Start {
                 *begin += 1;
             } else {
                 *end += 1;
@@ -1201,9 +1211,9 @@ impl Walker {
             .as_ref()
             .is_some_and(|(_, begin, end)| begin == end && *begin > 0);
         let skipped_class = tag.skipped_class(html);
-        if kind == Kind::Start && !inline && !void {
+        if form == TagForm::Start && !inline && !void {
             self.enclosing.push((tag.name.clone(), skipped_class));
-        } else if kind == Kind::End
+        } else if form == TagForm::End
             && !inline
             && let Some(at) = self.enclosing.iter().rposition(|(open, _)| open == name)
         {
@@ -1211,26 +1221,27 @@ impl Walker {
         }
         let block_skip = skipped_class && !inline;
         let skips = SKIP_TAGS.contains(&name);
-        if kind == Kind::Start && !inline && (skips || block_skip) {
+        if form == TagForm::Start && !inline && (skips || block_skip) {
             if block_skip {
                 self.class_block = Some((tag.name.clone(), 1, 0));
             }
             self.in_block = true;
-        } else if self.in_block && (closes_class || kind == Kind::End && !inline && skips) {
+        } else if self.in_block && (closes_class || form == TagForm::End && !inline && skips) {
             self.in_block = false;
             if closes_class {
                 self.class_block = None;
             }
-        } else if kind == Kind::Start {
-            self.start(tag, inline, void);
-        } else if kind == Kind::End && inline {
+        } else if form == TagForm::Start {
+            let flow = if inline || void { Flow::Inline } else { Flow::Block };
+            self.start(tag, flow);
+        } else if form == TagForm::End && inline {
             self.end_inline(name);
-        } else if kind == Kind::SelfClosing && inline {
+        } else if form == TagForm::SelfClosing && inline {
             self.spacer.self_closing_inline();
         }
-        if kind == Kind::End && !inline {
+        if form == TagForm::End && !inline {
             self.walk.resets = true;
-            self.flush(false);
+            self.flush(Some(self.token_at));
             self.reset();
         }
         self.previous_skipped = skipped_class;
@@ -1238,17 +1249,17 @@ impl Walker {
             .attributes
             .iter()
             .find(|attribute| attribute.key == "href")
-            .and_then(|attribute| html.get(attribute.value.clone()))
-            .map_or_default(|href| entity::unescape(href, true).into_owned());
+            .and_then(|attribute| html.get(attribute.span.clone()))
+            .map_or_default(|href| entity::unescape(href, Context::Attribute).into_owned());
         if !skipped_class && !self.enclosing.iter().any(|(_, skipped)| *skipped) {
             self.attributes(html, tag);
         }
     }
 
     /// A start tag that no skip reads past.
-    fn start(&mut self, tag: &Tag, inline: bool, void: bool) {
-        if !inline && !void && self.nonblank {
-            self.flush(false);
+    fn start(&mut self, tag: &Tag, flow: Flow) {
+        if flow == Flow::Block && self.nonblank {
+            self.flush(Some(self.token_at));
             self.reset();
         }
         // Vale reads an `em` or a `b` in a `code` as a `code`.
@@ -1258,14 +1269,11 @@ impl Walker {
         } else {
             tag.name.as_str()
         };
-        self.spacer.open(
-            inline || void,
-            MASKED_TAGS.contains(&name) || SKIP_TAGS.contains(&name),
-        );
+        self.spacer.open(flow, name);
         self.code_next = CODE_TAGS.contains(&name);
-        if let Some(kind) = Inline::of(name) {
+        if let Some(inline) = Inline::of(name) {
             self.open.push(Open {
-                kind,
+                inline,
                 tag: name.to_owned(),
                 first: self.pieces.len(),
             });
@@ -1283,7 +1291,7 @@ impl Walker {
             && let Some(open) = self.open.pop()
         {
             self.captures.push(Capture {
-                kind: open.kind,
+                inline: open.inline,
                 pieces: open.first..self.pieces.len(),
             });
         }
@@ -1296,7 +1304,7 @@ impl Walker {
             tag.attributes
                 .iter()
                 .find(|attribute| attribute.key == key)
-                .map(|attribute| (attribute.value.clone(), html.get(attribute.value.clone())))
+                .map(|attribute| (attribute.span.clone(), html.get(attribute.span.clone())))
         };
         if let Some((range, Some(title))) = value("title")
             && !title.is_empty()
@@ -1338,14 +1346,16 @@ impl Walker {
             return;
         }
         let raw = html.get(range.clone()).unwrap_or_default();
-        let decoded = entity::unescape(raw, false);
+        let decoded = entity::unescape(raw, Context::Text);
         let body = decoded.trim_matches(is_blank_char);
-        let Some(reading) = self.spacer.text(
-            &decoded,
-            self.last,
-            class_skipped,
-            !href.is_empty() && href == body,
-        ) else {
+        let masking = if class_skipped {
+            Masking::Class
+        } else if !href.is_empty() && href == body {
+            Masking::Href
+        } else {
+            Masking::None
+        };
+        let Some(reading) = self.spacer.text(&decoded, self.last, masking) else {
             return;
         };
         let code = mem::take(&mut self.code_next);
@@ -1364,12 +1374,12 @@ impl Walker {
     }
 
     /// Gives the text so far to the walk, under the tags that are open.
-    fn flush(&mut self, at_end: bool) {
+    fn flush(&mut self, flushed_at: Option<usize>) {
         if !self.nonblank {
             return;
         }
         self.walk.blocks.push(Block {
-            flushed_at: (!at_end).then_some(self.token_at),
+            flushed_at,
             place: Place::of(&self.history),
             pieces: mem::take(&mut self.pieces),
             captures: mem::take(&mut self.captures),
@@ -1452,9 +1462,9 @@ pub(crate) fn inline_reads(
                 }
             }
             range.start += text.len() - text.trim_start_matches(is_blank_char).len();
-            let decoded = entity::unescape(text, false);
+            let decoded = entity::unescape(text, Context::Text);
             spacer
-                .text(&decoded, last, false, false)
+                .text(&decoded, last, Masking::None)
                 .unwrap_or_default()
         };
         if tag_after {

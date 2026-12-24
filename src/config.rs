@@ -17,11 +17,12 @@ mod raw;
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::io::{self, Error as IoError};
 use std::path::{Component, Path, PathBuf};
-use std::{fs, io, mem, path, slice};
+use std::{fs, mem, path, slice};
 
 use ctl_core::input::{CONFIG_DIR, ConfigSearch, FieldPath, Input, Tagged, project_root_of};
-use garde::Validate;
+use garde::{Error as GardeError, Validate};
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 use hakkiri::Language;
 use hakkiri::engine::DEFAULT_CODE_SPAN_SIZE;
@@ -32,7 +33,7 @@ use hakkiri::rule::{
 };
 use ignored::IgnoreList;
 use options::RunOptions;
-use raw::{Ignored, Ordered, Setting, Value};
+use raw::{Ignored, Ordered, RawParam, Setting};
 use serde::Deserialize;
 
 use crate::cli::{FailLevel, OnUnknown, Reaction};
@@ -160,7 +161,7 @@ struct Entry {
 )]
 fn level_ok(value: &Option<String>, _: &Known) -> garde::Result {
     match value.as_deref() {
-        Some(name) if level_named(name).is_none() => Err(garde::Error::new(format!(
+        Some(name) if level_named(name).is_none() => Err(GardeError::new(format!(
             "`{name}` is not a level: use {LEVELS}"
         ))),
         _ => Ok(()),
@@ -174,7 +175,7 @@ fn level_ok(value: &Option<String>, _: &Known) -> garde::Result {
 fn words_ok(value: &Option<Tagged<u64>>, _: &Known) -> garde::Result {
     match value {
         Some(Tagged(words, _)) if u8::try_from(*words).is_err() => {
-            Err(garde::Error::new(too_many_words(*words)))
+            Err(GardeError::new(too_many_words(*words)))
         }
         _ => Ok(()),
     }
@@ -182,15 +183,15 @@ fn words_ok(value: &Option<Tagged<u64>>, _: &Known) -> garde::Result {
 
 fn entry_ok(entry: &Entry, _: &Known) -> garde::Result {
     match (&entry.path, &entry.url, &entry.sha256) {
-        (Some(_), Some(_), _) => Err(garde::Error::new(
+        (Some(_), Some(_), _) => Err(GardeError::new(
             "an entry has a `path` or a `url`, never both",
         )),
-        (Some(_), None, Some(_)) => Err(garde::Error::new(
+        (Some(_), None, Some(_)) => Err(GardeError::new(
             "`sha256` belongs to a `url`, and this entry has a `path`",
         )),
-        (None, Some(_), None) => Err(garde::Error::new("a `url` needs its `sha256`")),
+        (None, Some(_), None) => Err(GardeError::new("a `url` needs its `sha256`")),
         (None, Some(url), Some(sha256)) => url_ok(url, sha256),
-        (None, None, _) => Err(garde::Error::new(
+        (None, None, _) => Err(GardeError::new(
             "an entry needs a `path` to a folder of styles",
         )),
         (Some(_), None, None) => Ok(()),
@@ -205,12 +206,12 @@ fn vocab_known(name: &str, known: &Known) -> garde::Result {
     };
     match holders.get(name).map(Vec::as_slice) {
         Some([_]) => Ok(()),
-        Some([first, second, ..]) => Err(garde::Error::new(format!(
+        Some([first, second, ..]) => Err(GardeError::new(format!(
             "the vocabulary `{name}` is in both `{}` and `{}`",
             first.display(),
             second.display()
         ))),
-        _ => Err(garde::Error::new(format!(
+        _ => Err(GardeError::new(format!(
             "`{name}` is not a vocabulary in any package"
         ))),
     }
@@ -219,7 +220,7 @@ fn vocab_known(name: &str, known: &Known) -> garde::Result {
 /// Whether a package `url` and its `sha256` have the shape a fetch needs.
 fn url_ok(url: &str, sha256: &str) -> garde::Result {
     if !(url.starts_with("https://") || url.starts_with("http://")) {
-        return Err(garde::Error::new(
+        return Err(GardeError::new(
             "a package `url` starts with `https://` or `http://`",
         ));
     }
@@ -228,7 +229,7 @@ fn url_ok(url: &str, sha256: &str) -> garde::Result {
             .bytes()
             .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
     {
-        return Err(garde::Error::new("`sha256` is 64 lowercase hex digits"));
+        return Err(GardeError::new("`sha256` is 64 lowercase hex digits"));
     }
     Ok(())
 }
@@ -302,7 +303,7 @@ fn specificity(pattern: &str) -> Specificity {
         }
         match c {
             '/' => {
-                close(&pattern[start..at], held, other);
+                close(pattern.get(start..at).unwrap_or_default(), held, other);
                 (start, held, other) = (at + 1, 0, false);
             }
             '\\' => {
@@ -317,7 +318,7 @@ fn specificity(pattern: &str) -> Specificity {
             _ => held += 1,
         }
     }
-    close(&pattern[start..], held, other);
+    close(pattern.get(start..).unwrap_or_default(), held, other);
     (only, mixed, Reverse(recursive), literals)
 }
 
@@ -340,9 +341,9 @@ fn alternatives(pattern: &str) -> Option<Vec<String>> {
                 for until in commas.into_iter().chain([close]) {
                     pending.push(format!(
                         "{}{}{}",
-                        &glob[..open],
-                        &glob[from..until],
-                        &glob[close + 1..]
+                        glob.get(..open).unwrap_or_default(),
+                        glob.get(from..until).unwrap_or_default(),
+                        glob.get(close + 1..).unwrap_or_default()
                     ));
                     from = until + 1;
                 }
@@ -568,12 +569,14 @@ impl Ranking {
         }
         let mut order: Vec<usize> = (0..all.len()).collect();
         order.sort_by_key(|&branch| {
-            let (specificity, origin, index, _) = &all[branch];
-            (*specificity, *origin, *index)
+            all.get(branch)
+                .map(|(specificity, origin, index, _)| (*specificity, *origin, *index))
         });
         let mut rank = vec![0; all.len()];
         for (place, &branch) in order.iter().enumerate() {
-            rank[branch] = place;
+            if let Some(slot) = rank.get_mut(branch) {
+                *slot = place;
+            }
         }
         let mut set = GlobSetBuilder::new();
         for (_, _, _, branch) in &all {
@@ -588,7 +591,10 @@ impl Ranking {
                     .zip(rank)
                     .map(|((_, _, index, _), rank)| (*index, rank))
                     .collect(),
-                order: order.into_iter().map(|branch| all[branch].2).collect(),
+                order: order
+                    .into_iter()
+                    .filter_map(|branch| all.get(branch).map(|entry| entry.2))
+                    .collect(),
             },
             Err(error) => {
                 let message = format!("the globs do not compile together: {error}");
@@ -606,7 +612,10 @@ impl Ranking {
     /// Every glob in the rank of its alternatives, from the lowest, a glob once
     /// for each of its alternatives.
     fn ranked(&self) -> Vec<&Glob> {
-        self.order.iter().map(|&index| &self.globs[index]).collect()
+        self.order
+            .iter()
+            .filter_map(|&index| self.globs.get(index))
+            .collect()
     }
 
     /// The globs that match `path`, from the lowest rank to the highest, each
@@ -614,7 +623,9 @@ impl Ranking {
     fn matching(&self, path: &str) -> Vec<&Glob> {
         let mut best: HashMap<usize, usize> = HashMap::new();
         for branch in self.set.matches(path) {
-            let (index, rank) = self.branches[branch];
+            let Some(&(index, rank)) = self.branches.get(branch) else {
+                continue;
+            };
             let top = best.entry(index).or_insert(rank);
             *top = (*top).max(rank);
         }
@@ -625,7 +636,7 @@ impl Ranking {
         ranked.sort_unstable();
         ranked
             .into_iter()
-            .map(|(_, index)| &self.globs[index])
+            .filter_map(|(_, index)| self.globs.get(index))
             .collect()
     }
 }
@@ -687,8 +698,8 @@ impl Project {
 
     /// Whether `argument` can lead to a file under the project root: a file
     /// under it, or a directory under or above it.
-    pub(crate) fn reaches(&self, argument: &Path, directory: bool) -> bool {
-        if directory {
+    pub(crate) fn reaches(&self, argument: &Path, meta: &fs::Metadata) -> bool {
+        if meta.is_dir() {
             fs::canonicalize(argument).is_ok_and(|real| self.leads_to_root(&real))
         } else {
             self.relative(argument).is_some()
@@ -1058,7 +1069,7 @@ struct Held {
 fn project_root(config: &Path) -> io::Result<PathBuf> {
     let real = fs::canonicalize(config)?;
     if real.parent().is_none() {
-        return Err(io::Error::other("the config file has no folder"));
+        return Err(IoError::other("the config file has no folder"));
     }
     Ok(project_root_of(&real))
 }
@@ -1366,7 +1377,8 @@ pub(crate) fn load(path: &Path, cache_dir: Option<&Path>) -> Result<Project, Loa
             file: &layer.name,
             problems: Vec::new(),
         };
-        refuse_top_level_tag(&layer, origin == project, &mut at);
+        let source = if origin == project { LayerSource::Project } else { LayerSource::Package };
+        refuse_top_level_tag(&layer, source, &mut at);
         for (key, reader) in &layer.raw.formats {
             if let Err(message) = formats.insert(key, reader) {
                 let path = FieldPath::root().key("formats").key(key);
@@ -1379,7 +1391,7 @@ pub(crate) fn load(path: &Path, cache_dir: Option<&Path>) -> Result<Project, Loa
             &loaded,
             &mut at,
             origin,
-            origin == project,
+            source,
         );
         push_globs(&mut globs, read, &mut listed);
         faults.problems.append(&mut at.problems);
@@ -1412,11 +1424,18 @@ pub(crate) fn load(path: &Path, cache_dir: Option<&Path>) -> Result<Project, Loa
     })
 }
 
+/// Whether a config layer came from a package or the project itself.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum LayerSource {
+    Package,
+    Project,
+}
+
 /// Refuses the tag of the top-level `code_span_size` of `layer` when it is no
 /// `!override` of the project's config, on the line of the key.
-fn refuse_top_level_tag(layer: &Layer, project: bool, faults: &mut Faults<'_>) {
+fn refuse_top_level_tag(layer: &Layer, source: LayerSource, faults: &mut Faults<'_>) {
     if let Some(Tagged(_, Some(tag))) = &layer.raw.code_span_size
-        && let Err(message) = forces(tag, project)
+        && let Err(message) = forces(tag, source)
     {
         let key = FieldPath::root().key("code_span_size");
         faults.add(key_line_of(&layer.input, &key), "code_span_size", message);
@@ -1600,9 +1619,9 @@ fn load_packages(
 ///
 /// Only the project's config forces a value, with `!override`, and no other
 /// tag is read.
-fn forces(tag: &str, project: bool) -> Result<bool, String> {
+fn forces(tag: &str, source: LayerSource) -> Result<bool, String> {
     match tag {
-        OVERRIDE if project => Ok(true),
+        OVERRIDE if source == LayerSource::Project => Ok(true),
         OVERRIDE => Err(format!(
             "`{OVERRIDE}` is not allowed in a package's settings: only the project's config forces a value"
         )),
@@ -1619,7 +1638,7 @@ fn forces(tag: &str, project: bool) -> Result<bool, String> {
 /// - a tag that is not `!override`;
 /// - any tag in a package's settings file.
 ///
-/// `origin` is the place of the config file among the layers, and `project`
+/// `origin` is the place of the config file among the layers, and `source`
 /// whether it is the project's.
 fn read_globs(
     files: Ordered<Ordered<Tagged<Setting>>>,
@@ -1627,7 +1646,7 @@ fn read_globs(
     loaded: &Loaded,
     faults: &mut Faults<'_>,
     origin: usize,
-    project: bool,
+    source: LayerSource,
 ) -> Vec<Glob> {
     let known: HashSet<&str> = loaded
         .rules
@@ -1650,7 +1669,7 @@ fn read_globs(
         let (mut normal, mut forced) = (Sets::default(), Sets::default());
         for (key, Tagged(setting, tag)) in settings.0 {
             let at = line_of(input, &glob.clone().key(&key));
-            let force = match tag.as_deref().map(|tag| forces(tag, project)) {
+            let force = match tag.as_deref().map(|tag| forces(tag, source)) {
                 None => false,
                 Some(Ok(force)) => force,
                 Some(Err(message)) => {
@@ -1661,7 +1680,7 @@ fn read_globs(
             let sets = if force { &mut forced } else { &mut normal };
             match (key.as_str(), setting) {
                 ("styles", Setting::List(names)) => {
-                    refuse_empty_styles(&names, at, &pattern, project, faults);
+                    refuse_empty_styles(&names, at, &pattern, source, faults);
                     refuse_unknown_styles(&names, input, &glob, loaded, faults);
                     sets.styles = Some(names);
                 }
@@ -1733,11 +1752,11 @@ fn refuse_empty_styles(
     names: &[String],
     at: Option<usize>,
     pattern: &str,
-    project: bool,
+    source: LayerSource,
     faults: &mut Faults<'_>,
 ) {
     if names.is_empty() {
-        let message = if project {
+        let message = if source == LayerSource::Project {
             format!("is empty: to skip these files, list `{pattern}` under `ignore`")
         } else {
             "is empty: list a style, or remove the key".to_owned()
@@ -1775,7 +1794,7 @@ fn refuse_unknown_styles(
 /// value each: a number, `true` or `false`, or text. What a rule's check does
 /// with a parameter is refused when its rules are read again.
 fn read_params(
-    rules: Ordered<Value>,
+    rules: Ordered<RawParam>,
     input: &Input,
     glob: &FieldPath,
     known: &HashSet<&str>,
@@ -1792,7 +1811,7 @@ fn read_params(
             );
             continue;
         }
-        let Value::Map(values) = value else {
+        let RawParam::Map(values) = value else {
             faults.add(
                 line_of(input, &at),
                 &rule,
@@ -1804,15 +1823,15 @@ fn read_params(
         for (name, value) in values.0 {
             let place = line_of(input, &at.clone().key(&name));
             let param = match value {
-                Value::Bool(value) => Param::Bool(value),
-                Value::Int(value) => Param::Int(value),
-                Value::Float(value) => Param::Float(value),
-                Value::Text(value) => Param::Text(value),
-                Value::Null(()) => {
+                RawParam::Bool(value) => Param::Bool(value),
+                RawParam::Int(value) => Param::Int(value),
+                RawParam::Float(value) => Param::Float(value),
+                RawParam::Text(value) => Param::Text(value),
+                RawParam::Null(()) => {
                     faults.add(place, &name, "needs a value".to_owned());
                     continue;
                 }
-                Value::List(_) | Value::Map(_) => {
+                RawParam::List(_) | RawParam::Map(_) => {
                     faults.add(
                         place,
                         &name,
@@ -1943,7 +1962,12 @@ fn build_variants(
         .collect();
     let halves: [fn(&Glob) -> &Sets; 2] = [|glob| &glob.normal, |glob| &glob.forced];
     for name in names {
-        let Some(index) = loaded.rules.iter().position(|rule| rule.name == name) else {
+        let Some((index, base)) = loaded
+            .rules
+            .iter()
+            .enumerate()
+            .find(|(_, rule)| rule.name == name)
+        else {
             continue;
         };
         let mut sets: Vec<Params> = vec![Params::new()];
@@ -1971,7 +1995,7 @@ fn build_variants(
                 .map(|(name, written)| (name.clone(), written.param.clone()))
                 .collect();
             let key = variant_key(set.iter().map(|(k, w)| (k.as_str(), &w.param)));
-            match loaded.rules[index].with_params(&loaded.packages, &loaded.accepted, &params) {
+            match base.with_params(&loaded.packages, &loaded.accepted, &params) {
                 Ok(rule) => {
                     variants.insert((index, key), rule);
                 }
@@ -1983,13 +2007,12 @@ fn build_variants(
                         params
                             .iter()
                             .filter_map(|one| {
-                                loaded.rules[index]
-                                    .with_params(
-                                        &loaded.packages,
-                                        &loaded.accepted,
-                                        slice::from_ref(one),
-                                    )
-                                    .err()
+                                base.with_params(
+                                    &loaded.packages,
+                                    &loaded.accepted,
+                                    slice::from_ref(one),
+                                )
+                                .err()
                             })
                             .flat_map(|error| error.problems)
                             .collect()

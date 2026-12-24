@@ -268,8 +268,8 @@ fn block_lines(source: &str, range: &Range<usize>) -> Vec<Range<usize>> {
     for line in written.get(header + 1..).unwrap_or_default().split('\n') {
         let end = at + line.len();
         if !line.trim().is_empty() {
-            let width =
-                *width.get_or_insert(line.len() - line.trim_start_matches([' ', '\t']).len());
+            let width = *width
+                .get_or_insert_with(|| line.len() - line.trim_start_matches([' ', '\t']).len());
             let start = (at + width).min(end);
             found.push(start..start + text(source, &(start..end)).trim_end().len());
         }

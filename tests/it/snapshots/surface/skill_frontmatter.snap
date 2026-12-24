@@ -1,0 +1,78 @@
+---
+source: tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+---
+name: hakkiri
+description: "Run the hakkiri prose linter on Markdown, MDX, and source comments: hakkiri check, hakkiri test, .config/hakkiri.yaml, rule packages, rule test cases, alert levels, and exit codes. Use when a repository has .config/hakkiri.yaml, a lint:prose task, or ProseStyle alerts."
+license: AGPL-3.0-or-later
+compatibility: Requires `hakkiri` on PATH.
+allowed-tools: Bash(hakkiri:*)
+---
+
+# hakkiri
+
+Run the hakkiri prose linter on Markdown, MDX, and source comments: hakkiri check, hakkiri test, .config/hakkiri.yaml, rule packages, rule test cases, alert levels, and exit codes. Use when a repository has .config/hakkiri.yaml, a lint:prose task, or ProseStyle alerts.
+
+## Overview
+
+`hakkiri check` lints Markdown, MDX, and source comments (Rust, TypeScript, TSX, JavaScript, Go, Swift, YAML, TOML, Shell) under `.config/hakkiri.yaml`. `hakkiri test` runs rule test cases.
+
+### Output and exit status
+
+Each alert prints as `path:line:column: level Rule: message`, followed by the count line. Pass `--format json` or `--json` (`HAKKIRI_JSON`) for one JSON object (`alerts`, `failures`, `files`), or `--stream` for NDJSON. JSON never contains ANSI escape bytes.
+
+| Exit | Meaning                                                                                                             |
+| ---: | ------------------------------------------------------------------------------------------------------------------- |
+|    0 | No reported alert reaches `--fail-level`.                                                                           |
+|    1 | At least one reported alert reaches `--fail-level` (default `error`), or a test case failed or a rule is uncovered. |
+|    2 | Config or rule fault, unreadable file, no path under project root, or invalid CLI arguments.                        |
+
+### Precedence
+
+CLI flags win over `HAKKIRI_<LONG>` environment variables, which win over `.config/hakkiri.yaml`, which wins over defaults. Empty environment variables count as unset.
+
+## Commands
+
+| Command         | Summary                                                    | Hints                 |
+| --------------- | ---------------------------------------------------------- | --------------------- |
+| `hakkiri check` | Lint files and directories under the project config        | read-only, idempotent |
+| `hakkiri test`  | Run the test cases of rule files and of `*.test.yml` files | read-only, idempotent |
+
+Run `hakkiri describe <command> --json` or `hakkiri <command> --help` for exact flags, defaults, and input schemas.
+
+## Examples
+
+| Task                                                     | Command                                                                      |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Lint the repository with project config                  | `hakkiri check`                                                              |
+| Emit machine-readable JSON alerts at warning level       | `hakkiri check --fail-level warning --format json`                           |
+| Run strict ignore and unmatched checks on specific paths | `hakkiri check --on-unmatched error --on-unused-ignore error docs README.md` |
+| Run rule test cases with rule coverage enforcement       | `hakkiri test --coverage`                                                    |
+
+## Output, input, and environment
+
+- Pass `--json` (or `--format json`) for machine-readable output; JSON never contains ANSI escape codes.
+- Environment bindings: `HAKKIRI_COLOR`, `HAKKIRI_FORMAT`, `HAKKIRI_JSON`, `HAKKIRI_QUIET`, `HAKKIRI_STREAM` (command-line flags always win).
+
+## Error kinds
+
+| Kind              | Exit code | Description                                                                                |
+| ----------------- | --------: | ------------------------------------------------------------------------------------------ |
+| `alerts`          |         1 | Reported alert reached --fail-level, or a rule test failed / was uncovered                 |
+| `config_or_usage` |         2 | Config or rule error, unreadable file, path outside project root, or invalid CLI arguments |
+
+## Topics
+
+| Topic             | Command                         | Summary                                                                                                  |
+| ----------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `check`           | `hakkiri skill check`           | Walks, gitignore, @generated files, language readers, source comments, and code-span size                |
+| `testing`         | `hakkiri skill testing`         | Rule test cases, *.test.yml files, rule names, --coverage, and test output                               |
+| `config`          | `hakkiri skill config`          | .config/hakkiri.yaml keys, globs, specificity, !override, ignore, packages, params, and comment controls |
+| `vocab`           | `hakkiri skill vocab`           | Vocabularies (text and YAML), Vale.Terms, Vale.Avoid, Vale.Repetition, and Vale.Spelling                 |
+| `scopes`          | `hakkiri skill scopes`          | Rule scopes, title and image scopes, Linguist languages in scopes, and fenced code blocks                |
+| `vale`            | `hakkiri skill vale`            | Differences from Vale: commands, packages, sequence forms, POS tags, code spans, and sentence splits     |
+| `troubleshooting` | `hakkiri skill troubleshooting` | Fixing exit 2 config/file faults, Vale alerts, failed tests, and false positives                         |
+
+[hakkiri:skill] end of guide v<VERSION>

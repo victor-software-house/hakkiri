@@ -338,7 +338,7 @@ fn an_empty_model_still_splits_on_plain_end_marks() {
 /// Sentences of every shape the rules treat: abbreviations, brackets, quotes,
 /// ellipses and end marks.
 const MIXED: &str =
-    "Ask Dr. Smith (e.g. the first one. Or the last) now. Does it work? Wait... Yes! \"Stop.\" ";
+    r#"Ask Dr. Smith (e.g. the first one. Or the last) now. Does it work? Wait... Yes! "Stop." "#;
 
 #[test]
 fn a_50000_character_paragraph_splits() -> TestResult {

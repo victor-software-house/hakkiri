@@ -100,11 +100,11 @@ fn an_opening_fence_may_carry_blanks_after_it() {
         read(&leading(source), source),
         [pair("title", "A very title")]
     );
-    let toml = indoc! {"
+    let toml = indoc! {r#"
         +++  
-        title = \"A very title\"
+        title = "A very title"
         +++
-    "};
+    "#};
     assert_eq!(read(&leading(toml), toml), [pair("title", "A very title")]);
 }
 
@@ -116,13 +116,13 @@ fn an_opening_fence_may_carry_blanks_after_it() {
 
     Body.
 "})]
-#[case::toml(indoc! {"
+#[case::toml(indoc! {r#"
     +++ 
-    title = \"A very title\"
+    title = "A very title"
     +++
 
     Body.
-"})]
+"#})]
 fn a_file_whose_fence_carries_blanks_has_its_values_in_the_tree(#[case] source: &str) {
     let built = build(source, Flavor::Markdown).unwrap();
     let values = built.nodes.iter().filter(|node| node.label.is_some());

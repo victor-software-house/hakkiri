@@ -1,0 +1,33 @@
+---
+source: tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+---
+name: hakkiri
+description: "Run the hakkiri prose linter on Markdown, MDX, and source comments: hakkiri check, hakkiri test, .config/hakkiri.yaml, rule packages, rule test cases, alert levels, and exit codes. Use when a repository has .config/hakkiri.yaml, a lint:prose task, or ProseStyle alerts."
+license: AGPL-3.0-or-later
+compatibility: Requires `hakkiri` on PATH.
+allowed-tools: Bash(hakkiri:*)
+---
+
+# hakkiri
+
+Run the hakkiri prose linter on Markdown, MDX, and source comments: hakkiri check, hakkiri test, .config/hakkiri.yaml, rule packages, rule test cases, alert levels, and exit codes. Use when a repository has .config/hakkiri.yaml, a lint:prose task, or ProseStyle alerts.
+
+## Live guide
+
+Run `hakkiri skill` directly without piping to load the current CLI guide.
+
+Confirm that output ends with `[hakkiri:skill] end of guide` so you know nothing was truncated.
+
+If tool output is truncated, write it to a temporary file and read it in chunks:
+
+```sh
+hakkiri skill > "${TMPDIR:-/tmp}/hakkiri-skill.md"
+```
+
+## Deep dives and exact schemas
+
+- Run `hakkiri skill <topic>` (or `hakkiri skill --topics`) for deep-dive reference guides.
+- Run `hakkiri describe <command> --json` or `hakkiri <command> --help` for exact flags, defaults, and input schemas.

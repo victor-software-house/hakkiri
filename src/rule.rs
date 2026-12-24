@@ -24,9 +24,11 @@ mod package;
 mod schema;
 
 use std::collections::HashMap;
+use std::error::Error;
+use std::fs::{self, DirEntry};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
-use std::{error, fmt, fs, io};
+use std::{fmt, io};
 
 use ctl_core::input::{Input, InputError};
 use serde::de::DeserializeOwned;
@@ -237,7 +239,7 @@ pub struct Swap {
     /// The text to find, as a pattern.
     pub key: String,
     /// The text to use instead.
-    pub value: String,
+    pub replacement: String,
 }
 
 impl Swap {
@@ -533,8 +535,13 @@ impl Form {
     /// The steps of token `token`.
     #[must_use]
     pub fn block(&self, token: usize) -> Range<usize> {
-        let begin = token.checked_sub(1).map_or(0, |before| self.ends[before]);
-        begin..self.ends[token]
+        let begin = token
+            .checked_sub(1)
+            .and_then(|before| self.ends.get(before))
+            .copied()
+            .unwrap_or(0);
+        let end = self.ends.get(token).copied().unwrap_or(begin);
+        begin..end
     }
 
     /// The token that made step `index`.
@@ -547,15 +554,25 @@ impl Form {
     #[must_use]
     pub fn step(&self, index: usize) -> Step {
         let token = self.token_of(index);
-        let width = self.tokens[token].width();
+        let Some(entry) = self.tokens.get(token) else {
+            return Step {
+                token,
+                optional: false,
+                start: false,
+                end: false,
+                first: index,
+                after: index,
+            };
+        };
+        let width = entry.width();
         let offset = index - self.block(token).start;
         let within = offset % width;
         let first = index - within;
         Step {
             token,
-            optional: within < self.tokens[token].skip,
-            start: within == 0 && self.tokens[token].skip > 0,
-            end: within == self.tokens[token].skip,
+            optional: within < entry.skip,
+            start: within == 0 && entry.skip > 0,
+            end: within == entry.skip,
             first,
             after: first + width,
         }
@@ -631,7 +648,7 @@ impl fmt::Display for LoadError {
     }
 }
 
-impl error::Error for LoadError {}
+impl Error for LoadError {}
 
 impl LoadError {
     /// Whether every problem is a rule that is valid Vale and that hakkiri
@@ -847,7 +864,7 @@ impl Rule {
     ) -> Result<Self, LoadError> {
         let input = Input::new(file, text);
         let probe: Probe = input.load().map_err(|error| at_tab(error, text))?;
-        let mut rule = if inherit::is_rule_ref(probe.extends.value()) || !params.is_empty() {
+        let mut rule = if inherit::is_rule_ref(probe.extends.as_str()) || !params.is_empty() {
             let merged = inherit::merged(file, text, search, params)?;
             let input = Input::new(file, merged);
             let probe: Probe = input
@@ -894,7 +911,7 @@ impl Rule {
                 }],
             });
         }
-        match probe.extends.value() {
+        match probe.extends.as_str() {
             "existence" => build::existence_rule(&source, &read::<ExistenceFields>(input)?),
             "substitution" => {
                 build::substitution_rule(&source, &read::<SubstitutionFields>(input)?)
@@ -917,7 +934,7 @@ impl Rule {
 /// Why a rule that is valid Vale cannot run here: the field it concerns and
 /// what hakkiri does not run.
 fn unrunnable(probe: &Probe, input: &Input) -> Result<Option<(&'static str, String)>, LoadError> {
-    if probe.extends.value() == "script" {
+    if probe.extends.as_str() == "script" {
         return Ok(Some((
             "extends",
             "`script` rules run a Tengo program, and hakkiri runs none".to_owned(),
@@ -927,7 +944,7 @@ fn unrunnable(probe: &Probe, input: &Input) -> Result<Option<(&'static str, Stri
         let scopes: ScopeProbe = read(input)?;
         if let Some(scope) = scopes
             .scope
-            .values()
+            .as_slice()
             .iter()
             .find(|scope| scope.trim_start_matches('~').starts_with("doc("))
         {
@@ -1049,7 +1066,7 @@ fn rule_files(folder: &Path, files: &mut Vec<PathBuf>) -> Result<(), (PathBuf, i
         .map_err(fail)?
         .collect::<Result<Vec<_>, _>>()
         .map_err(fail)?;
-    entries.sort_by_key(fs::DirEntry::file_name);
+    entries.sort_by_key(DirEntry::file_name);
     for entry in entries {
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().into_owned();
@@ -1181,8 +1198,8 @@ pub fn read_style(
                 // The later file wins, as in Vale: it replaces an earlier
                 // rule of the name, runnable or not.
                 unrunnable.retain(|earlier: &Unrunnable| earlier.name != rule.name);
-                match rules.iter().position(|earlier| earlier.name == rule.name) {
-                    Some(at) => rules[at] = rule,
+                match rules.iter_mut().find(|earlier| earlier.name == rule.name) {
+                    Some(slot) => *slot = rule,
                     None => rules.push(rule),
                 }
             }

@@ -1,0 +1,128 @@
+---
+source: tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+Usage: hakkiri check [OPTIONS] [PATHS]...
+
+Lint files and directories under the project config
+
+Arguments
+┌──┬───────┬──┬────────────────────────────────────────────────────────┐
+│  ┆ PATHS ┆  ┆ Files and directories to lint. Defaults to the current │
+│  ┆       ┆  ┆ directory                                              │
+└──┴───────┴──┴────────────────────────────────────────────────────────┘
+
+Options
+┌──┬─────────────────────┬──────────────────────────┬──────────────────────────┐
+│  ┆ --config            ┆ CONFIG                   ┆ The project config.      │
+│  ┆                     ┆                          ┆ Searches upward for      │
+│  ┆                     ┆                          ┆ `.config/hakkiri.yaml`   │
+│  ┆                     ┆                          ┆ or `.config/hakkiri.yml` │
+│  ┆                     ┆                          ┆ to the repository        │
+│  ┆                     ┆                          ┆ boundary [env:           │
+│  ┆                     ┆                          ┆ HAKKIRI_CONFIG]          │
+│  ┆ --cache-dir         ┆ CACHE_DIR                ┆ The folder that keeps    │
+│  ┆                     ┆                          ┆ fetched packages.        │
+│  ┆                     ┆                          ┆ Defaults to the per-user │
+│  ┆                     ┆                          ┆ cache folder `hakkiri`   │
+│  ┆                     ┆                          ┆ [env: HAKKIRI_CACHE_DIR] │
+│  ┆ --fail-level        ┆ [suggestion|warning|erro ┆ The lowest level of an   │
+│  ┆                     ┆ r]                       ┆ alert that makes the run │
+│  ┆                     ┆                          ┆ exit 1. Defaults to the  │
+│  ┆                     ┆                          ┆ config's `fail_level`,   │
+│  ┆                     ┆                          ┆ then to `error` [env:    │
+│  ┆                     ┆                          ┆ HAKKIRI_FAIL_LEVEL]      │
+│  ┆ --gitignore         ┆ [true|false]             ┆ Whether a walk skips     │
+│  ┆                     ┆                          ┆ what git ignores:        │
+│  ┆                     ┆                          ┆ `--gitignore=false`      │
+│  ┆                     ┆                          ┆ reads it. Defaults to    │
+│  ┆                     ┆                          ┆ the config's             │
+│  ┆                     ┆                          ┆ `gitignore`, then to     │
+│  ┆                     ┆                          ┆ `true` [env:             │
+│  ┆                     ┆                          ┆ HAKKIRI_GITIGNORE]       │
+│  ┆ --no-gitignore      ┆                          ┆ Read the files git       │
+│  ┆                     ┆                          ┆ ignores: the same as     │
+│  ┆                     ┆                          ┆ `--gitignore=false`      │
+│  ┆ --generated         ┆ [true|false]             ┆ Lint the files whose     │
+│  ┆                     ┆                          ┆ header comment has the   │
+│  ┆                     ┆                          ┆ marker `@generated`.     │
+│  ┆                     ┆                          ┆ Defaults to the config's │
+│  ┆                     ┆                          ┆ `generated`, then to     │
+│  ┆                     ┆                          ┆ `false` [env:            │
+│  ┆                     ┆                          ┆ HAKKIRI_GENERATED]       │
+│  ┆ --on-unmatched      ┆ [warn|error|ignore]      ┆ What to do with a file   │
+│  ┆                     ┆                          ┆ given on the command     │
+│  ┆                     ┆                          ┆ line that is not linted. │
+│  ┆                     ┆                          ┆ No glob selects it,      │
+│  ┆                     ┆                          ┆ `ignore` matches it, or  │
+│  ┆                     ┆                          ┆ it is generated.         │
+│  ┆                     ┆                          ┆ Defaults to the config's │
+│  ┆                     ┆                          ┆ `on_unmatched`, then to  │
+│  ┆                     ┆                          ┆ `warn` [env:             │
+│  ┆                     ┆                          ┆ HAKKIRI_ON_UNMATCHED]    │
+│  ┆ --on-unused-ignore  ┆ [warn|error|ignore]      ┆ What to do with a        │
+│  ┆                     ┆                          ┆ pattern of `ignore` that │
+│  ┆                     ┆                          ┆ decides no file, in a    │
+│  ┆                     ┆                          ┆ run that walks the whole │
+│  ┆                     ┆                          ┆ project. Defaults to the │
+│  ┆                     ┆                          ┆ config's                 │
+│  ┆                     ┆                          ┆ `on_unused_ignore`, then │
+│  ┆                     ┆                          ┆ to `warn` [env:          │
+│  ┆                     ┆                          ┆ HAKKIRI_ON_UNUSED_IGNORE │
+│  ┆                     ┆                          ┆ ]                        │
+│  ┆ --on-missing-reason ┆ [warn|error|ignore]      ┆ What to do with an entry │
+│  ┆                     ┆                          ┆ of `ignore` that has no  │
+│  ┆                     ┆                          ┆ `reason`. Defaults to    │
+│  ┆                     ┆                          ┆ the config's             │
+│  ┆                     ┆                          ┆ `on_missing_reason`,     │
+│  ┆                     ┆                          ┆ then to `ignore` [env:   │
+│  ┆                     ┆                          ┆ HAKKIRI_ON_MISSING_REASO │
+│  ┆                     ┆                          ┆ N]                       │
+│  ┆ --on-unknown        ┆ [text|warn|error|ignore] ┆ What to do with a        │
+│  ┆                     ┆                          ┆ selected file that no    │
+│  ┆                     ┆                          ┆ reader reads: read it as │
+│  ┆                     ┆                          ┆ plain text, or warn,     │
+│  ┆                     ┆                          ┆ fail or print nothing.   │
+│  ┆                     ┆                          ┆ Defaults to the config's │
+│  ┆                     ┆                          ┆ `on_unknown`, then to    │
+│  ┆                     ┆                          ┆ `text` [env:             │
+│  ┆                     ┆                          ┆ HAKKIRI_ON_UNKNOWN]      │
+│  ┆ --code-span-size    ┆ WORDS                    ┆ How many words a code    │
+│  ┆                     ┆                          ┆ span counts as in a word │
+│  ┆                     ┆                          ┆ count, and in the        │
+│  ┆                     ┆                          ┆ metrics built on words.  │
+│  ┆                     ┆                          ┆ 0 counts it as Vale      │
+│  ┆                     ┆                          ┆ does. Defaults to the    │
+│  ┆                     ┆                          ┆ `code_span_size` of the  │
+│  ┆                     ┆                          ┆ file's glob, then of the │
+│  ┆                     ┆                          ┆ config, then to 1 [env:  │
+│  ┆                     ┆                          ┆ HAKKIRI_CODE_SPAN_SIZE]  │
+└──┴─────────────────────┴──────────────────────────┴──────────────────────────┘
+
+Output
+┌────┬────────────┬────────────────────────────────┬───────────────────────────┐
+│    ┆ --format   ┆ [pretty|json|tsv|csv|markdown] ┆ Output representation     │
+│    ┆            ┆                                ┆ [env: HAKKIRI_FORMAT]     │
+│ -q ┆ --quiet    ┆                                ┆ Suppress successful       │
+│    ┆            ┆                                ┆ pretty output [env:       │
+│    ┆            ┆                                ┆ HAKKIRI_QUIET]            │
+│    ┆ --stream   ┆                                ┆ Write each record when    │
+│    ┆            ┆                                ┆ the command produces it   │
+│    ┆            ┆                                ┆ [env: HAKKIRI_STREAM]     │
+│    ┆ --json     ┆                                ┆ Shorthand for `--format   │
+│    ┆            ┆                                ┆ json` [env: HAKKIRI_JSON] │
+│    ┆ --color    ┆ [auto|always|never]            ┆ Pretty-output colour      │
+│    ┆            ┆                                ┆ policy. JSON never        │
+│    ┆            ┆                                ┆ contains ANSI [default:   │
+│    ┆            ┆                                ┆ auto] [env:               │
+│    ┆            ┆                                ┆ HAKKIRI_COLOR]            │
+│    ┆ --no-color ┆                                ┆ Force colourless pretty   │
+│    ┆            ┆                                ┆ output. Wins over         │
+│    ┆            ┆                                ┆ `--color`                 │
+└────┴────────────┴────────────────────────────────┴───────────────────────────┘
+
+Help
+┌────┬────────┬──┬──────────────────────────────────────┐
+│ -h ┆ --help ┆  ┆ Print help (see a summary with '-h') │
+└────┴────────┴──┴──────────────────────────────────────┘

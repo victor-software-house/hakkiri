@@ -16,7 +16,7 @@
 //! The same documents give the same model.
 
 use std::cmp::Reverse;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::model::{Case, Model, Orthography, Position};
 use super::token::{Annotation, Gap, Mark, NUMBER, Token, tokens};
@@ -61,7 +61,7 @@ pub struct Summary {
     /// The tokens that ended a sentence in the first look.
     pub sentence_breaks: u64,
     /// The different word types.
-    pub types: usize,
+    pub word_forms: usize,
     /// The abbreviations in the model.
     pub abbreviations: usize,
     /// The collocations in the model.
@@ -85,7 +85,7 @@ pub struct Trained {
 
 /// The first pass: how often each word type occurs.
 struct Counted {
-    types: Counts,
+    word_forms: Counts,
     tokens: u64,
     period_tokens: u64,
 }
@@ -101,7 +101,7 @@ struct Capitalized {
 struct Pairs {
     rare: HashSet<String>,
     starters: Counts,
-    collocations: HashMap<(String, String), u32>,
+    collocations: BTreeMap<(String, String), u32>,
 }
 
 /// Trains a model on `documents`, each the text of one document or paragraph.
@@ -112,7 +112,7 @@ struct Pairs {
 /// The counts saturate at 2^32 - 1; a text that large is out of scope.
 #[must_use]
 pub fn train(documents: &[&str]) -> Trained {
-    let counted = count_types(documents);
+    let counted = count_word_forms(documents);
     let mut abbreviations = find_abbreviations(&counted);
     let capitalized = read_capitalization(documents, &abbreviations);
     let pairs = read_pairs(documents, &abbreviations, &counted, &capitalized);
@@ -126,7 +126,7 @@ pub fn train(documents: &[&str]) -> Trained {
         tokens: counted.tokens,
         period_tokens: counted.period_tokens,
         sentence_breaks: capitalized.sentence_breaks,
-        types: counted.types.len(),
+        word_forms: counted.word_forms.len(),
         abbreviations: abbreviations.len(),
         collocations: collocations.values().map(HashSet::len).sum(),
         starters: starters.len(),
@@ -194,15 +194,15 @@ fn log_likelihood(a: u64, b: u64, ab: u64, n: u64) -> f64 {
 }
 
 /// The first pass: counts every word type.
-fn count_types(documents: &[&str]) -> Counted {
+fn count_word_forms(documents: &[&str]) -> Counted {
     let mut counted = Counted {
-        types: Counts::new(),
+        word_forms: Counts::new(),
         tokens: 0,
         period_tokens: 0,
     };
     for document in documents {
         for token in tokens(document, &[]) {
-            bump(&mut counted.types, &token.kind());
+            bump(&mut counted.word_forms, &token.form());
             counted.tokens = counted.tokens.saturating_add(1);
             if token.mark == Mark::Period {
                 counted.period_tokens = counted.period_tokens.saturating_add(1);
@@ -229,14 +229,14 @@ fn is_abbreviation_shaped(stem: &str) -> bool {
 /// The abbreviations: word types whose period binds to them.
 fn find_abbreviations(counted: &Counted) -> HashSet<String> {
     counted
-        .types
+        .word_forms
         .iter()
         .filter_map(|(kind, &with_period)| {
             let stem = kind.strip_suffix('.')?;
             if !is_abbreviation_shaped(stem) {
                 return None;
             }
-            let without_period = counted.types.get(stem).copied().unwrap_or(0);
+            let without_period = counted.word_forms.get(stem).copied().unwrap_or(0);
             let with = u64::from(with_period);
             let likelihood = log_likelihood(
                 with + u64::from(without_period),
@@ -294,7 +294,7 @@ fn read_capitalization(documents: &[&str], abbreviations: &HashSet<String>) -> C
                 None
             };
             if let Some(case) = case {
-                let kind = token.kind_without_sentence_period(note.sentence_break);
+                let kind = token.kind_without_sentence_period(note);
                 capitalized
                     .orthography
                     .entry(kind)
@@ -305,7 +305,7 @@ fn read_capitalization(documents: &[&str], abbreviations: &HashSet<String>) -> C
                 capitalized.sentence_breaks = capitalized.sentence_breaks.saturating_add(1);
                 if token.internal_after {
                     Position::Internal
-                } else if token.is_initial() || token.kind() == NUMBER {
+                } else if token.is_initial() || token.form() == NUMBER {
                     Position::Unknown
                 } else {
                     Position::Initial
@@ -345,7 +345,7 @@ impl Evidence<'_> {
             return false;
         }
         let kind = current.kind_without_period();
-        if self.abbreviations.contains(&kind) || total(&self.counted.types, &kind) >= RARE {
+        if self.abbreviations.contains(&kind) || total(&self.counted.word_forms, &kind) >= RARE {
             return false;
         }
         if current.internal_after {
@@ -357,7 +357,7 @@ impl Evidence<'_> {
         let seen = self
             .capitalized
             .orthography
-            .get(&next.kind_without_sentence_period(next_note.sentence_break));
+            .get(&next.kind_without_sentence_period(next_note));
         seen.is_some_and(|seen| seen.begins_upper() && !seen.middle_upper())
     }
 }
@@ -396,17 +396,17 @@ fn read_pairs(
                     pairs.rare.insert(kind);
                 }
             }
-            let number_or_initial = current.is_initial() || current.kind() == NUMBER;
+            let number_or_initial = current.is_initial() || current.form() == NUMBER;
             if !note.sentence_break || current.internal_after {
                 continue;
             }
             if !number_or_initial && next.is_alphabetic() {
-                bump(&mut pairs.starters, &next.kind());
+                bump(&mut pairs.starters, &next.form());
             }
             if number_or_initial && current.is_non_punctuation() && next.is_non_punctuation() {
                 let pair = (
                     current.kind_without_period(),
-                    next.kind_without_sentence_period(next_note.sentence_break),
+                    next.kind_without_sentence_period(next_note),
                 );
                 let count = pairs.collocations.entry(pair).or_insert(0);
                 *count = count.saturating_add(1);
@@ -428,7 +428,7 @@ fn find_starters(pairs: &Pairs, counted: &Counted, sentence_breaks: u64) -> Hash
             if kind.is_empty() {
                 return None;
             }
-            let all = total(&counted.types, kind);
+            let all = total(&counted.word_forms, kind);
             if all < at_break {
                 return None;
             }
@@ -458,8 +458,8 @@ fn find_collocations(
         if starters.contains(second) {
             continue;
         }
-        let first_count = total(&counted.types, first);
-        let second_count = total(&counted.types, second);
+        let first_count = total(&counted.word_forms, first);
+        let second_count = total(&counted.word_forms, second);
         if first_count <= 1 || second_count <= 1 {
             continue;
         }
@@ -493,7 +493,7 @@ fn most_frequent(
 ) -> HashMap<String, Orthography> {
     let mut ranked: Vec<(Reverse<u32>, String, Orthography)> = orthography
         .into_iter()
-        .map(|(kind, seen)| (Reverse(total(&counted.types, &kind)), kind, seen))
+        .map(|(kind, seen)| (Reverse(total(&counted.word_forms, &kind)), kind, seen))
         .collect();
     ranked.sort_unstable_by(|left, right| left.0.cmp(&right.0).then_with(|| left.1.cmp(&right.1)));
     ranked.truncate(ORTHOGRAPHY_ENTRIES);

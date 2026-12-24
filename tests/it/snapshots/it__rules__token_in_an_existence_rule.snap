@@ -1,0 +1,6 @@
+---
+source: tests/it/rules.rs
+assertion_line: 128
+expression: message
+---
+Team/Rule.yml:3:1: unknown field `token`, expected one of `extends`, `message`, `level`, `scope`, `link`, `description`, `limit`, `action`, `matchcase`, `tests`, `raw`, `tokens`, `affix`, `exceptions`, `append`, `ignorecase`, `nonword`, `vocab`
