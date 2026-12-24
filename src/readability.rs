@@ -325,6 +325,10 @@ impl Counts {
     /// The scores, each with its name in a formula, or nothing when the text
     /// has no sentence.
     #[must_use]
+    #[expect(
+        clippy::suboptimal_flops,
+        reason = "preserve unfused IEEE-754 rounding for Vale parity"
+    )]
     pub fn scores(&self) -> Vec<(&'static str, f64)> {
         if self.sentences == 0 || self.words == 0 {
             return Vec::new();
@@ -337,17 +341,15 @@ impl Counts {
         vec![
             (
                 "automated_readability",
-                0.5_f64.mul_add(words / sentences, 4.71 * (characters / words)) - 21.43,
+                4.71 * (characters / words) + 0.5 * (words / sentences) - 21.43,
             ),
             (
                 "coleman_liau",
-                (0.296 * (sentences / words))
-                    .mul_add(-100.0, 0.0588 * (characters / words) * 100.0)
-                    - 15.8,
+                0.0588 * (characters / words) * 100.0 - 0.296 * (sentences / words) * 100.0 - 15.8,
             ),
             (
                 "dale_chall",
-                0.0496_f64.mul_add(words / sentences, 0.1579 * ((hard / words) * 100.0)),
+                0.1579 * ((hard / words) * 100.0) + 0.0496 * (words / sentences),
             ),
             (
                 "flesch_kincaid",
@@ -359,7 +361,7 @@ impl Counts {
             ),
             (
                 "gunning_fog",
-                0.4 * 100.0_f64.mul_add(float(self.complex_words) / words, words / sentences),
+                0.4 * (words / sentences + 100.0 * (float(self.complex_words) / words)),
             ),
             (
                 "lix",
@@ -367,10 +369,7 @@ impl Counts {
             ),
             (
                 "smog",
-                1.043_f64.mul_add(
-                    (float(self.polysyllabic_words) * 30.0 / sentences).sqrt(),
-                    3.1291,
-                ),
+                1.043 * (float(self.polysyllabic_words) * 30.0 / sentences).sqrt() + 3.1291,
             ),
         ]
     }
