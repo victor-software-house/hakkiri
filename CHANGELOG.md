@@ -1,5 +1,10 @@
 # Changelog
 
+## hakkiri [0.2.4](https://github.com/victor-software-house/hakkiri/compare/v0.2.3...v0.2.4) - 2026-12-24
+
+- Upgrade `ctl-core` to `0.9.0-rc.13`.
+  Align skill tables and add CLI surface snapshots ([`ba58a76`](https://github.com/victor-software-house/hakkiri/commit/ba58a76431cb63011e7fb2c34b11ec6b8684e514)).
+
 ## hakkiri [0.2.3](https://github.com/victor-software-house/hakkiri/compare/v0.2.2...v0.2.3) - 2026-12-23
 
 ### Breaking
