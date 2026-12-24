@@ -23,9 +23,10 @@ use std::error::Error;
 use std::fs;
 use std::time::{Duration, Instant};
 
+use regex::Regex;
 use rstest::rstest;
 
-use super::tokens::{CONTRACTIONS, Contractions, is_emoticon, is_special};
+use super::tokens::{CONTRACTIONS, Contractions, is_emoticon, is_special, tokens};
 use super::{FormatError, Tagger, treebank};
 use crate::{assets, fixture};
 
@@ -105,7 +106,7 @@ fn the_model_tags_equal_prose_on_its_sentences() -> TestResult {
     let mut checked = 0;
     for line in fixture.lines() {
         let (sentence, expected) = line.split_once('\t').ok_or("a line has no tab")?;
-        let ranges = super::tokens::tokens(sentence);
+        let ranges = tokens(sentence);
         let words: Vec<&str> = ranges
             .iter()
             .map(|range| sentence.get(range.clone()).unwrap_or_default())
@@ -156,7 +157,7 @@ fn a_function_word_or_a_unit_in_capitals_keeps_its_tag(
     #[case] word: &str,
 ) -> TestResult {
     let tagger = english()?;
-    let ranges = super::tokens::tokens(sentence);
+    let ranges = tokens(sentence);
     let words: Vec<&str> = ranges
         .iter()
         .map(|range| sentence.get(range.clone()).unwrap_or_default())
@@ -178,7 +179,7 @@ fn a_letter_in_capitals_and_a_word_in_mixed_case_keep_the_model_tag(
     #[case] sentence: &str,
 ) -> TestResult {
     let tagger = english()?;
-    let ranges = super::tokens::tokens(sentence);
+    let ranges = tokens(sentence);
     let words: Vec<&str> = ranges
         .iter()
         .map(|range| sentence.get(range.clone()).unwrap_or_default())
@@ -449,7 +450,7 @@ fn a_file_cut_short_is_refused() -> TestResult {
     let cut = embedded.get(..100).ok_or("the model is under 100 bytes")?;
     assert!(matches!(
         Tagger::from_bytes(cut),
-        Err(FormatError::Truncated { .. })
+        Err(FormatError::Truncated { at: _, wanted: _ })
     ));
     Ok(())
 }
@@ -474,7 +475,7 @@ fn a_word_count_beyond_the_file_is_refused() {
     .concat();
     assert!(matches!(
         Tagger::from_bytes(&model),
-        Err(FormatError::Truncated { .. })
+        Err(FormatError::Truncated { at: _, wanted: _ })
     ));
 }
 
@@ -567,7 +568,7 @@ fn initials_and_titles_with_marks_in_between_tag_in_linear_time() -> TestResult 
 
 #[test]
 fn the_special_check_equals_the_pattern_it_replaces() -> TestResult {
-    let pattern = regex::Regex::new(r"^(?:[A-Za-z]\.){2,}$|^[A-Z][a-z]{1,2}\.$")?;
+    let pattern = Regex::new(r"^(?:[A-Za-z]\.){2,}$|^[A-Z][a-z]{1,2}\.$")?;
     let alphabet = ['a', 'Z', '.', ')', '\u{e9}'];
     let mut texts = vec![String::new()];
     let mut checked = 0;

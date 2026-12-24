@@ -1,0 +1,16 @@
+---
+source: tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+# hakkiri skill: troubleshooting
+
+Fixing exit 2 config/file faults, Vale alerts, failed tests, and false positives
+
+1. **Exit 2 config error**: fix the reported file, line, and key first (move empty `styles` to `ignore`, verify package `url`/`sha256` or `--cache-dir`, fix regexes in `block_ignores`/`token_ignores`, check `vocab` and `params`, keep `!override` in project config only, and delete stale `.unpacking-*` cache dirs if a prior run was killed).
+2. **Exit 2 file, ignore, or rule error**: resolve unused ignore patterns or missing reasons, verify paths lie under the project root (`--config` / `HAKKIRI_CONFIG`), and disable unrunnable Vale `script`/`doc()` rules with `Rule: off` under `files`.
+3. **Vale style alerts**: adjust `Vale.Repetition` via text, vocab, or `params: {Vale.Repetition: {max: 1}}`; fix `Vale.Spelling` via vocab, `config/ignore/*.txt`, or dictionaries; edit `accept.txt`/`reject.txt`/`vocab.yml` for `Vale.Terms` and `Vale.Avoid`.
+4. **Failed or uncovered test (exit 1)**: inspect the `-`/`+` diff on `failed <file>: <name>`, or add a positive test case for `uncovered <Rule>`.
+5. **Alert or false positive (exit 1)**: fix the prose, lower or disable the rule under a specific glob in `.config/hakkiri.yaml` with a reason, or bracket one Markdown span with `<!-- hakkiri Style.Rule: off -->` and `<!-- hakkiri Style.Rule: on -->`.
+
+[hakkiri:skill:troubleshooting] end of topic v<VERSION>

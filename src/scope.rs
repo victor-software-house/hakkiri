@@ -8,7 +8,8 @@
 //! Its last piece can be a language, by any name, alias or extension in
 //! langdex. The language limits the part to nodes in that language.
 
-use std::{error, fmt};
+use std::error::Error;
+use std::fmt;
 
 use crate::language::Language as Reader;
 use crate::tree::Scope as NodeScope;
@@ -63,7 +64,7 @@ impl fmt::Display for ScopeError {
     }
 }
 
-impl error::Error for ScopeError {}
+impl Error for ScopeError {}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct Part {
@@ -110,13 +111,27 @@ fn named(part: &str, name: &str) -> bool {
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
 }
 
+/// Whether a scope part is positive or negated with `~`.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Polarity {
+    Positive,
+    Negative,
+}
+
+/// Whether a selection query matches a whole block or a sentence inside it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Unit {
+    Block,
+    Sentence,
+}
+
 /// The scope names a part of `written` holds, or `None` when it is no scope
 /// hakkiri defines.
 ///
 /// Vale reads `sentence.list` as `sentence & list`.
-fn scope_names(written: &str, negated: bool) -> Option<Vec<&str>> {
+fn scope_names(written: &str, polarity: Polarity) -> Option<Vec<&str>> {
     let names = match written.strip_prefix("sentence.") {
-        Some(rest) if !negated => vec!["sentence", rest],
+        Some(rest) if polarity == Polarity::Positive => vec!["sentence", rest],
         _ => vec![written],
     };
     names.iter().all(|name| is_scope(name)).then_some(names)
@@ -155,9 +170,11 @@ impl Selector {
             let mut parts = Vec::new();
             for written in item.split('&') {
                 let written = written.trim();
-                let (negated, written) = written
+                let (polarity, written) = written
                     .strip_prefix('~')
-                    .map_or((false, written), |rest| (true, rest.trim()));
+                    .map_or((Polarity::Positive, written), |rest| {
+                        (Polarity::Negative, rest.trim())
+                    });
                 // A key of the front matter may be any name.
                 // So a front matter part ends in a language when its last piece
                 // is Markdown or Markdown with embedded components (MDX).
@@ -169,16 +186,16 @@ impl Selector {
                     written.starts_with("frontmatter.") || written.starts_with("text.frontmatter.");
                 let (named_parts, language) = if front
                     && let Some((rest, piece)) = written.rsplit_once('.')
-                    && let Some(named_parts) = scope_names(rest, negated)
+                    && let Some(named_parts) = scope_names(rest, polarity)
                     && let Some(language) =
                         langdex::by_extension(piece).or_else(|| langdex::by_name(piece))
                     && matches!(Reader::of(language), Some(Reader::Markdown | Reader::Mdx))
                 {
                     (named_parts, Some(language))
-                } else if let Some(named_parts) = scope_names(written, negated) {
+                } else if let Some(named_parts) = scope_names(written, polarity) {
                     (named_parts, None)
                 } else if let Some((rest, piece)) = written.rsplit_once('.')
-                    && let Some(named_parts) = scope_names(rest, negated)
+                    && let Some(named_parts) = scope_names(rest, polarity)
                     && let Some(language) = langdex::by_name(piece)
                 {
                     (named_parts, Some(language))
@@ -189,7 +206,7 @@ impl Selector {
                 for (index, name) in named_parts.into_iter().enumerate() {
                     parts.push(Part {
                         name: name.to_owned(),
-                        negated,
+                        negated: polarity == Polarity::Negative,
                         language: language.filter(|_| index + 1 == last),
                     });
                 }
@@ -241,12 +258,12 @@ impl Selector {
         names: &[&str],
         around: &[&str],
         languages: &[Language],
-        sentence: bool,
+        unit: Unit,
     ) -> Option<Vec<Inline>> {
         let mut blank = Vec::new();
         let mut selected = false;
         for item in &self.alternatives {
-            if item.selects(names, around, languages, sentence) {
+            if item.selects(names, around, languages, unit) {
                 selected = true;
                 for inline in item.blank(languages) {
                     if !blank.contains(&inline) {
@@ -274,16 +291,10 @@ impl Alternative {
             .any(|part| !part.negated && part.name == "sentence")
     }
 
-    fn selects(
-        &self,
-        names: &[&str],
-        around: &[&str],
-        languages: &[Language],
-        sentence: bool,
-    ) -> bool {
+    fn selects(&self, names: &[&str], around: &[&str], languages: &[Language], unit: Unit) -> bool {
         // A sentence is read for an item that names sentences, and only that
         // one: an item such as `heading` reads the whole heading.
-        if sentence && !self.wants_sentences() {
+        if unit == Unit::Sentence && !self.wants_sentences() {
             return false;
         }
         // An item whose every part names another language selects nothing,
@@ -299,7 +310,7 @@ impl Alternative {
             }
             has_positive = true;
             if part.name == "sentence" {
-                if !sentence {
+                if unit != Unit::Sentence {
                     return false;
                 }
                 names_the_block = true;

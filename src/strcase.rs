@@ -121,9 +121,23 @@ fn fold(text: &str) -> String {
     lower_str(&upper_str(text))
 }
 
+/// Whether characters after the first are forced to lower case.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum CaseMode {
+    Strict,
+    Relaxed,
+}
+
+/// Whether a word stands at the start or end of a title or inside it.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum WordPosition {
+    Interior,
+    Bounding,
+}
+
 /// `word` with its first character in title case, and the rest in lower case
-/// when `strict`.
-fn to_title(word: &str, strict: bool) -> String {
+/// under [`CaseMode::Strict`].
+fn to_title(word: &str, mode: CaseMode) -> String {
     let mut chars = word.chars();
     let Some(first) = chars.next() else {
         return String::new();
@@ -131,10 +145,9 @@ fn to_title(word: &str, strict: bool) -> String {
     let rest = chars.as_str();
     let mut out = String::with_capacity(word.len());
     out.push(title(first));
-    if strict {
-        out.push_str(&lower_str(rest));
-    } else {
-        out.push_str(rest);
+    match mode {
+        CaseMode::Strict => out.push_str(&lower_str(rest)),
+        CaseMode::Relaxed => out.push_str(rest),
     }
     out
 }
@@ -230,7 +243,7 @@ impl Sentence {
                 if is_acronym(token) {
                     (*token).to_owned()
                 } else if index == 0 || after_indicator {
-                    to_title(token, true)
+                    to_title(token, CaseMode::Strict)
                 } else {
                     lower_str(token)
                 }
@@ -300,8 +313,7 @@ impl Title {
 
     /// Whether the word `lower`, number `index` of the title and tagged with
     /// `tags`, stays in lower case.
-    /// `bounding` is whether it is first or last.
-    fn lowers(&self, lower: &str, tags: &[String], index: usize, bounding: bool) -> bool {
+    fn lowers(&self, lower: &str, tags: &[String], index: usize, position: WordPosition) -> bool {
         match self.style {
             Style::Ap => {
                 if lower == "to"
@@ -309,10 +321,11 @@ impl Title {
                 {
                     return next.starts_with("NN");
                 }
-                !bounding && SMALL_WORDS.contains(&lower)
+                position == WordPosition::Interior && SMALL_WORDS.contains(&lower)
             }
             Style::Chicago => {
-                !bounding && (SMALL_WORDS.contains(&lower) || PREPOSITIONS.contains(&lower))
+                position == WordPosition::Interior
+                    && (SMALL_WORDS.contains(&lower) || PREPOSITIONS.contains(&lower))
             }
         }
     }
@@ -364,8 +377,13 @@ impl Title {
             let width = to_isize(word.chars().count());
             index = position + width;
             let lower = lower_str(word);
+            let word_position = if position == 0 || index == end {
+                WordPosition::Bounding
+            } else {
+                WordPosition::Interior
+            };
             out.push_str(&self.vocab.lookup(word).unwrap_or_else(|| {
-                if self.lowers(&lower, &tags, word_number, position == 0 || index == end)
+                if self.lowers(&lower, &tags, word_number, word_position)
                     && matches!(before, b' ' | b'-' | b'/')
                     && byte_at(plain, position - 2) != b':'
                     && byte_at(plain, position - 2) != b'-'
@@ -373,7 +391,7 @@ impl Title {
                 {
                     lower
                 } else {
-                    to_title(word, false)
+                    to_title(word, CaseMode::Relaxed)
                 }
             }));
         }

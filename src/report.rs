@@ -287,6 +287,13 @@ pub(crate) struct Uncovered {
     pub(crate) files: Vec<String>,
 }
 
+/// Whether `hakkiri test` measured rule coverage.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Coverage {
+    Measured,
+    Skipped,
+}
+
 /// The result of `hakkiri test`.
 #[derive(Debug, Serialize)]
 pub(crate) struct Tests {
@@ -298,7 +305,7 @@ pub(crate) struct Tests {
     failures: Vec<Failure>,
     /// Whether the run checked coverage.
     #[serde(skip)]
-    coverage: bool,
+    coverage: Coverage,
 }
 
 impl Tests {
@@ -308,7 +315,7 @@ impl Tests {
         results: Vec<CaseResult>,
         uncovered: Vec<Uncovered>,
         mut failures: Vec<Failure>,
-        coverage: bool,
+        coverage: Coverage,
     ) -> Self {
         failures.sort_by(|a, b| a.subject().cmp(b.subject()));
         let failed = results.iter().filter(|result| !result.passed).count();
@@ -327,7 +334,7 @@ impl Tests {
     /// ran.
     fn count(&self) -> String {
         let files = self.files;
-        let uncovered = if self.coverage {
+        let uncovered = if self.coverage == Coverage::Measured {
             format!(", {} uncovered", self.uncovered.len())
         } else {
             String::new()

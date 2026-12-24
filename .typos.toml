@@ -26,6 +26,7 @@ extend-exclude = [
   "*.lock",
   "tests/fixtures/**",
   "crates/*/tests/fixtures/**",
-  "tests/snapshots/vale_spelling__*.snap",
+  "tests/it/snapshots/it__vale_spelling__*.snap",
+  "tests/it/snapshots/surface/help_check_long.snap",
   "src/assets/**",
 ]

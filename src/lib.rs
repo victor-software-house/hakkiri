@@ -8,13 +8,14 @@
 
 mod assets;
 #[cfg(test)]
-#[path = "../tests/common/fixture.rs"]
+#[path = "../tests/it/common/fixture.rs"]
 mod fixture;
 
 pub mod alert;
 mod capitalization;
 mod case;
 mod check;
+pub mod cli;
 mod comments;
 pub mod control;
 pub mod dictionary;
@@ -51,8 +52,10 @@ pub mod words;
 
 use std::ops::Range;
 
+use comments::Dialect;
 pub use error::Error;
 pub use language::Language;
+use markdown::Flavor;
 use pattern::Pattern;
 pub use tree::{Comment, Join, Node, Reading, Scope, Tree};
 
@@ -107,21 +110,17 @@ pub fn parse_ignoring(
         None
     };
     let (roots, code_blocks, comments, masks) = match language {
-        Language::Markdown => ignore::document(source, markdown::Flavor::Markdown, blocks, tokens)?,
-        Language::Mdx => ignore::document(source, markdown::Flavor::Mdx, blocks, tokens)?,
-        Language::Rust => source_roots(comments::Dialect::Rust, source, blocks, tokens)?,
-        Language::TypeScript => {
-            source_roots(comments::Dialect::TypeScript, source, blocks, tokens)?
-        }
-        Language::Tsx => source_roots(comments::Dialect::Tsx, source, blocks, tokens)?,
-        Language::JavaScript => {
-            source_roots(comments::Dialect::JavaScript, source, blocks, tokens)?
-        }
-        Language::Go => source_roots(comments::Dialect::Go, source, blocks, tokens)?,
-        Language::Swift => source_roots(comments::Dialect::Swift, source, blocks, tokens)?,
-        Language::Yaml => source_roots(comments::Dialect::Yaml, source, blocks, tokens)?,
-        Language::Toml => source_roots(comments::Dialect::Toml, source, blocks, tokens)?,
-        Language::Shell => source_roots(comments::Dialect::Shell, source, blocks, tokens)?,
+        Language::Markdown => ignore::document(source, Flavor::Markdown, blocks, tokens)?,
+        Language::Mdx => ignore::document(source, Flavor::Mdx, blocks, tokens)?,
+        Language::Rust => source_roots(Dialect::Rust, source, blocks, tokens)?,
+        Language::TypeScript => source_roots(Dialect::TypeScript, source, blocks, tokens)?,
+        Language::Tsx => source_roots(Dialect::Tsx, source, blocks, tokens)?,
+        Language::JavaScript => source_roots(Dialect::JavaScript, source, blocks, tokens)?,
+        Language::Go => source_roots(Dialect::Go, source, blocks, tokens)?,
+        Language::Swift => source_roots(Dialect::Swift, source, blocks, tokens)?,
+        Language::Yaml => source_roots(Dialect::Yaml, source, blocks, tokens)?,
+        Language::Toml => source_roots(Dialect::Toml, source, blocks, tokens)?,
+        Language::Shell => source_roots(Dialect::Shell, source, blocks, tokens)?,
         Language::Text => (plain::roots(source), 0, Vec::new(), Vec::new()),
     };
     let mut roots = roots;
@@ -145,7 +144,7 @@ pub(crate) type Parsed = (Vec<Node>, usize, Vec<Comment>, Vec<Range<usize>>);
 /// The roots of a source file in `dialect`, with no code blocks and no HTML
 /// comments, which only a Markdown file holds.
 fn source_roots(
-    dialect: comments::Dialect,
+    dialect: Dialect,
     source: &str,
     blocks: &[&Pattern],
     tokens: &[&Pattern],

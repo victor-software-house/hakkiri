@@ -133,24 +133,31 @@ fn spellings(term: &str) -> Vec<String> {
     if skeleton.is_empty() { Vec::new() } else { vec![skeleton] }
 }
 
+/// Whether an alternation sits at the top level or inside parentheses.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Nesting {
+    TopLevel,
+    Nested,
+}
+
 /// Every spelling a pattern can match, such as `OAuth2?` giving `OAuth2` and
 /// `OAuth`, or `None` when the pattern is not a finite set.
 fn enumerate(pattern: &str) -> Option<Vec<String>> {
     let runes: Vec<char> = pattern.chars().collect();
-    let (spellings, next) = alternation(&runes, 0, false)?;
+    let (spellings, next) = alternation(&runes, 0, Nesting::TopLevel)?;
     (next == runes.len() && !spellings.is_empty()).then_some(spellings)
 }
 
 /// The spellings of the alternation read from `at`, and where it ends. A
 /// nested one ends at its closing bracket.
-fn alternation(runes: &[char], mut at: usize, nested: bool) -> Option<(Vec<String>, usize)> {
+fn alternation(runes: &[char], mut at: usize, nesting: Nesting) -> Option<(Vec<String>, usize)> {
     let mut branches: Vec<String> = Vec::new();
     let mut current = vec![String::new()];
     while let Some(&rune) = runes.get(at) {
         let mut atom: Vec<String>;
         match rune {
             ')' => {
-                if !nested {
+                if nesting == Nesting::TopLevel {
                     return None;
                 }
                 branches.extend(current);
@@ -169,7 +176,7 @@ fn alternation(runes: &[char], mut at: usize, nested: bool) -> Option<(Vec<Strin
                 } else if runes.get(start) == Some(&'?') {
                     return None;
                 }
-                let (inner, next) = alternation(runes, start, true)?;
+                let (inner, next) = alternation(runes, start, Nesting::Nested)?;
                 atom = inner;
                 at = next;
             }
@@ -203,7 +210,7 @@ fn alternation(runes: &[char], mut at: usize, nested: bool) -> Option<(Vec<Strin
             .flat_map(|prefix| atom.iter().map(move |suffix| format!("{prefix}{suffix}")))
             .collect();
     }
-    if nested {
+    if nesting == Nesting::Nested {
         return None;
     }
     branches.extend(current);

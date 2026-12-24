@@ -415,11 +415,12 @@ fn root(
     blocks: &[&Pattern],
     tokens: &[&Pattern],
 ) -> Result<(Node, Vec<Range<usize>>), Error> {
-    let stripped = strip(
-        source,
-        &lines(source, group),
-        dialect.keeps_indent() && group.marker.is_line(),
-    );
+    let indent = if dialect.keeps_indent() && group.marker.is_line() {
+        IndentStrip::OneSpace
+    } else {
+        IndentStrip::Common
+    };
+    let stripped = strip(source, &lines(source, group), indent);
     let masks = masks(dialect, &stripped.text, group.name.as_deref())
         .into_iter()
         .filter_map(|mask| {
@@ -651,9 +652,17 @@ impl Stripped {
     }
 }
 
+/// How much leading indentation [`strip`] removes from each comment line.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum IndentStrip {
+    Common,
+    OneSpace,
+}
+
 /// Joins `lines` into one text and removes the indentation they all share, as
-/// rustdoc does, or with `one_space` only the first space of each line.
-fn strip(source: &str, lines: &[Range<usize>], one_space: bool) -> Stripped {
+/// rustdoc does, or with [`IndentStrip::OneSpace`] only the first space of each
+/// line.
+fn strip(source: &str, lines: &[Range<usize>], mode: IndentStrip) -> Stripped {
     let text_of = |line: &Range<usize>| source.get(line.clone()).unwrap_or_default();
     let indent = lines
         .iter()
@@ -672,7 +681,7 @@ fn strip(source: &str, lines: &[Range<usize>], one_space: bool) -> Stripped {
         }
         let start = if text_of(line).trim().is_empty() {
             line.end
-        } else if one_space {
+        } else if mode == IndentStrip::OneSpace {
             line.start + usize::from(text_of(line).starts_with(' '))
         } else {
             line.start + indent

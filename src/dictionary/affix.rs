@@ -8,7 +8,7 @@
 //! [Vale]: https://github.com/vale-cli/vale/blob/66bbb85a1a78a5b5497331e04d4033357caced4d/internal/spell/aff.go
 
 use std::cmp::Reverse;
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use super::DictionaryError;
 
@@ -23,7 +23,7 @@ pub(super) type Flag = Vec<u8>;
 
 /// Whether an affix goes before a word or after it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum Kind {
+pub(super) enum Side {
     /// An affix before the word.
     Prefix,
     /// An affix after the word.
@@ -32,7 +32,7 @@ pub(super) enum Kind {
 
 /// How the flags of an entry are written, from the `FLAG` directive.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum FlagType {
+enum FlagFormat {
     /// One character each, or one byte each in a UTF-8 file.
     Default,
     /// Numbers, separated by commas.
@@ -105,15 +105,15 @@ impl Condition {
     }
 
     /// Whether `word` meets the condition at the start or the end.
-    fn holds(&self, word: &str, kind: Kind) -> bool {
+    fn holds(&self, word: &str, side: Side) -> bool {
         let count = self.0.len();
         let chars: Vec<char> = word.chars().collect();
         let Some(skip) = chars.len().checked_sub(count) else {
             return false;
         };
-        let window = match kind {
-            Kind::Prefix => chars.get(..count),
-            Kind::Suffix => chars.get(skip..),
+        let window = match side {
+            Side::Prefix => chars.get(..count),
+            Side::Suffix => chars.get(skip..),
         };
         window.is_some_and(|window| window.iter().zip(&self.0).all(|(c, atom)| atom.accepts(*c)))
     }
@@ -136,8 +136,8 @@ struct Rule {
 /// An affix class: the rules a flag stands for.
 #[derive(Clone, Debug)]
 struct Class {
-    kind: Kind,
-    /// Whether a prefix and a suffix of this kind may both apply.
+    side: Side,
+    /// Whether a prefix and a suffix of this side may both apply.
     cross: bool,
     rules: Vec<Rule>,
 }
@@ -155,8 +155,8 @@ pub(super) struct Form {
     wants_affix: bool,
     /// A rule without `NEEDAFFIX` was applied, which meets the want.
     plain_affix: bool,
-    /// A `CIRCUMFIX` rule waits for its partner of the other kind.
-    open: Option<Kind>,
+    /// A `CIRCUMFIX` rule waits for its partner of the other side.
+    open: Option<Side>,
 }
 
 impl Form {
@@ -169,14 +169,14 @@ impl Form {
 /// An affix file, as far as this reader goes.
 #[derive(Clone, Debug)]
 pub(crate) struct AffixFile {
-    flag_type: FlagType,
+    flag_format: FlagFormat,
     /// A file that declares `SET UTF-8` has flags of one byte unless `FLAG`
     /// sets another type. In any other file a flag is one character, so `é` and
     /// `è` are two flags in a Latin-1 file.
     byte_flags: bool,
     /// The flag sets that an entry names by number, from `AF`.
     aliases: Vec<String>,
-    classes: HashMap<Flag, Class>,
+    classes: BTreeMap<Flag, Class>,
     /// The `ICONV` pairs, the longest first.
     conversions: Vec<(String, String)>,
     /// The `COMPOUNDRULE` patterns.
@@ -249,10 +249,10 @@ impl AffixFile {
     /// not read.
     pub(crate) fn parse(text: &str) -> Result<Self, DictionaryError> {
         let mut file = Self {
-            flag_type: FlagType::Default,
+            flag_format: FlagFormat::Default,
             byte_flags: false,
             aliases: Vec::new(),
-            classes: HashMap::new(),
+            classes: BTreeMap::new(),
             conversions: Vec::new(),
             compound_rules: Vec::new(),
             breaks: Vec::new(),
@@ -369,16 +369,16 @@ impl AffixFile {
                 file.breaks.push(pattern.to_owned());
             }
             "FLAG" => {
-                file.flag_type = match argument.ok_or_else(|| short("FLAG", number))? {
-                    "num" => FlagType::Number,
-                    "long" => FlagType::Long,
-                    "UTF-8" => FlagType::Utf8,
-                    _ => FlagType::Default,
+                file.flag_format = match argument.ok_or_else(|| short("FLAG", number))? {
+                    "num" => FlagFormat::Number,
+                    "long" => FlagFormat::Long,
+                    "UTF-8" => FlagFormat::Utf8,
+                    _ => FlagFormat::Default,
                 };
             }
             "PFX" | "SFX" => {
-                let kind = if *name == "PFX" { Kind::Prefix } else { Kind::Suffix };
-                file.affix_line(kind, parts, number, &mut read.written)?;
+                let side = if *name == "PFX" { Side::Prefix } else { Side::Suffix };
+                file.affix_line(side, parts, number, &mut read.written)?;
             }
             _ => {}
         }
@@ -388,12 +388,12 @@ impl AffixFile {
     /// Reads one `PFX` or `SFX` line: the header of a class or a rule of it.
     fn affix_line(
         &mut self,
-        kind: Kind,
+        side: Side,
         parts: &[&str],
         number: usize,
         written: &mut Vec<(Flag, usize, String)>,
     ) -> Result<(), DictionaryError> {
-        let directive = if kind == Kind::Prefix { "PFX" } else { "SFX" };
+        let directive = if side == Side::Prefix { "PFX" } else { "SFX" };
         let is_header = parts.len() >= 4
             && parts
                 .get(2)
@@ -407,7 +407,7 @@ impl AffixFile {
             self.classes.insert(
                 flag,
                 Class {
-                    kind,
+                    side,
                     cross: *second == "Y",
                     rules: Vec::new(),
                 },
@@ -508,25 +508,25 @@ impl AffixFile {
         } else {
             written
         };
-        match self.flag_type {
-            FlagType::Number => written
+        match self.flag_format {
+            FlagFormat::Number => written
                 .split(',')
                 .map(|flag| flag.as_bytes().to_vec())
                 .collect(),
-            FlagType::Long => written
+            FlagFormat::Long => written
                 .as_bytes()
                 .chunks(2)
                 .filter(|pair| pair.len() == 2)
                 .map(<[u8]>::to_vec)
                 .collect(),
-            FlagType::Utf8 => written
+            FlagFormat::Utf8 => written
                 .chars()
                 .map(|c| c.to_string().into_bytes())
                 .collect(),
-            FlagType::Default if self.byte_flags => {
+            FlagFormat::Default if self.byte_flags => {
                 written.bytes().map(|byte| vec![byte]).collect()
             }
-            FlagType::Default => written
+            FlagFormat::Default => written
                 .chars()
                 .map(|c| c.to_string().into_bytes())
                 .collect(),
@@ -651,7 +651,7 @@ impl AffixFile {
             };
             if !class.cross {
                 self.emit_all(&self.derive(class, base), &mut out, depth);
-            } else if class.kind == Kind::Prefix {
+            } else if class.side == Side::Prefix {
                 prefix_classes.push(class);
             } else {
                 suffix_classes.push(class);
@@ -685,18 +685,18 @@ impl AffixFile {
         let mut out = Vec::new();
         for rule in &class.rules {
             if let Some(condition) = &rule.condition
-                && !condition.holds(&base.word, class.kind)
+                && !condition.holds(&base.word, class.side)
             {
                 continue;
             }
             // A rule whose strip text is not on the word makes nothing, as in
             // Hunspell.
-            let word = match class.kind {
-                Kind::Prefix => base
+            let word = match class.side {
+                Side::Prefix => base
                     .word
                     .strip_prefix(rule.strip.as_str())
                     .map(|stripped| format!("{}{stripped}", rule.text)),
-                Kind::Suffix => base
+                Side::Suffix => base
                     .word
                     .strip_suffix(rule.strip.as_str())
                     .map(|stripped| format!("{stripped}{}", rule.text)),
@@ -717,8 +717,8 @@ impl AffixFile {
             }
             if has_flag(&form.cont, self.circumfix.as_ref()) {
                 form.open = match base.open {
-                    Some(open) if open != class.kind => None,
-                    Some(_) | None => Some(class.kind),
+                    Some(open) if open != class.side => None,
+                    Some(_) | None => Some(class.side),
                 };
             }
             out.push(form);

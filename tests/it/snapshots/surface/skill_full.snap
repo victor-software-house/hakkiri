@@ -1,0 +1,226 @@
+---
+source: tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+# hakkiri
+
+Run the hakkiri prose linter on Markdown, MDX, and source comments: hakkiri check, hakkiri test, .config/hakkiri.yaml, rule packages, rule test cases, alert levels, and exit codes. Use when a repository has .config/hakkiri.yaml, a lint:prose task, or ProseStyle alerts.
+
+## Overview
+
+`hakkiri check` lints Markdown, MDX, and source comments (Rust, TypeScript, TSX, JavaScript, Go, Swift, YAML, TOML, Shell) under `.config/hakkiri.yaml`. `hakkiri test` runs rule test cases.
+
+### Output and exit status
+
+Each alert prints as `path:line:column: level Rule: message`, followed by the count line. Pass `--format json` or `--json` (`HAKKIRI_JSON`) for one JSON object (`alerts`, `failures`, `files`), or `--stream` for NDJSON. JSON never contains ANSI escape bytes.
+
+| Exit | Meaning                                                                                                             |
+| ---: | ------------------------------------------------------------------------------------------------------------------- |
+|    0 | No reported alert reaches `--fail-level`.                                                                           |
+|    1 | At least one reported alert reaches `--fail-level` (default `error`), or a test case failed or a rule is uncovered. |
+|    2 | Config or rule fault, unreadable file, no path under project root, or invalid CLI arguments.                        |
+
+### Precedence
+
+CLI flags win over `HAKKIRI_<LONG>` environment variables, which win over `.config/hakkiri.yaml`, which wins over defaults. Empty environment variables count as unset.
+
+## Commands
+
+| Command         | Summary                                                    | Hints                 |
+| --------------- | ---------------------------------------------------------- | --------------------- |
+| `hakkiri check` | Lint files and directories under the project config        | read-only, idempotent |
+| `hakkiri test`  | Run the test cases of rule files and of `*.test.yml` files | read-only, idempotent |
+
+Run `hakkiri describe <command> --json` or `hakkiri <command> --help` for exact flags, defaults, and input schemas.
+
+### Inputs
+
+#### `hakkiri check`
+
+| Key                 | Type      | Required | Details                                                                                                                                                                                                                |
+| ------------------- | --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cache-dir`         | `string`  | no       | The folder that keeps fetched packages. Defaults to the per-user cache folder `hakkiri`                                                                                                                                |
+| `code-span-size`    | `integer` | no       | How many words a code span counts as in a word count, and in the metrics built on words. 0 counts it as Vale does. Defaults to the `code_span_size` of the file's glob, then of the config, then to 1                  |
+| `config`            | `string`  | no       | The project config. Searches upward for `.config/hakkiri.yaml` or `.config/hakkiri.yml` to the repository boundary                                                                                                     |
+| `fail-level`        | `string`  | no       | The lowest level of an alert that makes the run exit 1. Defaults to the config's `fail_level`, then to `error`; values: suggestion, warning, error                                                                     |
+| `generated`         | `boolean` | no       | Lint the files whose header comment has the marker `@generated`. Defaults to the config's `generated`, then to `false`                                                                                                 |
+| `gitignore`         | `boolean` | no       | Whether a walk skips what git ignores: `--gitignore=false` reads it. Defaults to the config's `gitignore`, then to `true`                                                                                              |
+| `no-gitignore`      | `boolean` | no       | Read the files git ignores: the same as `--gitignore=false`; default: false                                                                                                                                            |
+| `on-missing-reason` | `string`  | no       | What to do with an entry of `ignore` that has no `reason`. Defaults to the config's `on_missing_reason`, then to `ignore`; values: warn, error, ignore                                                                 |
+| `on-unknown`        | `string`  | no       | What to do with a selected file that no reader reads: read it as plain text, or warn, fail or print nothing. Defaults to the config's `on_unknown`, then to `text`; values: text, warn, error, ignore                  |
+| `on-unmatched`      | `string`  | no       | What to do with a file given on the command line that is not linted. No glob selects it, `ignore` matches it, or it is generated. Defaults to the config's `on_unmatched`, then to `warn`; values: warn, error, ignore |
+| `on-unused-ignore`  | `string`  | no       | What to do with a pattern of `ignore` that decides no file, in a run that walks the whole project. Defaults to the config's `on_unused_ignore`, then to `warn`; values: warn, error, ignore                            |
+| `paths`             | `array`   | no       | Files and directories to lint. Defaults to the current directory                                                                                                                                                       |
+| `quiet`             | `boolean` | no       | Suppress successful pretty output; default: false                                                                                                                                                                      |
+
+#### `hakkiri test`
+
+| Key         | Type      | Required | Details                                                                                                                                                              |
+| ----------- | --------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cache-dir` | `string`  | no       | The folder that keeps fetched packages, read only by a case that runs through a config that pins a package by `url`. Defaults to the per-user cache folder `hakkiri` |
+| `config`    | `string`  | no       | The project config, read only by a case that runs through it. Searches upward for `.config/hakkiri.yaml` or `.config/hakkiri.yml` to the repository boundary         |
+| `coverage`  | `boolean` | no       | Fail when a rule under the paths flags nothing in any case; default: false                                                                                           |
+| `paths`     | `array`   | no       | Rule files, test files and directories that contain them. Defaults to the current directory                                                                          |
+| `quiet`     | `boolean` | no       | Suppress successful pretty output; default: false                                                                                                                    |
+
+## Examples
+
+| Task                                                     | Command                                                                      |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Lint the repository with project config                  | `hakkiri check`                                                              |
+| Emit machine-readable JSON alerts at warning level       | `hakkiri check --fail-level warning --format json`                           |
+| Run strict ignore and unmatched checks on specific paths | `hakkiri check --on-unmatched error --on-unused-ignore error docs README.md` |
+| Run rule test cases with rule coverage enforcement       | `hakkiri test --coverage`                                                    |
+
+## Output, input, and environment
+
+- Pass `--json` (or `--format json`) for machine-readable output; JSON never contains ANSI escape codes.
+- Environment bindings: `HAKKIRI_COLOR`, `HAKKIRI_FORMAT`, `HAKKIRI_JSON`, `HAKKIRI_QUIET`, `HAKKIRI_STREAM` (command-line flags always win).
+
+## Error kinds
+
+| Kind              | Exit code | Description                                                                                |
+| ----------------- | --------: | ------------------------------------------------------------------------------------------ |
+| `alerts`          |         1 | Reported alert reached --fail-level, or a rule test failed / was uncovered                 |
+| `config_or_usage` |         2 | Config or rule error, unreadable file, path outside project root, or invalid CLI arguments |
+
+## Topics
+
+| Topic             | Command                         | Summary                                                                                                  |
+| ----------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `check`           | `hakkiri skill check`           | Walks, gitignore, @generated files, language readers, source comments, and code-span size                |
+| `testing`         | `hakkiri skill testing`         | Rule test cases, *.test.yml files, rule names, --coverage, and test output                               |
+| `config`          | `hakkiri skill config`          | .config/hakkiri.yaml keys, globs, specificity, !override, ignore, packages, params, and comment controls |
+| `vocab`           | `hakkiri skill vocab`           | Vocabularies (text and YAML), Vale.Terms, Vale.Avoid, Vale.Repetition, and Vale.Spelling                 |
+| `scopes`          | `hakkiri skill scopes`          | Rule scopes, title and image scopes, Linguist languages in scopes, and fenced code blocks                |
+| `vale`            | `hakkiri skill vale`            | Differences from Vale: commands, packages, sequence forms, POS tags, code spans, and sentence splits     |
+| `troubleshooting` | `hakkiri skill troubleshooting` | Fixing exit 2 config/file faults, Vale alerts, failed tests, and false positives                         |
+
+## Topic: check
+
+Walks, gitignore, @generated files, language readers, source comments, and code-span size
+
+### Paths, walks, and @generated
+
+- Directories walk in sorted order (CWD when no path is given), skipping `node_modules`, `.git`, configured package folders, and gitignored files (disable with `--no-gitignore` or `gitignore: false`). Explicit CLI paths bypass gitignore, never `ignore`.
+- Files with `@generated` in leading language comments (first 12 lines, skipping `#!`) are skipped unless `--generated` or `generated: true` is set.
+- Explicit CLI files skipped for no matching glob, `ignore`, or `@generated` follow `--on-unmatched` (`warn`, `error` -> exit 2, or `ignore`).
+
+### Languages, readers, source comments, and code spans
+
+- Readers resolve by `formats`, then filename, extension, or shebang: Markdown, MDX, Rust, TypeScript, TSX, JavaScript, Go, Swift, YAML, TOML, Shell, and Text. Unrecognized glob matches follow `--on-unknown` (`text`, `warn`, `error`, or `ignore`).
+- Source, YAML, TOML, and Shell files lint comments only as Markdown (strings, keys, heredocs, shebangs, and tool directives such as `//go:`, `eslint-disable`, `@ts-ignore`, `shellcheck`, `#MISE`, `#USAGE` are excluded). Indented Go/YAML/TOML/Shell comment examples stay code.
+- `--code-span-size` (`HAKKIRI_CODE_SPAN_SIZE`, default 1; 0 matches Vale) sets how many words a code span contributes to word, sentence, syllable, and readability metrics.
+- Binary files (NUL in first 8192 bytes) are skipped silently. Files lint in parallel and sort deterministically by path, line, and byte column.
+
+## Topic: testing
+
+Rule test cases, *.test.yml files, rule names, --coverage, and test output
+
+- Cases live under `tests` inside a rule file or as lists in `*.test.yml` (`check` ignores them). Each case has unique `name`, optional `about`, `input`, `format` (default `md`), optional `rule`, and at least one of `want`, `contains`, or `absent`.
+- Alerts compare as `line:column:Rule:message` (empty `want` expects no alerts). Inline rule cases and cases with `rule` run that rule alone at every level; other cases run `input.<format>` through the project config.
+- A rule's name joins its style folder, subfolders, and filename up to the first dot (`Team/Sub/Bar.yml` becomes `Team.Sub.Bar`).
+- `--coverage` fails (exit 1) when any rule under the paths triggers in zero cases. `--format json` emits `passed`, `failed`, `files`, `results`, `uncovered`, and `failures`. Exit 0 passes, exit 1 means failure or uncovered rule, exit 2 means config/file/empty error.
+
+## Topic: config
+
+.config/hakkiri.yaml keys, globs, specificity, !override, ignore, packages, params, and comment controls
+
+```yaml
+level: suggestion
+packages:
+  - path: styles
+vocab: [ProseStyle]
+ignore:
+  - CHANGELOG.md
+  - paths: [vendor/**, NOTICE.md]
+    reason: Third-party text, quoted as written.
+  - '!vendor/README.md'
+files:
+  '*.{md,mdx,rs}': {styles: [ProseStyle]}
+  'docs/**': {vocab: [Docs]}
+  '*.rs': {ProseStyle.BareURL: off}
+```
+
+### Config discovery, root, and top-level keys
+
+- Discovered upward from CWD to `.git` as `.config/hakkiri.yaml` or `.config/hakkiri.yml` (two files in one `.config` fail with exit 2; override with `--config`). Every path and glob is relative to the project root.
+- Unknown keys fail with file and line. `level` sets `suggestion`, `warning`, or `error`. Project-only keys: `fail_level`, `gitignore`, `generated`, `on_unmatched`, `on_unknown`, `on_unused_ignore`, `on_missing_reason`, and `ignore`.
+- `code_span_size` (0 to 255) cascades from package top level to project top level to matching globs, overridable with `!override`, `HAKKIRI_CODE_SPAN_SIZE`, and `--code-span-size`.
+- `formats` maps an extension, filename, or glob to a reader (Markdown, MDX, Rust, TypeScript, TSX, JavaScript, Go, Swift, YAML, TOML, Shell, Text). Mapped files match both their own language and their reader's language in scopes.
+
+### ignore, unused patterns, and reasons
+
+- `ignore` entries are gitignore patterns or `{paths, reason}` mappings. Quote patterns starting with `!` or `*` in YAML. As in git, re-including a file requires ignoring children (`docs/*` then `'!docs/a.md'`), not `docs/`.
+- Whole-project walks report unused ignore patterns according to `on_unused_ignore` (`warn`, `error`, or `ignore`), and missing reasons according to `on_missing_reason` (default `ignore`; negation-only entries need no reason).
+
+### packages and package settings
+
+- `packages` loads local `path` style folders or pinned zip downloads (`url` + 64-hex `sha256`, max 32 MiB, cached under `--cache-dir` or the user cache dir). Folders named `config`, dot/underscore folders, and `*.test.yml` are skipped; a package's `styles/Vale` draws a warning because built-in `Vale` wins.
+- A package may ship its own `.config/hakkiri.yaml` with `level`, `vocab`, `files`, `formats`, and URL `packages` (max depth 10). Project settings beat package settings at equal specificity; `vocab: []` drops inherited vocabularies.
+
+### files, specificity, !override, styles, rules, and params
+
+1. Literal path segments (such as `docs`).
+2. Segments with literal characters and wildcards (such as `*.md`).
+3. Fewer `**` segments.
+4. More total literal characters (brace groups rank by best matching branch, max 256).
+
+- Ties break by origin (project over later package over earlier package), then file order. Project values tagged `!override` apply after all untagged values (banned in packages).
+- `styles` replaces lower-ranked lists (empty list is an error; use `ignore`). Rule keys take `suggestion`, `warning`, `error`, `on`, or `off`. Unrunnable Vale `script` or `doc()` rules fail with exit 2 when enabled until turned `off`.
+- `params` sets scalar rule fields per matching glob (such as `Vale.Repetition: {max: 1}`). List, mapping, identity, and prose fields are rejected with file and line.
+- `block_ignores` and `token_ignores` mask regex matches in Markdown, MDX, and source comments (block first, then token; `!override` replaces inherited lists).
+
+### Comment controls, MDX, math, and front matter
+
+- Markdown supports `<!-- hakkiri off/on -->`, `<!-- hakkiri Style.Rule: off|on|suggestion|warning|error -->`, and Vale comment forms (MDX uses `{/* ... */}`; source comments ignore comment controls).
+- MDX `{...}` expressions, self-closing JSX tags, inline `$...$` math, and `$$` display math read as code spans/blocks rather than prose.
+- Top-level string values of YAML (`---`), TOML (`+++`), and JSON (`;;;`) front matter are read under `frontmatter` / `frontmatter.<key>` scopes; malformed front matter fails that block with exit 2 while still linting the body.
+
+## Topic: vocab
+
+Vocabularies (text and YAML), Vale.Terms, Vale.Avoid, Vale.Repetition, and Vale.Spelling
+
+### Text and YAML vocabularies
+
+- `vocab` loads `config/vocabularies/<name>/` from packages, reading `accept.txt`, `reject.txt`, `vocab.yml`, and `vocab.yaml`.
+- YAML vocabularies support `affix`, `accept`, and `reject` with literal entries or per-term options (`regex`, `ignorecase`, `flags`; `regex` and `flags` are mutually exclusive). Unknown keys and invalid entries all report with file and line; `$DICPATH` is never read.
+- Top-level accepted terms suppress alerts in `capitalization`, `conditional`, `existence`, `repetition`, `substitution`, and `spelling` rules (unless `vocab: false` or `nonword`). Glob-scoped vocabularies apply to matching files.
+
+### Built-in Vale style rules
+
+- `Vale.Terms` flags accepted terms written in the wrong case (preserving pattern escapes and flags); `Vale.Avoid` flags rejected terms. Glob-scoped vocabularies synthesize `Vale.<Name>.Terms` and `Vale.<Name>.Avoid`.
+- `Vale.Repetition` flags repeated words (`the the`) across letters in the same sentence unless separated by a code span or covered by an accepted term.
+- `Vale.Spelling` loads only when a glob references `Vale` or `Vale.*`, merging each package's `config/dictionaries` and `config/ignore/*.txt` onto the built-in English dictionary. Configure via `Vale.Spelling: off` or `params`.
+
+## Topic: scopes
+
+Rule scopes, title and image scopes, Linguist languages in scopes, and fenced code blocks
+
+- Scopes use Vale dotted names (`text`, `heading.h1`, `sentence`) composed with `~`, `&`, and lists.
+- `image` selects image alt text. `title` selects link/image/definition titles and HTML/JSX `title` attributes; combine as `title & link`, `title & image`, or `title & ~link`.
+- A trailing segment may name any GitHub Linguist language, alias, or extension (`raw.rs`, `text.comment.js`, `~heading.rs`; `text.comment.line` remains the line-comment scope).
+- Fenced code blocks in Rust, TypeScript, TSX, or JavaScript parse their comments as Markdown tagged with the fence language (`text.comment.rs`). Markdown/MDX/text/untagged/indented fences and fences inside source comments yield no prose.
+
+## Topic: vale
+
+Differences from Vale: commands, packages, sequence forms, POS tags, code spans, and sentence splits
+
+- **Commands and packages**: no `--glob`, `--filter`, `--ext`, `--no-exit` (use `--fail-level`), stdin, or `.vale.ini`. URL packages verify `sha256` automatically without `vale sync`.
+- **Settings and strictness**: uses `on`/`off` (not `YES`/`NO`), `ignore`, and `@generated`; unknown rule names, bad values, invalid YAML vocab keys, and invalid `params` are hard errors with file and line. No `script` rules, `doc()` scopes, or Views.
+- **Sequence forms**: supports `forms` (list of `tokens` mappings) under one rule name; never mix `tokens` and `forms` in one rule.
+- **Tags and code spans**: uses prose model `b33e60d` with noun/verb corrections, treats code spans as `NN` nouns in sequences (and `*` in existence rules, including Rust ``[`Name`]`` brackets), and skips code spans inside comments and `@param` names for spelling.
+- **Sentence splitting**: splits after code spans followed by a period, after numeric units (`92 ms. Tests`), and after version/date endings, while keeping `vs.` inside one sentence.
+
+## Topic: troubleshooting
+
+Fixing exit 2 config/file faults, Vale alerts, failed tests, and false positives
+
+1. **Exit 2 config error**: fix the reported file, line, and key first (move empty `styles` to `ignore`, verify package `url`/`sha256` or `--cache-dir`, fix regexes in `block_ignores`/`token_ignores`, check `vocab` and `params`, keep `!override` in project config only, and delete stale `.unpacking-*` cache dirs if a prior run was killed).
+2. **Exit 2 file, ignore, or rule error**: resolve unused ignore patterns or missing reasons, verify paths lie under the project root (`--config` / `HAKKIRI_CONFIG`), and disable unrunnable Vale `script`/`doc()` rules with `Rule: off` under `files`.
+3. **Vale style alerts**: adjust `Vale.Repetition` via text, vocab, or `params: {Vale.Repetition: {max: 1}}`; fix `Vale.Spelling` via vocab, `config/ignore/*.txt`, or dictionaries; edit `accept.txt`/`reject.txt`/`vocab.yml` for `Vale.Terms` and `Vale.Avoid`.
+4. **Failed or uncovered test (exit 1)**: inspect the `-`/`+` diff on `failed <file>: <name>`, or add a positive test case for `uncovered <Rule>`.
+5. **Alert or false positive (exit 1)**: fix the prose, lower or disable the rule under a specific glob in `.config/hakkiri.yaml` with a reason, or bracket one Markdown span with `<!-- hakkiri Style.Rule: off -->` and `<!-- hakkiri Style.Rule: on -->`.
+
+[hakkiri:skill] end of guide v<VERSION>

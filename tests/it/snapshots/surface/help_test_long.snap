@@ -1,0 +1,57 @@
+---
+source: tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+Usage: hakkiri test [OPTIONS] [PATHS]...
+
+Run the test cases of rule files and of `*.test.yml` files
+
+Arguments
+┌──┬───────┬──┬───────────────────────────────────────────────────────────┐
+│  ┆ PATHS ┆  ┆ Rule files, test files and directories that contain them. │
+│  ┆       ┆  ┆ Defaults to the current directory                         │
+└──┴───────┴──┴───────────────────────────────────────────────────────────┘
+
+Options
+┌──┬─────────────┬───────────┬─────────────────────────────────────────────────┐
+│  ┆ --config    ┆ CONFIG    ┆ The project config, read only by a case that    │
+│  ┆             ┆           ┆ runs through it. Searches upward for            │
+│  ┆             ┆           ┆ `.config/hakkiri.yaml` or `.config/hakkiri.yml` │
+│  ┆             ┆           ┆ to the repository boundary [env:                │
+│  ┆             ┆           ┆ HAKKIRI_CONFIG]                                 │
+│  ┆ --cache-dir ┆ CACHE_DIR ┆ The folder that keeps fetched packages, read    │
+│  ┆             ┆           ┆ only by a case that runs through a config that  │
+│  ┆             ┆           ┆ pins a package by `url`. Defaults to the        │
+│  ┆             ┆           ┆ per-user cache folder `hakkiri` [env:           │
+│  ┆             ┆           ┆ HAKKIRI_CACHE_DIR]                              │
+│  ┆ --coverage  ┆           ┆ Fail when a rule under the paths flags nothing  │
+│  ┆             ┆           ┆ in any case [env: HAKKIRI_COVERAGE]             │
+└──┴─────────────┴───────────┴─────────────────────────────────────────────────┘
+
+Output
+┌────┬────────────┬────────────────────────────────┬───────────────────────────┐
+│    ┆ --format   ┆ [pretty|json|tsv|csv|markdown] ┆ Output representation     │
+│    ┆            ┆                                ┆ [env: HAKKIRI_FORMAT]     │
+│ -q ┆ --quiet    ┆                                ┆ Suppress successful       │
+│    ┆            ┆                                ┆ pretty output [env:       │
+│    ┆            ┆                                ┆ HAKKIRI_QUIET]            │
+│    ┆ --stream   ┆                                ┆ Write each record when    │
+│    ┆            ┆                                ┆ the command produces it   │
+│    ┆            ┆                                ┆ [env: HAKKIRI_STREAM]     │
+│    ┆ --json     ┆                                ┆ Shorthand for `--format   │
+│    ┆            ┆                                ┆ json` [env: HAKKIRI_JSON] │
+│    ┆ --color    ┆ [auto|always|never]            ┆ Pretty-output colour      │
+│    ┆            ┆                                ┆ policy. JSON never        │
+│    ┆            ┆                                ┆ contains ANSI [default:   │
+│    ┆            ┆                                ┆ auto] [env:               │
+│    ┆            ┆                                ┆ HAKKIRI_COLOR]            │
+│    ┆ --no-color ┆                                ┆ Force colourless pretty   │
+│    ┆            ┆                                ┆ output. Wins over         │
+│    ┆            ┆                                ┆ `--color`                 │
+└────┴────────────┴────────────────────────────────┴───────────────────────────┘
+
+Help
+┌────┬────────┬──┬──────────────────────────────────────┐
+│ -h ┆ --help ┆  ┆ Print help (see a summary with '-h') │
+└────┴────────┴──┴──────────────────────────────────────┘

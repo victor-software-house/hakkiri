@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use ctl_core::indoc;
 
-use super::{Parts, Replace, Text};
+use super::{Decode, Parts, Replace, Text};
 
 /// A text of many segments with a code span between each pair builds in linear
 /// time.
@@ -30,7 +30,7 @@ fn many_segments_and_replacements_build_in_linear_time() {
             reads: &[],
             rows: &[],
             replacements: &replacements,
-            decode: super::Decode::No,
+            decode: Decode::No,
         },
     );
     let took = start.elapsed();
@@ -58,7 +58,7 @@ fn a_gap_inside_a_code_span_has_no_separator() {
             reads: &[],
             rows: &[],
             replacements: &replacements,
-            decode: super::Decode::No,
+            decode: Decode::No,
         },
     );
     assert_eq!(built.as_ref().map(Text::as_str), Some("a x d"));

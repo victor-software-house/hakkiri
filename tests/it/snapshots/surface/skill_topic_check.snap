@@ -1,0 +1,23 @@
+---
+source: tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+# hakkiri skill: check
+
+Walks, gitignore, @generated files, language readers, source comments, and code-span size
+
+## Paths, walks, and @generated
+
+- Directories walk in sorted order (CWD when no path is given), skipping `node_modules`, `.git`, configured package folders, and gitignored files (disable with `--no-gitignore` or `gitignore: false`). Explicit CLI paths bypass gitignore, never `ignore`.
+- Files with `@generated` in leading language comments (first 12 lines, skipping `#!`) are skipped unless `--generated` or `generated: true` is set.
+- Explicit CLI files skipped for no matching glob, `ignore`, or `@generated` follow `--on-unmatched` (`warn`, `error` -> exit 2, or `ignore`).
+
+## Languages, readers, source comments, and code spans
+
+- Readers resolve by `formats`, then filename, extension, or shebang: Markdown, MDX, Rust, TypeScript, TSX, JavaScript, Go, Swift, YAML, TOML, Shell, and Text. Unrecognized glob matches follow `--on-unknown` (`text`, `warn`, `error`, or `ignore`).
+- Source, YAML, TOML, and Shell files lint comments only as Markdown (strings, keys, heredocs, shebangs, and tool directives such as `//go:`, `eslint-disable`, `@ts-ignore`, `shellcheck`, `#MISE`, `#USAGE` are excluded). Indented Go/YAML/TOML/Shell comment examples stay code.
+- `--code-span-size` (`HAKKIRI_CODE_SPAN_SIZE`, default 1; 0 matches Vale) sets how many words a code span contributes to word, sentence, syllable, and readability metrics.
+- Binary files (NUL in first 8192 bytes) are skipped silently. Files lint in parallel and sort deterministically by path, line, and byte column.
+
+[hakkiri:skill:check] end of topic v<VERSION>

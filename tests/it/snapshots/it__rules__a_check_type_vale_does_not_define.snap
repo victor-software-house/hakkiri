@@ -1,0 +1,6 @@
+---
+source: tests/it/rules.rs
+assertion_line: 103
+expression: message
+---
+Team/Rule.yml:1:10: extends: `grammar` is not a check type: use one of existence, substitution, occurrence, metric, consistency, conditional, repetition, readability, capitalization, sequence, spelling

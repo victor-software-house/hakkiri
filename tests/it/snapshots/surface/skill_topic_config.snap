@@ -1,0 +1,61 @@
+---
+source: tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+# hakkiri skill: config
+
+.config/hakkiri.yaml keys, globs, specificity, !override, ignore, packages, params, and comment controls
+
+```yaml
+level: suggestion
+packages:
+  - path: styles
+vocab: [ProseStyle]
+ignore:
+  - CHANGELOG.md
+  - paths: [vendor/**, NOTICE.md]
+    reason: Third-party text, quoted as written.
+  - '!vendor/README.md'
+files:
+  '*.{md,mdx,rs}': {styles: [ProseStyle]}
+  'docs/**': {vocab: [Docs]}
+  '*.rs': {ProseStyle.BareURL: off}
+```
+
+## Config discovery, root, and top-level keys
+
+- Discovered upward from CWD to `.git` as `.config/hakkiri.yaml` or `.config/hakkiri.yml` (two files in one `.config` fail with exit 2; override with `--config`). Every path and glob is relative to the project root.
+- Unknown keys fail with file and line. `level` sets `suggestion`, `warning`, or `error`. Project-only keys: `fail_level`, `gitignore`, `generated`, `on_unmatched`, `on_unknown`, `on_unused_ignore`, `on_missing_reason`, and `ignore`.
+- `code_span_size` (0 to 255) cascades from package top level to project top level to matching globs, overridable with `!override`, `HAKKIRI_CODE_SPAN_SIZE`, and `--code-span-size`.
+- `formats` maps an extension, filename, or glob to a reader (Markdown, MDX, Rust, TypeScript, TSX, JavaScript, Go, Swift, YAML, TOML, Shell, Text). Mapped files match both their own language and their reader's language in scopes.
+
+## ignore, unused patterns, and reasons
+
+- `ignore` entries are gitignore patterns or `{paths, reason}` mappings. Quote patterns starting with `!` or `*` in YAML. As in git, re-including a file requires ignoring children (`docs/*` then `'!docs/a.md'`), not `docs/`.
+- Whole-project walks report unused ignore patterns according to `on_unused_ignore` (`warn`, `error`, or `ignore`), and missing reasons according to `on_missing_reason` (default `ignore`; negation-only entries need no reason).
+
+## packages and package settings
+
+- `packages` loads local `path` style folders or pinned zip downloads (`url` + 64-hex `sha256`, max 32 MiB, cached under `--cache-dir` or the user cache dir). Folders named `config`, dot/underscore folders, and `*.test.yml` are skipped; a package's `styles/Vale` draws a warning because built-in `Vale` wins.
+- A package may ship its own `.config/hakkiri.yaml` with `level`, `vocab`, `files`, `formats`, and URL `packages` (max depth 10). Project settings beat package settings at equal specificity; `vocab: []` drops inherited vocabularies.
+
+## files, specificity, !override, styles, rules, and params
+
+1. Literal path segments (such as `docs`).
+2. Segments with literal characters and wildcards (such as `*.md`).
+3. Fewer `**` segments.
+4. More total literal characters (brace groups rank by best matching branch, max 256).
+
+- Ties break by origin (project over later package over earlier package), then file order. Project values tagged `!override` apply after all untagged values (banned in packages).
+- `styles` replaces lower-ranked lists (empty list is an error; use `ignore`). Rule keys take `suggestion`, `warning`, `error`, `on`, or `off`. Unrunnable Vale `script` or `doc()` rules fail with exit 2 when enabled until turned `off`.
+- `params` sets scalar rule fields per matching glob (such as `Vale.Repetition: {max: 1}`). List, mapping, identity, and prose fields are rejected with file and line.
+- `block_ignores` and `token_ignores` mask regex matches in Markdown, MDX, and source comments (block first, then token; `!override` replaces inherited lists).
+
+## Comment controls, MDX, math, and front matter
+
+- Markdown supports `<!-- hakkiri off/on -->`, `<!-- hakkiri Style.Rule: off|on|suggestion|warning|error -->`, and Vale comment forms (MDX uses `{/* ... */}`; source comments ignore comment controls).
+- MDX `{...}` expressions, self-closing JSX tags, inline `$...$` math, and `$$` display math read as code spans/blocks rather than prose.
+- Top-level string values of YAML (`---`), TOML (`+++`), and JSON (`;;;`) front matter are read under `frontmatter` / `frontmatter.<key>` scopes; malformed front matter fails that block with exit 2 while still linting the body.
+
+[hakkiri:skill:config] end of topic v<VERSION>

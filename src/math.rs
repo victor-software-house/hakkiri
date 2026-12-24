@@ -117,14 +117,30 @@ fn expression_end(text: &[u8], from: usize) -> Option<usize> {
     None
 }
 
+/// Whether `{…}` expressions are skipped when searching for inline math, as in
+/// MDX.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Braces {
+    /// Markdown text: `{…}` may contain inline math.
+    Plain,
+    /// MDX text: `{…}` is an expression and contains no math.
+    Skip,
+}
+
+/// Whether display `$$…$$` blocks may appear in the container.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum DisplayBlocks {
+    Allowed,
+    Disallowed,
+}
+
 /// The inline spans in `text`, which starts at the byte `base` of the file.
 /// They are byte ranges of the file, and so are the runs of backticks that
 /// open no code span.
-/// `braces` is true when a `{…}` expression contains no math, as in MDX.
 ///
 /// The closers and the end of an HTML tag are looked up in lists made once.
 /// So a paragraph of unclosed `$` or `<` costs no more than its length.
-fn inline_spans(text: &str, base: usize, braces: bool) -> (Vec<Range<usize>>, Vec<Range<usize>>) {
+fn inline_spans(text: &str, base: usize, braces: Braces) -> (Vec<Range<usize>>, Vec<Range<usize>>) {
     let bytes = text.as_bytes();
     let closers: Vec<usize> = (0..bytes.len()).filter(|at| closes(bytes, *at)).collect();
     let last_tag_end = bytes.iter().rposition(|byte| *byte == b'>');
@@ -159,7 +175,9 @@ fn inline_spans(text: &str, base: usize, braces: bool) -> (Vec<Range<usize>>, Ve
                     })
                     .map_or(at + 1, |close| at + close + 1);
             }
-            b'{' if braces => at = expression_end(bytes, at).unwrap_or(at + 1),
+            b'{' if braces == Braces::Skip => {
+                at = expression_end(bytes, at).unwrap_or(at + 1);
+            }
             b'$' => {
                 let opens = bytes
                     .get(at + 1)
@@ -212,12 +230,9 @@ fn display_closer(rest: &str) -> Option<usize> {
     Some(end - 2)
 }
 
-/// The text of a line that is outside the container around a paragraph.
-/// It is the indentation and the `>` markers that start a line after the first.
-fn content_start(line: &str, first: bool) -> usize {
-    if first {
-        return 0;
-    }
+/// The text of a continuation line that is outside the container around a
+/// paragraph: its leading indentation and `>` markers.
+fn continuation_start(line: &str) -> usize {
     line.len() - line.trim_start_matches([' ', '\t', '>']).len()
 }
 
@@ -225,7 +240,7 @@ fn content_start(line: &str, first: bool) -> usize {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Container {
     /// A list item whose content starts at this column, counted from 0.
-    Item(usize),
+    List(usize),
     /// A block quote.
     Quote,
 }
@@ -271,7 +286,7 @@ fn indent_in(line: &str, containers: &[Container]) -> usize {
     };
     for container in containers {
         match container {
-            Container::Item(content) => skip_spaces(&mut at, &mut column, *content),
+            Container::List(content) => skip_spaces(&mut at, &mut column, *content),
             Container::Quote => {
                 let (before, start) = (at, column);
                 skip_spaces(&mut at, &mut column, start + 3);
@@ -312,7 +327,7 @@ fn display_blocks(
     let mut index = 0;
     while let Some(line) = lines.get(index) {
         let written = text.get(line.clone()).unwrap_or_default();
-        let start = content_start(written, index == 0);
+        let start = if index == 0 { 0 } else { continuation_start(written) };
         let body = written.get(start..).unwrap_or_default();
         // The text of the paragraph starts at its first character, so only a
         // later line can be indented.
@@ -328,7 +343,7 @@ fn display_blocks(
             while let Some(next) = lines.get(last + 1) {
                 let next_text = text.get(next.clone()).unwrap_or_default();
                 let inside = next_text
-                    .get(content_start(next_text, false)..)
+                    .get(continuation_start(next_text)..)
                     .unwrap_or_default();
                 if inside.trim().is_empty() {
                     break;
@@ -352,8 +367,8 @@ fn display_blocks(
 fn in_container(
     text: &str,
     base: usize,
-    blocks_allowed: bool,
-    braces: bool,
+    blocks: DisplayBlocks,
+    braces: Braces,
     containers: &[Container],
     math: &mut Math,
 ) {
@@ -363,7 +378,7 @@ fn in_container(
         lines.push(at..at + line.len());
         at += line.len() + 1;
     }
-    let blocks = if blocks_allowed {
+    let blocks = if blocks == DisplayBlocks::Allowed {
         display_blocks(text, &lines, containers)
     } else {
         Vec::new()
@@ -390,7 +405,7 @@ fn in_container(
                 continue;
             };
             let written = text.get(line.clone()).unwrap_or_default();
-            let start = line.start + content_start(written, index == 0);
+            let start = line.start + if index == 0 { 0 } else { continuation_start(written) };
             math.display.push(base + start..base + line.end);
         }
         next = block.end;
@@ -400,8 +415,7 @@ fn in_container(
 
 /// The math in `root`, a parse of `source`: in each paragraph, heading and
 /// table cell.
-/// `braces` is true when a `{…}` expression contains no math.
-pub(crate) fn find(root: &Mdast, source: &str, braces: bool) -> Math {
+pub(crate) fn find(root: &Mdast, source: &str, braces: Braces) -> Math {
     let mut math = Math::default();
     // Each container that contains a node is one entry, with the entry of the
     // container around it.
@@ -414,12 +428,16 @@ pub(crate) fn find(root: &Mdast, source: &str, braces: bool) -> Math {
         ) && let Some(position) = node.position()
             && let Some(text) = source.get(position.start.offset..position.end.offset)
         {
-            let paragraph = matches!(node, Mdast::Paragraph(_));
+            let blocks = if matches!(node, Mdast::Paragraph(_)) {
+                DisplayBlocks::Allowed
+            } else {
+                DisplayBlocks::Disallowed
+            };
             let containers = containers_of(&chains, chain);
             in_container(
                 text,
                 position.start.offset,
-                paragraph,
+                blocks,
                 braces,
                 &containers,
                 &mut math,
@@ -449,7 +467,7 @@ fn container_of(node: &Mdast, source: &str) -> Option<Container> {
         return None;
     }
     node.position().map(|position| {
-        Container::Item(item_content(
+        Container::List(item_content(
             source,
             position.start.offset,
             position.start.column,

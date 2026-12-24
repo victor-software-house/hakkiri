@@ -6,7 +6,7 @@
 )]
 
 use std::cell::Cell;
-use std::error;
+use std::error::Error;
 
 use ctl_core::{formatdoc, indoc};
 
@@ -16,23 +16,23 @@ use crate::select::SELECTIONS;
 use crate::{Language, parse};
 
 /// A rule that flags the word `needle`, in `scope`.
-fn rule(name: &str, scope: &str) -> Result<Rule, Box<dyn error::Error>> {
+fn rule(name: &str, scope: &str) -> Result<Rule, Box<dyn Error>> {
     Ok(Rule::from_text(
         &format!("Team.{name}"),
         &format!("Team/{name}.yml"),
         &formatdoc!(
-            "
+            r#"
             extends: existence
-            message: \"%s\"
+            message: "%s"
             scope: {scope}
             tokens: [{name}]
-        "
+        "#
         ),
     )?)
 }
 
 #[test]
-fn rules_that_read_one_scope_select_it_once() -> Result<(), Box<dyn error::Error>> {
+fn rules_that_read_one_scope_select_it_once() -> Result<(), Box<dyn Error>> {
     let source = indoc! {"
         One needle here. A second sentence.
 

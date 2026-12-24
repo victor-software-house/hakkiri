@@ -1,0 +1,15 @@
+---
+source: tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+# hakkiri skill: scopes
+
+Rule scopes, title and image scopes, Linguist languages in scopes, and fenced code blocks
+
+- Scopes use Vale dotted names (`text`, `heading.h1`, `sentence`) composed with `~`, `&`, and lists.
+- `image` selects image alt text. `title` selects link/image/definition titles and HTML/JSX `title` attributes; combine as `title & link`, `title & image`, or `title & ~link`.
+- A trailing segment may name any GitHub Linguist language, alias, or extension (`raw.rs`, `text.comment.js`, `~heading.rs`; `text.comment.line` remains the line-comment scope).
+- Fenced code blocks in Rust, TypeScript, TSX, or JavaScript parse their comments as Markdown tagged with the fence language (`text.comment.rs`). Markdown/MDX/text/untagged/indented fences and fences inside source comments yield no prose.
+
+[hakkiri:skill:scopes] end of topic v<VERSION>

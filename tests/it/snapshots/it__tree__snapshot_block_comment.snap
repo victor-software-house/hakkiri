@@ -1,0 +1,8 @@
+---
+source: tests/it/tree.rs
+assertion_line: 138
+expression: "load(\"block-comment.rs\")? .render()"
+---
+raw 0..13 [0..13] "/* A note. */"
+  text.comment.block 0..13 [0..13] "/* A note. */"
+    paragraph 3..10 [3..10] "A note."

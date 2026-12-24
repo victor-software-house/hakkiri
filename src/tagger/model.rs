@@ -16,7 +16,8 @@
 //! | metadata | Version 2 only: a count, then a key and a value for each. |
 
 use std::collections::HashMap;
-use std::{error, fmt};
+use std::error::Error;
+use std::fmt;
 
 /// The first bytes of every model file.
 const MAGIC: &[u8] = b"PROSETAG";
@@ -72,7 +73,7 @@ impl fmt::Display for FormatError {
     }
 }
 
-impl error::Error for FormatError {}
+impl Error for FormatError {}
 
 /// The tables of a model, as read from a file.
 #[derive(Debug)]
@@ -107,7 +108,10 @@ impl<'a> Reader<'a> {
             at: self.at,
             wanted,
         };
-        let end = self.at.checked_add(wanted).ok_or(truncated.clone())?;
+        let end = self
+            .at
+            .checked_add(wanted)
+            .ok_or_else(|| truncated.clone())?;
         let slice = self.bytes.get(self.at..end).ok_or(truncated)?;
         self.at = end;
         Ok(slice)

@@ -235,7 +235,7 @@ fn report(sources: &Path, counts: &[Counts], summary: &Summary) -> Outcome<Strin
             | Capitalization entries kept | {} |
         "},
         summary.tokens,
-        summary.types,
+        summary.word_forms,
         summary.period_tokens,
         summary.sentence_breaks,
         summary.abbreviations,

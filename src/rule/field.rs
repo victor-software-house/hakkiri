@@ -6,6 +6,7 @@
 
 use std::fmt;
 
+use garde::Error;
 use serde::Deserialize;
 use serde::de::{self, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 
@@ -24,7 +25,7 @@ pub(super) trait Checked {
 pub(super) fn valid<T: Checked>(value: &T, _: &()) -> garde::Result {
     value
         .problem()
-        .map_or(Ok(()), |problem| Err(garde::Error::new(problem)))
+        .map_or(Ok(()), |problem| Err(Error::new(problem)))
 }
 
 /// The text of a scalar, as a rule file wrote it.
@@ -32,19 +33,19 @@ pub(super) fn valid<T: Checked>(value: &T, _: &()) -> garde::Result {
 /// A number or a boolean reads as its text, so `message: 5` is `5`.
 #[derive(Debug, Default)]
 pub(super) struct Text {
-    value: String,
+    text: String,
     problem: Option<String>,
 }
 
 impl Text {
     /// The text, empty when the field read with a problem.
-    pub(super) fn value(&self) -> &str {
-        &self.value
+    pub(super) fn as_str(&self) -> &str {
+        &self.text
     }
 
     fn found(found: &str) -> Self {
         Self {
-            value: String::new(),
+            text: String::new(),
             problem: Some(format!("must be text, found {found}")),
         }
     }
@@ -69,7 +70,7 @@ impl<'de> Deserialize<'de> for Text {
 
             fn visit_str<E: de::Error>(self, v: &str) -> Result<Text, E> {
                 Ok(Text {
-                    value: v.to_owned(),
+                    text: v.to_owned(),
                     problem: None,
                 })
             }
@@ -116,14 +117,14 @@ impl<'de> Deserialize<'de> for Text {
 /// A list of texts. One text reads as a list of one, as Vale reads it.
 #[derive(Debug, Default)]
 pub(super) struct Texts {
-    values: Vec<String>,
+    entries: Vec<String>,
     problem: Option<String>,
 }
 
 impl Texts {
     /// The texts, empty when the field read with a problem.
-    pub(super) fn values(&self) -> &[String] {
-        &self.values
+    pub(super) fn as_slice(&self) -> &[String] {
+        &self.entries
     }
 }
 
@@ -145,22 +146,22 @@ impl<'de> Deserialize<'de> for Texts {
             }
 
             fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Texts, A::Error> {
-                let mut values = Vec::new();
+                let mut entries = Vec::new();
                 let mut problem = None;
                 while let Some(text) = seq.next_element::<Text>()? {
                     match text.problem {
                         Some(found) => problem = problem.or(Some(found)),
-                        None => values.push(text.value),
+                        None => entries.push(text.text),
                     }
                 }
                 Ok(if problem.is_some() {
                     Texts {
-                        values: Vec::new(),
+                        entries: Vec::new(),
                         problem,
                     }
                 } else {
                     Texts {
-                        values,
+                        entries,
                         problem: None,
                     }
                 })
@@ -169,7 +170,7 @@ impl<'de> Deserialize<'de> for Texts {
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Texts, A::Error> {
                 while map.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
                 Ok(Texts {
-                    values: Vec::new(),
+                    entries: Vec::new(),
                     problem: Some("must be a list of text, found a mapping".to_owned()),
                 })
             }
@@ -184,7 +185,7 @@ impl<'de> Deserialize<'de> for Texts {
 
             fn visit_str<E: de::Error>(self, v: &str) -> Result<Texts, E> {
                 Ok(Texts {
-                    values: vec![v.to_owned()],
+                    entries: vec![v.to_owned()],
                     problem: None,
                 })
             }
@@ -213,19 +214,19 @@ impl<'de> Deserialize<'de> for Texts {
 /// A whole number of 0 or more. A number in quotes reads as the number.
 #[derive(Debug, Default)]
 pub(super) struct Count {
-    value: usize,
+    count: usize,
     problem: Option<String>,
 }
 
 impl Count {
     /// The number, 0 when the field read with a problem.
-    pub(super) const fn value(&self) -> usize {
-        self.value
+    pub(super) const fn get(&self) -> usize {
+        self.count
     }
 
     fn found(found: &str) -> Self {
         Self {
-            value: 0,
+            count: 0,
             problem: Some(format!(
                 "must be a whole number of 0 or more, found {found}"
             )),
@@ -253,8 +254,8 @@ impl<'de> Deserialize<'de> for Count {
             fn visit_u64<E: de::Error>(self, v: u64) -> Result<Count, E> {
                 Ok(usize::try_from(v).map_or_else(
                     |_| Count::found(&format!("`{v}`")),
-                    |value| Count {
-                        value,
+                    |count| Count {
+                        count,
                         problem: None,
                     },
                 ))
@@ -278,8 +279,8 @@ impl<'de> Deserialize<'de> for Count {
             fn visit_str<E: de::Error>(self, v: &str) -> Result<Count, E> {
                 Ok(v.trim().parse::<usize>().map_or_else(
                     |_| Count::found(&format!("`{v}`")),
-                    |value| Count {
-                        value,
+                    |count| Count {
+                        count,
                         problem: None,
                     },
                 ))
@@ -312,31 +313,31 @@ impl<'de> Deserialize<'de> for Count {
 /// A number in quotes reads as the number.
 #[derive(Debug, Default)]
 pub(super) struct Number {
-    value: f64,
+    number: f64,
     problem: Option<String>,
 }
 
 impl Number {
     /// The number, 0 when the field read with a problem.
-    pub(super) const fn value(&self) -> f64 {
-        self.value
+    pub(super) const fn get(&self) -> f64 {
+        self.number
     }
 
     fn found(found: &str) -> Self {
         Self {
-            value: 0.0,
+            number: 0.0,
             problem: Some(format!("must be a number, found {found}")),
         }
     }
 
-    fn of(value: f64) -> Self {
-        if value.is_finite() {
+    fn of(number: f64) -> Self {
+        if number.is_finite() {
             Self {
-                value,
+                number,
                 problem: None,
             }
         } else {
-            Self::found(&format!("`{value}`"))
+            Self::found(&format!("`{number}`"))
         }
     }
 }
@@ -412,27 +413,27 @@ impl<'de> Deserialize<'de> for Number {
 /// `true` or `false`. The words in quotes read the same.
 #[derive(Debug, Default)]
 pub(super) struct Flag {
-    value: bool,
+    enabled: bool,
     problem: Option<String>,
 }
 
 impl Flag {
     /// The flag, `false` when the field read with a problem.
-    pub(super) const fn value(&self) -> bool {
-        self.value
+    pub(super) const fn is_on(&self) -> bool {
+        self.enabled
     }
 
     /// A flag that is `true`, for a field that defaults to it when absent.
     pub(super) const fn on() -> Self {
         Self {
-            value: true,
+            enabled: true,
             problem: None,
         }
     }
 
     fn found(found: &str) -> Self {
         Self {
-            value: false,
+            enabled: false,
             problem: Some(format!("must be true or false, found {found}")),
         }
     }
@@ -457,7 +458,7 @@ impl<'de> Deserialize<'de> for Flag {
 
             fn visit_bool<E: de::Error>(self, v: bool) -> Result<Flag, E> {
                 Ok(Flag {
-                    value: v,
+                    enabled: v,
                     problem: None,
                 })
             }
@@ -465,7 +466,7 @@ impl<'de> Deserialize<'de> for Flag {
             fn visit_str<E: de::Error>(self, v: &str) -> Result<Flag, E> {
                 Ok(match v.trim().to_ascii_lowercase().as_str() {
                     "true" => Flag {
-                        value: true,
+                        enabled: true,
                         problem: None,
                     },
                     "false" => Flag::default(),
@@ -554,7 +555,7 @@ impl<'de> Deserialize<'de> for Pairs {
                 while let Some((key, value)) = map.next_entry::<Text, Text>()? {
                     match key.problem.or(value.problem) {
                         Some(found) => problem = problem.or(Some(found)),
-                        None => entries.push((key.value, value.value)),
+                        None => entries.push((key.text, value.text)),
                     }
                 }
                 Ok(problem.map_or_else(

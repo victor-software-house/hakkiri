@@ -1,0 +1,16 @@
+---
+source: tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+# hakkiri skill: vale
+
+Differences from Vale: commands, packages, sequence forms, POS tags, code spans, and sentence splits
+
+- **Commands and packages**: no `--glob`, `--filter`, `--ext`, `--no-exit` (use `--fail-level`), stdin, or `.vale.ini`. URL packages verify `sha256` automatically without `vale sync`.
+- **Settings and strictness**: uses `on`/`off` (not `YES`/`NO`), `ignore`, and `@generated`; unknown rule names, bad values, invalid YAML vocab keys, and invalid `params` are hard errors with file and line. No `script` rules, `doc()` scopes, or Views.
+- **Sequence forms**: supports `forms` (list of `tokens` mappings) under one rule name; never mix `tokens` and `forms` in one rule.
+- **Tags and code spans**: uses prose model `b33e60d` with noun/verb corrections, treats code spans as `NN` nouns in sequences (and `*` in existence rules, including Rust ``[`Name`]`` brackets), and skips code spans inside comments and `@param` names for spelling.
+- **Sentence splitting**: splits after code spans followed by a period, after numeric units (`92 ms. Tests`), and after version/date endings, while keeping `vs.` inside one sentence.
+
+[hakkiri:skill:vale] end of topic v<VERSION>

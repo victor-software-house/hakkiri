@@ -26,12 +26,13 @@ mod words;
 mod tests;
 
 use std::collections::{HashMap, HashSet};
+use std::error::Error;
+use std::fmt;
 use std::sync::LazyLock;
-use std::{error, fmt};
 
 pub(crate) use affix::AffixFile;
 use affix::{CompoundToken, Flag, has_flag};
-use regex::Regex;
+use regex::{Regex, RegexBuilder};
 pub use speller::{Book, Speller};
 
 use crate::assets::{EN_US_AFF, EN_US_DIC};
@@ -53,6 +54,13 @@ type Memo<'a> = HashMap<(&'a str, usize), bool>;
 const PLAIN: u8 = 1;
 /// Some form is not only for compounds and is not kept to its case.
 const FREE: u8 = 1 << 1;
+
+/// Whether a dictionary lookup matches the written case or a case-folded form.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum WordCase {
+    Exact,
+    Folded,
+}
 
 /// Why a dictionary could not be read.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -119,7 +127,7 @@ impl fmt::Display for DictionaryError {
     }
 }
 
-impl error::Error for DictionaryError {}
+impl Error for DictionaryError {}
 
 /// How a word is read when it has capitals, as Hunspell reads it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -403,7 +411,7 @@ impl Dictionary {
             }
             text.push('$');
             patterns.push(
-                regex::RegexBuilder::new(&text)
+                RegexBuilder::new(&text)
                     .size_limit(1 << 26)
                     .build()
                     .or(Err(DictionaryError::CompoundRule { rule: rule.clone() }))?,
@@ -488,11 +496,14 @@ impl Dictionary {
     /// Whether some entry makes `word` and it may stand on its own. A folded
     /// word, one whose case was changed to look it up, is not a `KEEPCASE`
     /// form.
-    fn is_word(&self, word: &str, folded: bool) -> bool {
+    fn is_word(&self, word: &str, case: WordCase) -> bool {
         if self.is_forbidden(word) {
             return false;
         }
-        let needed = if folded { FREE } else { PLAIN };
+        let needed = match case {
+            WordCase::Exact => PLAIN,
+            WordCase::Folded => FREE,
+        };
         self.forms
             .get(word)
             .is_some_and(|allows| allows & needed != 0)
@@ -527,7 +538,7 @@ impl Dictionary {
                 return true;
             }
         }
-        if listed.contains(word) || self.is_word(word, false) {
+        if listed.contains(word) || self.is_word(word, WordCase::Exact) {
             return true;
         }
         let folded = lower_str(word);
@@ -536,14 +547,14 @@ impl Dictionary {
         }
         let accepted = match capitals(word) {
             Capitals::None | Capitals::Mixed => false,
-            Capitals::Initial => !dotted_first(word) && self.is_word(&folded, true),
+            Capitals::Initial => !dotted_first(word) && self.is_word(&folded, WordCase::Folded),
             Capitals::All => self.is_word_upper(word) || self.is_folded_word(word, &folded),
             Capitals::InitialMixed => {
                 let first = word.chars().next().map_or(0, char::len_utf8);
                 !dotted_first(word)
                     && word.get(first..).is_some_and(|rest| {
                         let head = word.get(..first).map_or_default(lower_str);
-                        self.is_word(&format!("{head}{rest}"), true)
+                        self.is_word(&format!("{head}{rest}"), WordCase::Folded)
                     })
             }
         };
@@ -574,7 +585,7 @@ impl Dictionary {
         }
         // A number with units, such as `100GB`.
         if let Some(units) = words::units(word)
-            && self.is_word(units, false)
+            && self.is_word(units, WordCase::Exact)
         {
             return true;
         }
@@ -590,7 +601,9 @@ impl Dictionary {
         } else {
             vec![folded.to_owned(), capitalize(folded)]
         };
-        forms.iter().any(|form| self.is_word(form, true))
+        forms
+            .iter()
+            .any(|form| self.is_word(form, WordCase::Folded))
     }
 
     /// Whether `word` is valid once split at the breaks of the dictionary.

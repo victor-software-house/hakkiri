@@ -57,7 +57,7 @@ fn a_comment_after_a_promoted_block_tag_has_no_flush_before_it() {
 #[test]
 fn a_skipped_element_flushes_at_its_end_tag() {
     assert_eq!(flushes_at("<pre>a</pre><p>b</p>"), Some(6));
-    assert_eq!(flushes_at("<div class=\"code\">a</div>"), Some(19));
+    assert_eq!(flushes_at(r#"<div class="code">a</div>"#), Some(19));
 }
 
 #[test]

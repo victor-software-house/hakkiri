@@ -24,8 +24,10 @@ pub(crate) fn evaluate(rule: &Capitalization, text: &str) -> (String, bool) {
             pattern.source().to_owned(),
             pattern.is_match(text).unwrap_or(false) || excepted(rule, text),
         ),
-        Case::Title(converter) => agree(rule, text, &converter.convert(text), false),
-        Case::Sentence(converter) => agree(rule, text, &converter.convert(text), true),
+        Case::Title(converter) => agree(rule, text, &converter.convert(text), CaseForm::Title),
+        Case::Sentence(converter) => {
+            agree(rule, text, &converter.convert(text), CaseForm::Sentence)
+        }
     }
 }
 
@@ -46,6 +48,13 @@ fn words<'a>(rule: &Capitalization, text: &'a str) -> Vec<&'a str> {
         .collect()
 }
 
+/// Whether word agreement follows title case or sentence case rules.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum CaseForm {
+    Title,
+    Sentence,
+}
+
 /// The conversion `expected` of `text`, and whether enough of the words of
 /// `text` match it.
 /// The second value is true when the share of matching words is at least the
@@ -55,7 +64,7 @@ fn words<'a>(rule: &Capitalization, text: &'a str) -> Vec<&'a str> {
 /// exception matches it, or, in title case, it is in capitals. A word past
 /// the last converted word passes. In sentence case, a first word that is not
 /// as a title would write it ends the count at once.
-fn agree(rule: &Capitalization, text: &str, expected: &str, sentence: bool) -> (String, bool) {
+fn agree(rule: &Capitalization, text: &str, expected: &str, form: CaseForm) -> (String, bool) {
     let converted = words(rule, expected);
     let mut count = 0.0_f64;
     let mut total = 0.0_f64;
@@ -63,8 +72,8 @@ fn agree(rule: &Capitalization, text: &str, expected: &str, sentence: bool) -> (
         match converted.get(index) {
             None => count += 1.0,
             Some(want) if word == *want || excepted(rule, word) => count += 1.0,
-            Some(_) if !sentence && word == upper_str(word) => count += 1.0,
-            Some(_) if sentence && index == 0 && word != titled(word) => {
+            Some(_) if form == CaseForm::Title && word == upper_str(word) => count += 1.0,
+            Some(_) if form == CaseForm::Sentence && index == 0 && word != titled(word) => {
                 return (expected.to_owned(), false);
             }
             Some(_) => {}

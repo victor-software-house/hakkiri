@@ -1,0 +1,6 @@
+---
+source: tests/it/sequence.rs
+assertion_line: 235
+expression: message
+---
+Team/Rule.yml: tokens[0].upos: rule `Team.Noun`: `NAME` is not a universal part-of-speech tag: use one of ADJ, ADP, ADV, AUX, CCONJ, DET, INTJ, NOUN, NUM, PART, PRON, PROPN, PUNCT, SCONJ, SYM, VERB, X

@@ -24,7 +24,7 @@ pub(crate) struct Hit {
     /// The bytes of the match in the block's text.
     pub(crate) range: Range<usize>,
     /// What the message's `%s` take, in order.
-    pub(crate) values: Vec<String>,
+    pub(crate) args: Vec<String>,
     /// Whether the message reads `%d` as `%s`.
     pub(crate) numbered: bool,
     /// The message to use in place of the rule's, when the check has more
@@ -35,12 +35,12 @@ pub(crate) struct Hit {
 impl Hit {
     /// The message and the description of `rule`, filled with the values.
     pub(crate) fn messages(&self, rule: &Rule) -> (String, String) {
-        let values: Vec<&str> = self.values.iter().map(String::as_str).collect();
+        let args: Vec<&str> = self.args.iter().map(String::as_str).collect();
         let read = |template: &str| {
             if self.numbered {
-                fill(&template.replace("%d", "%s"), &values)
+                fill(&template.replace("%d", "%s"), &args)
             } else {
-                fill(template, &values)
+                fill(template, &args)
             }
         };
         let message = self.message.clone().unwrap_or_else(|| read(&rule.message));
@@ -138,21 +138,14 @@ impl PhraseSpans {
     }
 }
 
-/// The spans of the multi-word exceptions in `content`, when `found` has a
-/// match to check them against.
+/// The spans of the multi-word exceptions in `content`.
 ///
 /// Each exception is searched on its own, so two that overlap or nest both
 /// give their spans.
-fn phrase_spans(
-    exceptions: &Exceptions,
-    content: &str,
-    found: bool,
-) -> Result<PhraseSpans, SearchError> {
+fn phrase_spans(exceptions: &Exceptions, content: &str) -> Result<PhraseSpans, SearchError> {
     let mut spans = Vec::new();
-    if found {
-        for phrase in &exceptions.phrases {
-            spans.extend(phrase.find_overlapping(content)?);
-        }
+    for phrase in &exceptions.phrases {
+        spans.extend(phrase.find_overlapping(content)?);
     }
     Ok(PhraseSpans::new(spans))
 }
@@ -173,15 +166,14 @@ fn excepted(
 }
 
 /// The spans of the multi-word terms of each of a file's accepted exceptions in
-/// `content`, when `found` has a match to check them against.
+/// `content`.
 pub(crate) fn accepted_spans(
     accepted: &[&Exceptions],
     content: &str,
-    found: bool,
 ) -> Result<Vec<PhraseSpans>, SearchError> {
     accepted
         .iter()
-        .map(|exceptions| phrase_spans(exceptions, content, found))
+        .map(|exceptions| phrase_spans(exceptions, content))
         .collect()
 }
 
@@ -213,8 +205,11 @@ fn run_existence(
 ) -> Result<Vec<Hit>, SearchError> {
     let content = text.as_str();
     let found = existence.pattern.find_all(text.pattern_reading())?;
-    let phrases = phrase_spans(&existence.exceptions, content, !found.is_empty())?;
-    let held = accepted_spans(accepted, content, !found.is_empty())?;
+    if found.is_empty() {
+        return Ok(Vec::new());
+    }
+    let phrases = phrase_spans(&existence.exceptions, content)?;
+    let held = accepted_spans(accepted, content)?;
     let mut hits = Vec::new();
     for range in found {
         if text.edge_in_code(&range) {
@@ -230,7 +225,7 @@ fn run_existence(
         }
         hits.push(Hit {
             message: None,
-            values: vec![matched.to_owned()],
+            args: vec![matched.to_owned()],
             numbered: false,
             range,
         });
@@ -246,8 +241,11 @@ fn run_substitution(
 ) -> Result<Vec<Hit>, SearchError> {
     let content = text.as_str();
     let found = substitution.pattern.find_groups(content, Swap::GROUP)?;
-    let phrases = phrase_spans(&substitution.exceptions, content, !found.is_empty())?;
-    let held = accepted_spans(accepted, content, !found.is_empty())?;
+    if found.is_empty() {
+        return Ok(Vec::new());
+    }
+    let phrases = phrase_spans(&substitution.exceptions, content)?;
+    let held = accepted_spans(accepted, content)?;
     let mut forms = HashMap::new();
     let mut hits = Vec::new();
     for (index, range) in found {
@@ -259,7 +257,7 @@ fn run_substitution(
         if text.overlaps_code(&range) {
             continue;
         }
-        let mut expected = swap.value.clone();
+        let mut expected = swap.replacement.clone();
         if substitution.capitalize && starts_with_capital(observed) {
             expected = capitalized(&expected);
         }
@@ -279,7 +277,7 @@ fn run_substitution(
         }
         hits.push(Hit {
             message: None,
-            values: vec![expected, observed.to_owned()],
+            args: vec![expected, observed.to_owned()],
             numbered: false,
             range,
         });
@@ -352,7 +350,7 @@ fn run_occurrence(occurrence: &Occurrence, text: &Text) -> Result<Vec<Hit>, Sear
     Ok(range
         .map(|range| Hit {
             message: None,
-            values: vec![count.to_string()],
+            args: vec![count.to_string()],
             numbered: true,
             range,
         })
@@ -374,7 +372,10 @@ fn first_word(content: &str) -> Option<Range<usize>> {
 /// counting the ones an exception suppresses. A match in a code span counts.
 fn count_tokens(existence: &Existence, content: &str) -> Result<usize, SearchError> {
     let found = existence.pattern.find_all(content)?;
-    let phrases = phrase_spans(&existence.exceptions, content, !found.is_empty())?;
+    if found.is_empty() {
+        return Ok(0);
+    }
+    let phrases = phrase_spans(&existence.exceptions, content)?;
     let mut count = 0;
     for range in found {
         let Some(matched) = content.get(range.clone()) else {
@@ -408,7 +409,7 @@ fn run_metric(metric: &Metric, text: &Text, code_span_size: u8) -> Result<Vec<Hi
         .map(|result| Hit {
             message: None,
             range: 0..0,
-            values: vec![format!("{result:.2}")],
+            args: vec![format!("{result:.2}")],
             numbered: false,
         })
         .into_iter()
@@ -453,7 +454,10 @@ fn run_conditional(
         }
     }
     let firsts = conditional.first.find_all(content)?;
-    let phrases = phrase_spans(&conditional.exceptions, content, !firsts.is_empty())?;
+    if firsts.is_empty() {
+        return Ok(Vec::new());
+    }
+    let phrases = phrase_spans(&conditional.exceptions, content)?;
     let mut hits = Vec::new();
     for range in firsts {
         let Some(observed) = content.get(range.clone()) else {
@@ -467,7 +471,7 @@ fn run_conditional(
         }
         hits.push(Hit {
             message: None,
-            values: vec![observed.to_owned()],
+            args: vec![observed.to_owned()],
             numbered: false,
             range,
         });
@@ -503,7 +507,7 @@ fn run_consistency(
         {
             hits.push(Hit {
                 message: None,
-                values: vec![matched.to_owned()],
+                args: vec![matched.to_owned()],
                 numbered: false,
                 range,
             });
@@ -607,11 +611,11 @@ fn run_repetition(
             {
                 let held = match &phrases {
                     Some(held) => held,
-                    None => phrases.insert(phrase_spans(&repetition.exceptions, content, true)?),
+                    None => phrases.insert(phrase_spans(&repetition.exceptions, content)?),
                 };
                 let accepted_phrases = match &accepted_held {
                     Some(held) => held,
-                    None => accepted_held.insert(accepted_spans(accepted, content, true)?),
+                    None => accepted_held.insert(accepted_spans(accepted, content)?),
                 };
                 if !excepted(&repetition.exceptions, held, &span, spanned)?
                     && !accepted_hold(accepted, accepted_phrases, &span, spanned)?
@@ -619,7 +623,7 @@ fn run_repetition(
                     hits.push(Hit {
                         message: None,
                         range: span,
-                        values: vec![current.to_owned()],
+                        args: vec![current.to_owned()],
                         numbered: false,
                     });
                     count = 0;
@@ -644,7 +648,7 @@ fn run_capitalization(capitalization: &Capitalization, text: &Text) -> Vec<Hit> 
     vec![Hit {
         message: None,
         range: 0..content.len(),
-        values: vec![content.to_owned(), expected],
+        args: vec![content.to_owned(), expected],
         numbered: false,
     }]
 }
@@ -657,7 +661,7 @@ fn run_sequence(sequence: &Sequence, text: &Text) -> Result<Vec<Hit>, SearchErro
         .map(|matched| Hit {
             message: None,
             range: matched.range,
-            values: matched.words,
+            args: matched.words,
             numbered: false,
         })
         .collect())
@@ -685,7 +689,7 @@ fn grade_hit(average: f64) -> Hit {
     Hit {
         message: None,
         range: 0..0,
-        values: vec![format!("{average:.2}")],
+        args: vec![format!("{average:.2}")],
         numbered: false,
     }
 }
@@ -707,7 +711,7 @@ pub(crate) fn run_summary(
             Ok(measure(metric, base, occurrences).map(|result| Hit {
                 message: None,
                 range: 0..0,
-                values: vec![format!("{result:.2}")],
+                args: vec![format!("{result:.2}")],
                 numbered: false,
             }))
         }

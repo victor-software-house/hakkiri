@@ -5,12 +5,13 @@
 //! `round`. An integer divides as an integer, as in Tengo, and a number with
 //! a point is a float.
 
+use std::error::Error;
 use std::f64::consts::{E, GOLDEN_RATIO, LN_2, LN_10, PI, SQRT_2};
-use std::{error, fmt};
+use std::fmt;
 
 /// What a formula gives.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Value {
+pub enum Scalar {
     /// A whole number.
     Int(i64),
     /// A number with a fraction.
@@ -19,7 +20,7 @@ pub enum Value {
     Bool(bool),
 }
 
-impl Value {
+impl Scalar {
     /// The number as a float, or `None` for a truth value.
     #[must_use]
     pub fn number(self) -> Option<f64> {
@@ -62,7 +63,7 @@ impl fmt::Display for FormulaError {
     }
 }
 
-impl error::Error for FormulaError {}
+impl Error for FormulaError {}
 
 /// Why a formula did not give a value.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -70,19 +71,19 @@ pub enum EvalError {
     /// A variable has no value for this text.
     Unavailable(String),
     /// An operator met a value it does not take, or divided by zero.
-    Type(&'static str),
+    Operand(&'static str),
 }
 
 impl fmt::Display for EvalError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Unavailable(name) => write!(f, "`{name}` has no value for this text"),
-            Self::Type(message) => f.write_str(message),
+            Self::Operand(message) => f.write_str(message),
         }
     }
 }
 
-impl error::Error for EvalError {}
+impl Error for EvalError {}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Op {
@@ -104,7 +105,7 @@ enum Op {
 
 #[derive(Clone, Debug)]
 enum Expr {
-    Number(Value),
+    Number(Scalar),
     Variable(String),
     Unary(Op, Box<Self>),
     Binary(Op, Box<Self>, Box<Self>),
@@ -176,7 +177,7 @@ const CONSTANTS: [(&str, f64); 6] = [
 
 #[derive(Clone, Debug, PartialEq)]
 enum Token {
-    Number(Value),
+    Number(Scalar),
     Name(String),
     Op(Op),
     Open,
@@ -189,12 +190,12 @@ enum Token {
 #[derive(Clone, Debug)]
 pub struct Formula {
     root: Expr,
-    kind: Kind,
+    shape: Shape,
 }
 
 /// What a formula gives, as far as its shape shows.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Kind {
+enum Shape {
     Number,
     Truth,
     Either,
@@ -224,20 +225,20 @@ impl Formula {
                 &format!("unexpected {} after the expression", describe(token)),
             ));
         }
-        let kind = kind_of(&root);
-        Ok(Self { root, kind })
+        let shape = shape_of(&root);
+        Ok(Self { root, shape })
     }
 
     /// Whether the formula always gives a truth value.
     #[must_use]
     pub fn is_truth(&self) -> bool {
-        self.kind == Kind::Truth
+        self.shape == Shape::Truth
     }
 
     /// Whether the formula always gives a number.
     #[must_use]
     pub fn is_number(&self) -> bool {
-        self.kind == Kind::Number
+        self.shape == Shape::Number
     }
 
     /// The value of the formula, with `variable` giving each variable.
@@ -246,7 +247,7 @@ impl Formula {
     ///
     /// Returns an [`EvalError`] when a variable has no value, an operator
     /// meets a value it does not take, or an integer divides by zero.
-    pub fn eval(&self, variable: &dyn Fn(&str) -> Option<f64>) -> Result<Value, EvalError> {
+    pub fn eval(&self, variable: &dyn Fn(&str) -> Option<f64>) -> Result<Scalar, EvalError> {
         eval(&self.root, variable)
     }
 }
@@ -259,9 +260,9 @@ fn error(offset: usize, message: &str) -> FormulaError {
 
 fn describe(token: &Token) -> String {
     match token {
-        Token::Number(Value::Int(whole)) => format!("`{whole}`"),
-        Token::Number(Value::Float(number)) => format!("`{number}`"),
-        Token::Number(Value::Bool(truth)) => format!("`{truth}`"),
+        Token::Number(Scalar::Int(whole)) => format!("`{whole}`"),
+        Token::Number(Scalar::Float(number)) => format!("`{number}`"),
+        Token::Number(Scalar::Bool(truth)) => format!("`{truth}`"),
         Token::Name(name) => format!("`{name}`"),
         Token::Op(_) => "an operator".to_owned(),
         Token::Open => "`(`".to_owned(),
@@ -305,12 +306,12 @@ fn lex(source: &str) -> Result<Vec<(Token, usize)>, FormulaError> {
             }
             let text = source.get(start..end).unwrap_or_default();
             let value = if float {
-                text.parse().map(Value::Float).ok()
+                text.parse().map(Scalar::Float).ok()
             } else {
                 text.parse()
-                    .map(Value::Int)
+                    .map(Scalar::Int)
                     .ok()
-                    .or_else(|| text.parse().map(Value::Float).ok())
+                    .or_else(|| text.parse().map(Scalar::Float).ok())
             };
             let value = value.ok_or_else(|| error(start, &format!("`{text}` is not a number")))?;
             tokens.push((Token::Number(value), start));
@@ -479,7 +480,7 @@ impl Parser<'_> {
                 return CONSTANTS
                     .iter()
                     .find(|(constant, _)| *constant == member)
-                    .map(|(_, value)| Expr::Number(Value::Float(*value)))
+                    .map(|(_, value)| Expr::Number(Scalar::Float(*value)))
                     .ok_or_else(|| error(start, &format!("`math.{member}` is not a constant")));
             }
             let function = ONE
@@ -541,38 +542,38 @@ impl Parser<'_> {
     }
 }
 
-fn kind_of(expr: &Expr) -> Kind {
+fn shape_of(expr: &Expr) -> Shape {
     match expr {
-        Expr::Number(Value::Bool(_)) | Expr::Unary(Op::Not, _) => Kind::Truth,
-        Expr::Number(_) | Expr::Variable(_) | Expr::Call(..) | Expr::Unary(..) => Kind::Number,
+        Expr::Number(Scalar::Bool(_)) | Expr::Unary(Op::Not, _) => Shape::Truth,
+        Expr::Number(_) | Expr::Variable(_) | Expr::Call(..) | Expr::Unary(..) => Shape::Number,
         Expr::Binary(op, left, right) => match op {
-            Op::Add | Op::Sub | Op::Mul | Op::Div | Op::Rem => Kind::Number,
-            Op::Eq | Op::Ne | Op::Lt | Op::Le | Op::Gt | Op::Ge => Kind::Truth,
+            Op::Add | Op::Sub | Op::Mul | Op::Div | Op::Rem => Shape::Number,
+            Op::Eq | Op::Ne | Op::Lt | Op::Le | Op::Gt | Op::Ge => Shape::Truth,
             Op::And | Op::Or | Op::Not => {
-                if kind_of(left) == Kind::Truth && kind_of(right) == Kind::Truth {
-                    Kind::Truth
+                if shape_of(left) == Shape::Truth && shape_of(right) == Shape::Truth {
+                    Shape::Truth
                 } else {
-                    Kind::Either
+                    Shape::Either
                 }
             }
         },
     }
 }
 
-fn eval(expr: &Expr, variable: &dyn Fn(&str) -> Option<f64>) -> Result<Value, EvalError> {
+fn eval(expr: &Expr, variable: &dyn Fn(&str) -> Option<f64>) -> Result<Scalar, EvalError> {
     match expr {
         Expr::Number(value) => Ok(*value),
         Expr::Variable(name) => variable(name)
-            .map(Value::Float)
+            .map(Scalar::Float)
             .ok_or_else(|| EvalError::Unavailable(name.clone())),
-        Expr::Unary(Op::Not, operand) => Ok(Value::Bool(eval(operand, variable)?.falsy())),
+        Expr::Unary(Op::Not, operand) => Ok(Scalar::Bool(eval(operand, variable)?.falsy())),
         Expr::Unary(_, operand) => match eval(operand, variable)? {
-            Value::Int(whole) => whole
+            Scalar::Int(whole) => whole
                 .checked_neg()
-                .map(Value::Int)
-                .ok_or(EvalError::Type("an integer overflows")),
-            Value::Float(number) => Ok(Value::Float(-number)),
-            Value::Bool(_) => Err(EvalError::Type("`-` takes a number")),
+                .map(Scalar::Int)
+                .ok_or(EvalError::Operand("an integer overflows")),
+            Scalar::Float(number) => Ok(Scalar::Float(-number)),
+            Scalar::Bool(_) => Err(EvalError::Operand("`-` takes a number")),
         },
         Expr::Binary(Op::And, left, right) => {
             let first = eval(left, variable)?;
@@ -589,18 +590,20 @@ fn eval(expr: &Expr, variable: &dyn Fn(&str) -> Option<f64>) -> Result<Value, Ev
                 .map(|argument| {
                     eval(argument, variable)?
                         .number()
-                        .ok_or(EvalError::Type("a function takes numbers"))
+                        .ok_or(EvalError::Operand("a function takes numbers"))
                 })
                 .collect::<Result<Vec<_>, _>>()?;
             match (function, numbers.as_slice()) {
-                (Function::One(call), [x]) => Ok(Value::Float(call(*x))),
-                (Function::Two(call), [x, y]) => Ok(Value::Float(call(*x, *y))),
-                (Function::Round, [x]) => Ok(Value::Float(x.round())),
+                (Function::One(call), [x]) => Ok(Scalar::Float(call(*x))),
+                (Function::Two(call), [x, y]) => Ok(Scalar::Float(call(*x, *y))),
+                (Function::Round, [x]) => Ok(Scalar::Float(x.round())),
                 (Function::Round, [x, places]) => {
                     let scale = 10_f64.powf(places.trunc());
-                    Ok(Value::Float((x * scale).round() / scale))
+                    Ok(Scalar::Float((x * scale).round() / scale))
                 }
-                _ => Err(EvalError::Type("a call has the wrong number of arguments")),
+                _ => Err(EvalError::Operand(
+                    "a call has the wrong number of arguments",
+                )),
             }
         }
     }
@@ -610,11 +613,11 @@ fn eval(expr: &Expr, variable: &dyn Fn(&str) -> Option<f64>) -> Result<Value, Ev
     clippy::float_cmp,
     reason = "A formula compares floats exactly, as Tengo does."
 )]
-fn apply(op: Op, left: Value, right: Value) -> Result<Value, EvalError> {
-    if let (Value::Bool(a), Value::Bool(b)) = (left, right) {
+fn apply(op: Op, left: Scalar, right: Scalar) -> Result<Scalar, EvalError> {
+    if let (Scalar::Bool(a), Scalar::Bool(b)) = (left, right) {
         return match op {
-            Op::Eq => Ok(Value::Bool(a == b)),
-            Op::Ne => Ok(Value::Bool(a != b)),
+            Op::Eq => Ok(Scalar::Bool(a == b)),
+            Op::Ne => Ok(Scalar::Bool(a != b)),
             Op::Add
             | Op::Sub
             | Op::Mul
@@ -626,36 +629,36 @@ fn apply(op: Op, left: Value, right: Value) -> Result<Value, EvalError> {
             | Op::Ge
             | Op::And
             | Op::Or
-            | Op::Not => Err(EvalError::Type("an operator takes numbers")),
+            | Op::Not => Err(EvalError::Operand("an operator takes numbers")),
         };
     }
-    if let (Value::Int(a), Value::Int(b)) = (left, right) {
+    if let (Scalar::Int(a), Scalar::Int(b)) = (left, right) {
         return apply_ints(op, a, b);
     }
     let (Some(a), Some(b)) = (left.number(), right.number()) else {
-        return Err(EvalError::Type("an operator takes numbers"));
+        return Err(EvalError::Operand("an operator takes numbers"));
     };
     Ok(match op {
-        Op::Add => Value::Float(a + b),
-        Op::Sub => Value::Float(a - b),
-        Op::Mul => Value::Float(a * b),
-        Op::Div => Value::Float(a / b),
-        Op::Rem => Value::Float(a % b),
-        Op::Eq => Value::Bool(a == b),
-        Op::Ne => Value::Bool(a != b),
-        Op::Lt => Value::Bool(a < b),
-        Op::Le => Value::Bool(a <= b),
-        Op::Gt => Value::Bool(a > b),
-        Op::Ge => Value::Bool(a >= b),
-        Op::And | Op::Or | Op::Not => return Err(EvalError::Type("an operator takes numbers")),
+        Op::Add => Scalar::Float(a + b),
+        Op::Sub => Scalar::Float(a - b),
+        Op::Mul => Scalar::Float(a * b),
+        Op::Div => Scalar::Float(a / b),
+        Op::Rem => Scalar::Float(a % b),
+        Op::Eq => Scalar::Bool(a == b),
+        Op::Ne => Scalar::Bool(a != b),
+        Op::Lt => Scalar::Bool(a < b),
+        Op::Le => Scalar::Bool(a <= b),
+        Op::Gt => Scalar::Bool(a > b),
+        Op::Ge => Scalar::Bool(a >= b),
+        Op::And | Op::Or | Op::Not => return Err(EvalError::Operand("an operator takes numbers")),
     })
 }
 
-fn apply_ints(op: Op, a: i64, b: i64) -> Result<Value, EvalError> {
+fn apply_ints(op: Op, a: i64, b: i64) -> Result<Scalar, EvalError> {
     let whole = |value: Option<i64>| {
-        value
-            .map(Value::Int)
-            .ok_or(EvalError::Type("an integer overflows or divides by zero"))
+        value.map(Scalar::Int).ok_or(EvalError::Operand(
+            "an integer overflows or divides by zero",
+        ))
     };
     match op {
         Op::Add => whole(a.checked_add(b)),
@@ -663,12 +666,12 @@ fn apply_ints(op: Op, a: i64, b: i64) -> Result<Value, EvalError> {
         Op::Mul => whole(a.checked_mul(b)),
         Op::Div => whole(a.checked_div(b)),
         Op::Rem => whole(a.checked_rem(b)),
-        Op::Eq => Ok(Value::Bool(a == b)),
-        Op::Ne => Ok(Value::Bool(a != b)),
-        Op::Lt => Ok(Value::Bool(a < b)),
-        Op::Le => Ok(Value::Bool(a <= b)),
-        Op::Gt => Ok(Value::Bool(a > b)),
-        Op::Ge => Ok(Value::Bool(a >= b)),
-        Op::And | Op::Or | Op::Not => Err(EvalError::Type("an operator takes numbers")),
+        Op::Eq => Ok(Scalar::Bool(a == b)),
+        Op::Ne => Ok(Scalar::Bool(a != b)),
+        Op::Lt => Ok(Scalar::Bool(a < b)),
+        Op::Le => Ok(Scalar::Bool(a <= b)),
+        Op::Gt => Ok(Scalar::Bool(a > b)),
+        Op::Ge => Ok(Scalar::Bool(a >= b)),
+        Op::And | Op::Or | Op::Not => Err(EvalError::Operand("an operator takes numbers")),
     }
 }

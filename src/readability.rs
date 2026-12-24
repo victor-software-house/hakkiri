@@ -221,7 +221,7 @@ fn float(count: usize) -> f64 {
 }
 
 /// The counts of a text.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Counts {
     /// The words.
     pub words: usize,
@@ -325,6 +325,10 @@ impl Counts {
     /// The scores, each with its name in a formula, or nothing when the text
     /// has no sentence.
     #[must_use]
+    #[expect(
+        clippy::suboptimal_flops,
+        reason = "preserve unfused IEEE-754 rounding for Vale parity"
+    )]
     pub fn scores(&self) -> Vec<(&'static str, f64)> {
         if self.sentences == 0 || self.words == 0 {
             return Vec::new();

@@ -1,0 +1,8 @@
+---
+source: tests/it/tree.rs
+assertion_line: 138
+expression: "load(\"jsx-text.tsx\")? .render()"
+---
+raw 70..85 [70..85] "// real comment"
+  text.comment.line 70..85 [70..85] "// real comment"
+    paragraph 73..85 [73..85] "real comment"

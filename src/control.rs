@@ -193,6 +193,13 @@ fn style_of(rule: &str) -> &str {
 /// A line and a column, which order a place in the file.
 type Place = (usize, usize);
 
+/// Whether a control directive turns a rule or style on or off.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Switch {
+    On,
+    Off,
+}
+
 /// The stretch between the comment that turned a key off and the one that
 /// turned it back on.
 #[derive(Clone, Copy, Debug)]
@@ -226,10 +233,12 @@ impl Controls {
             let place = locator.place(comment.at);
             match setting {
                 Setting::All { disabled } => {
-                    controls.toggle(&mut toggles, "off", disabled, place);
+                    let state = if disabled { Switch::Off } else { Switch::On };
+                    controls.toggle(&mut toggles, "off", state, place);
                 }
                 Setting::Key { key, disabled } => {
-                    controls.toggle(&mut toggles, &key, disabled, place);
+                    let state = if disabled { Switch::Off } else { Switch::On };
+                    controls.toggle(&mut toggles, &key, state, place);
                     if is_rule(&key) {
                         controls.levels.entry(key).or_default().push((place, None));
                     }
@@ -239,9 +248,10 @@ impl Controls {
                     matches,
                     disabled,
                 } => {
+                    let state = if disabled { Switch::Off } else { Switch::On };
                     for found in matches {
                         let key = format!("{rule}[{found}]");
-                        controls.toggle(&mut toggles, &key, disabled, place);
+                        controls.toggle(&mut toggles, &key, state, place);
                     }
                 }
                 Setting::Styles(listed) => {
@@ -270,9 +280,10 @@ impl Controls {
         &mut self,
         toggles: &mut HashMap<String, bool>,
         key: &str,
-        disabled: bool,
+        state: Switch,
         place: Place,
     ) {
+        let disabled = state == Switch::Off;
         toggles.insert(key.to_owned(), disabled);
         let regions = self.regions.entry(key.to_owned()).or_default();
         let open = regions.last().is_some_and(|region| region.end.is_none());

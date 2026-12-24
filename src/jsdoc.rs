@@ -64,7 +64,7 @@ impl Tag {
             .next()
             .unwrap_or_default();
         let mut at = skip_blanks(line, indent + "@".len() + name.len());
-        at = skip_type(line, at);
+        at = skip_type_annotation(line, at);
         if matches!(
             name,
             "param"
@@ -116,7 +116,7 @@ impl Tag {
 
 /// The offset in `line` past the braced type at `at`, or `at` when no type
 /// starts there.
-fn skip_type(line: &str, at: usize) -> usize {
+fn skip_type_annotation(line: &str, at: usize) -> usize {
     let rest = line.get(at..).unwrap_or_default();
     match closing(rest, '{', '}') {
         // `{@link X}` is an inline tag and no type.

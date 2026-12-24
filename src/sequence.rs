@@ -93,7 +93,7 @@ fn negated(form: &Form, steps: Range<usize>) -> bool {
     }
     (form.token_of(steps.start)..=form.token_of(steps.end - 1))
         .filter(|token| !form.block(*token).is_empty())
-        .all(|token| form.tokens[token].negate)
+        .all(|token| form.tokens.get(token).is_some_and(|entry| entry.negate))
 }
 
 /// Walks the steps from the anchor step, which reads the word `at`.
@@ -115,7 +115,9 @@ fn walk(form: &Form, words: &[Word<'_>], at: usize) -> Result<Option<Found>, Sea
             return Ok(None);
         };
         let current = form.step(step - 1);
-        let token = &form.tokens[current.token];
+        let (Some(token), Some(prior)) = (form.tokens.get(current.token), words.get(before)) else {
+            return Ok(None);
+        };
         first = Some(before);
         read.insert(step - 1, before);
         let optional = if token.skip > 0 {
@@ -123,7 +125,7 @@ fn walk(form: &Form, words: &[Word<'_>], at: usize) -> Result<Option<Found>, Sea
         } else {
             current.optional
         };
-        let hit = accepts(token, &words[before])?;
+        let hit = accepts(token, prior)?;
         match (hit, optional) {
             (false, false) => return Ok(None),
             (true, true) => {
@@ -147,10 +149,13 @@ fn walk(form: &Form, words: &[Word<'_>], at: usize) -> Result<Option<Found>, Sea
             return Ok(None);
         }
         let current = form.step(step);
+        let (Some(token), Some(entry)) = (form.tokens.get(current.token), words.get(word)) else {
+            return Ok(None);
+        };
         first = Some(first.map_or(word, |first| first.min(word)));
         last = Some(word);
         read.insert(step, word);
-        let hit = accepts(&form.tokens[current.token], &words[word])?;
+        let hit = accepts(token, entry)?;
         match (hit, current.optional) {
             (false, false) => return Ok(None),
             (true, true) => {
@@ -187,7 +192,9 @@ fn next_start(
     words: &[Word<'_>],
     cursor: &mut usize,
 ) -> Result<Option<usize>, SearchError> {
-    let anchor = &form.tokens[form.token_of(form.anchor)];
+    let Some(anchor) = form.tokens.get(form.token_of(form.anchor)) else {
+        return Ok(None);
+    };
     while let Some(word) = words.get(*cursor) {
         let index = *cursor;
         *cursor += 1;
@@ -352,7 +359,10 @@ fn find_form(
             continue;
         };
         let (first, last) = targeted(form, &found).unwrap_or((found.first, found.last));
-        let range = words[first].range.start..words[last].range.end;
+        let (Some(start_word), Some(end_word)) = (words.get(first), words.get(last)) else {
+            continue;
+        };
+        let range = start_word.range.start..end_word.range.end;
         if excluded.is_none() {
             let mut spans = Vec::new();
             for exception in &sequence.exceptions {
@@ -365,7 +375,9 @@ fn find_form(
         }
         matches.push(Matched {
             range,
-            words: words[found.first..=found.last]
+            words: words
+                .get(found.first..=found.last)
+                .unwrap_or_default()
                 .iter()
                 .map(|word| word.text.to_owned())
                 .collect(),

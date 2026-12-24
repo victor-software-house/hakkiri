@@ -52,7 +52,7 @@ pub(super) enum Setting {
     /// A level, `on` or `off`.
     Word(String),
     /// The parameters of some rules, by rule name.
-    Map(Ordered<Value>),
+    Map(Ordered<RawParam>),
     /// A number of words.
     Number(u64),
 }
@@ -92,7 +92,7 @@ impl<'de> Deserialize<'de> for Setting {
 
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Setting, A::Error> {
                 let mut entries = Vec::new();
-                while let Some(entry) = map.next_entry::<String, Value>()? {
+                while let Some(entry) = map.next_entry::<String, RawParam>()? {
                     entries.push(entry);
                 }
                 Ok(Setting::Map(Ordered(entries)))
@@ -184,7 +184,7 @@ impl<'de> Deserialize<'de> for Patterns {
 
 /// A value under `params`, read as written so a fault names its place.
 #[derive(Debug)]
-pub(super) enum Value {
+pub(super) enum RawParam {
     Null(()),
     Bool(bool),
     Int(i64),
@@ -198,67 +198,67 @@ pub(super) enum Value {
     Map(Ordered<Self>),
 }
 
-impl<'de> Deserialize<'de> for Value {
+impl<'de> Deserialize<'de> for RawParam {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct ValueVisitor;
+        struct RawParamVisitor;
 
-        impl<'de> Visitor<'de> for ValueVisitor {
-            type Value = Value;
+        impl<'de> Visitor<'de> for RawParamVisitor {
+            type Value = RawParam;
 
             fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
                 formatter.write_str("a YAML value")
             }
 
-            fn visit_unit<E: de::Error>(self) -> Result<Value, E> {
-                Ok(Value::Null(()))
+            fn visit_unit<E: de::Error>(self) -> Result<RawParam, E> {
+                Ok(RawParam::Null(()))
             }
 
-            fn visit_bool<E: de::Error>(self, v: bool) -> Result<Value, E> {
-                Ok(Value::Bool(v))
+            fn visit_bool<E: de::Error>(self, v: bool) -> Result<RawParam, E> {
+                Ok(RawParam::Bool(v))
             }
 
-            fn visit_i64<E: de::Error>(self, v: i64) -> Result<Value, E> {
-                Ok(Value::Int(v))
+            fn visit_i64<E: de::Error>(self, v: i64) -> Result<RawParam, E> {
+                Ok(RawParam::Int(v))
             }
 
-            fn visit_u64<E: de::Error>(self, v: u64) -> Result<Value, E> {
+            fn visit_u64<E: de::Error>(self, v: u64) -> Result<RawParam, E> {
                 i64::try_from(v)
-                    .map(Value::Int)
+                    .map(RawParam::Int)
                     .map_err(|err| E::custom(format!("integer `{v}` out of range: {err}")))
             }
 
-            fn visit_f64<E: de::Error>(self, v: f64) -> Result<Value, E> {
-                Ok(Value::Float(v))
+            fn visit_f64<E: de::Error>(self, v: f64) -> Result<RawParam, E> {
+                Ok(RawParam::Float(v))
             }
 
-            fn visit_str<E: de::Error>(self, v: &str) -> Result<Value, E> {
-                Ok(Value::Text(v.to_owned()))
+            fn visit_str<E: de::Error>(self, v: &str) -> Result<RawParam, E> {
+                Ok(RawParam::Text(v.to_owned()))
             }
 
-            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Value, A::Error> {
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<RawParam, A::Error> {
                 let mut items = Vec::new();
-                while let Some(item) = seq.next_element::<Value>()? {
+                while let Some(item) = seq.next_element::<RawParam>()? {
                     items.push(item);
                 }
-                Ok(Value::List(items))
+                Ok(RawParam::List(items))
             }
 
-            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Value, A::Error> {
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<RawParam, A::Error> {
                 let mut entries = Vec::new();
-                while let Some(entry) = map.next_entry::<String, Value>()? {
+                while let Some(entry) = map.next_entry::<String, RawParam>()? {
                     entries.push(entry);
                 }
-                Ok(Value::Map(Ordered(entries)))
+                Ok(RawParam::Map(Ordered(entries)))
             }
         }
 
-        deserializer.deserialize_any(ValueVisitor)
+        deserializer.deserialize_any(RawParamVisitor)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Ordered, Setting, Value};
+    use super::{Ordered, RawParam, Setting};
 
     #[test]
     fn raw_visitors_handle_edge_scalars_and_errors() {
@@ -266,11 +266,12 @@ mod tests {
         assert_ne!(neg_setting.to_string(), "");
         let bad_setting = serde_json::from_str::<Setting>("true").unwrap_err();
         assert_ne!(bad_setting.to_string(), "");
-        let bad_map = serde_json::from_str::<Ordered<Value>>("1").unwrap_err();
+        let bad_map = serde_json::from_str::<Ordered<RawParam>>("1").unwrap_err();
         assert_ne!(bad_map.to_string(), "");
-        let big = serde_json::from_str::<Value>("18446744073709551615").unwrap_err();
+        let big = serde_json::from_str::<RawParam>("18446744073709551615").unwrap_err();
         assert_ne!(big.to_string(), "");
-        let valid = serde_json::from_str::<Value>(r#"{"a": [null, true, -1, 1.5, "x"]}"#).unwrap();
-        assert!(matches!(valid, Value::Map(_)));
+        let valid =
+            serde_json::from_str::<RawParam>(r#"{"a": [null, true, -1, 1.5, "x"]}"#).unwrap();
+        assert!(matches!(valid, RawParam::Map(_)));
     }
 }

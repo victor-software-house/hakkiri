@@ -1,0 +1,16 @@
+---
+source: tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+# hakkiri skill topics
+
+| Topic             | Command                         | Summary                                                                                                  |
+| ----------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `check`           | `hakkiri skill check`           | Walks, gitignore, @generated files, language readers, source comments, and code-span size                |
+| `testing`         | `hakkiri skill testing`         | Rule test cases, *.test.yml files, rule names, --coverage, and test output                               |
+| `config`          | `hakkiri skill config`          | .config/hakkiri.yaml keys, globs, specificity, !override, ignore, packages, params, and comment controls |
+| `vocab`           | `hakkiri skill vocab`           | Vocabularies (text and YAML), Vale.Terms, Vale.Avoid, Vale.Repetition, and Vale.Spelling                 |
+| `scopes`          | `hakkiri skill scopes`          | Rule scopes, title and image scopes, Linguist languages in scopes, and fenced code blocks                |
+| `vale`            | `hakkiri skill vale`            | Differences from Vale: commands, packages, sequence forms, POS tags, code spans, and sentence splits     |
+| `troubleshooting` | `hakkiri skill troubleshooting` | Fixing exit 2 config/file faults, Vale alerts, failed tests, and false positives                         |

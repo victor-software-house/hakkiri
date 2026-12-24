@@ -11,12 +11,20 @@ use std::ops::Range;
 use crate::html::{self, Block, Inline, Place};
 use crate::tree::{Join, Node, Reading, Scope};
 
+/// Whether a block or node is the first child inside its enclosing item or
+/// container.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Slot {
+    First,
+    Later,
+}
+
 /// One line of the block, and where it lies in the file.
 #[derive(Debug)]
 struct Line {
     /// The bytes of the line, as a range of the block text, without its `\r`.
-    value: Range<usize>,
-    /// The file byte of `value.start`.
+    block: Range<usize>,
+    /// The file byte of `block.start`.
     source: usize,
 }
 
@@ -47,7 +55,7 @@ impl Lines {
                 return None;
             }
             lines.push(Line {
-                value: value_at..value_at + kept.len(),
+                block: value_at..value_at + kept.len(),
                 source: source_at + (in_file_kept.len() - kept.len()),
             });
             value_at += line.len() + 1;
@@ -61,10 +69,10 @@ impl Lines {
         self.lines
             .iter()
             .rev()
-            .find(|line| line.value.start <= at)
-            .or(self.lines.first())
+            .find(|line| line.block.start <= at)
+            .or_else(|| self.lines.first())
             .map_or(0, |line| {
-                line.source + at.clamp(line.value.start, line.value.end) - line.value.start
+                line.source + at.clamp(line.block.start, line.block.end) - line.block.start
             })
     }
 
@@ -74,10 +82,10 @@ impl Lines {
         self.lines
             .iter()
             .filter_map(|line| {
-                let start = range.start.max(line.value.start);
-                let end = range.end.min(line.value.end);
+                let start = range.start.max(line.block.start);
+                let end = range.end.min(line.block.end);
                 (start < end).then(|| {
-                    let offset = line.source - line.value.start;
+                    let offset = line.source - line.block.start;
                     start + offset..end + offset
                 })
             })
@@ -122,14 +130,14 @@ impl Lines {
 
     /// The node for one block of text, or `None` when it contains no text, or
     /// hakkiri has no scope for it.
-    fn block(&self, block: &Block, first: bool, then: usize) -> Option<Node> {
+    fn block(&self, block: &Block, slot: Slot, then: usize) -> Option<Node> {
         let whole = self.run(block, 0..block.pieces.len());
         let mut children: Vec<Node> = block
             .captures
             .iter()
             .filter_map(|capture| {
                 let inside = self.run(block, capture.pieces.clone());
-                Node::from_segments(inline_scope(capture.kind), inside.segments, Vec::new())
+                Node::from_segments(inline_scope(capture.inline), inside.segments, Vec::new())
                     .map(|node| node.with_reads(inside.reads))
             })
             .collect();
@@ -159,7 +167,7 @@ impl Lines {
         };
         let closes = block.flushed_at.map_or(then, |at| self.offset(at));
         node.map(|mut node| {
-            node.first = first;
+            node.first = slot == Slot::First;
             close_at(&mut node, closes);
             node
         })
@@ -189,16 +197,15 @@ pub(crate) fn flushes_at(source: &str, span: &Range<usize>, html: &str) -> Optio
 /// `source`, or `None` when the lines of the block cannot be matched to the
 /// file.
 ///
-/// `first` is whether the block is the first thing inside the item or quote
-/// around it.
-/// If so, its first text gets the scope of that item or quote.
+/// `slot` is [`Slot::First`] when the block starts the enclosing item or quote.
+/// Its first text then gets that item or quote's scope.
 /// `then` is the byte of the file where the tag after the block flushes the
 /// text that no tag inside it does.
 pub(crate) fn nodes(
     source: &str,
     span: &Range<usize>,
     html: &str,
-    first: bool,
+    slot: Slot,
     then: usize,
 ) -> Option<Vec<Node>> {
     let walk = html::walk(html);
@@ -212,7 +219,8 @@ pub(crate) fn nodes(
     let lines = Lines::new(source, span, html)?;
     let mut nodes = Vec::new();
     for (index, block) in walk.blocks.iter().enumerate() {
-        nodes.extend(lines.block(block, first && index == 0, then));
+        let block_slot = if slot == Slot::First && index == 0 { Slot::First } else { Slot::Later };
+        nodes.extend(lines.block(block, block_slot, then));
     }
     for (scope, ranges) in [
         (Scope::Alt, &walk.alts),

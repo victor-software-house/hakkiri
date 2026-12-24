@@ -326,7 +326,7 @@ impl Token<'_> {
 
     /// The word in lower case, with every number as [`NUMBER`], and its
     /// period kept.
-    pub(super) fn kind(&self) -> String {
+    pub(super) fn form(&self) -> String {
         if self.code {
             return CODE.to_owned();
         }
@@ -334,19 +334,19 @@ impl Token<'_> {
         if is_number(&lower) { NUMBER.to_owned() } else { lower }
     }
 
-    /// [`Token::kind`] without its final period.
+    /// [`Token::form`] without its final period.
     pub(super) fn kind_without_period(&self) -> String {
-        let mut kind = self.kind();
-        if kind.len() > 1 && kind.ends_with('.') {
-            kind.pop();
+        let mut form = self.form();
+        if form.len() > 1 && form.ends_with('.') {
+            form.pop();
         }
-        kind
+        form
     }
 
-    /// [`Token::kind_without_period`] when the token ends a sentence, and
-    /// [`Token::kind`] when it does not.
-    pub(super) fn kind_without_sentence_period(&self, sentence_break: bool) -> String {
-        if sentence_break { self.kind_without_period() } else { self.kind() }
+    /// [`Token::kind_without_period`] when `note` marks a sentence break, and
+    /// [`Token::form`] when it does not.
+    pub(super) fn kind_without_sentence_period(&self, note: Annotation) -> String {
+        if note.sentence_break { self.kind_without_period() } else { self.form() }
     }
 
     /// Whether the token numbers a list item: digits and periods with a final
@@ -355,7 +355,7 @@ impl Token<'_> {
     pub(super) fn is_list_marker(&self) -> bool {
         self.mark == Mark::Period
             && (self.is_initial()
-                || (self.kind() == NUMBER
+                || (self.form() == NUMBER
                     && self.word.chars().all(|c| c.is_ascii_digit() || c == '.')))
     }
 
@@ -371,7 +371,7 @@ impl Token<'_> {
     ///
     /// A number counts: its type, [`NUMBER`], is made of letters.
     pub(super) fn is_non_punctuation(&self) -> bool {
-        self.kind().chars().any(char::is_alphabetic)
+        self.form().chars().any(char::is_alphabetic)
     }
 
     /// What the token is before the next word is known: a sentence end, an

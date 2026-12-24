@@ -6,15 +6,14 @@ mod topics;
 use ctl_core::catalog::{CommandHints, CommandMeta, ErrorKindDoc};
 use ctl_core::prelude::*;
 
-use crate::cli::Cli;
-
 /// Builds the skill document for `hakkiri skill`.
-pub(crate) fn doc() -> SkillDoc {
+pub(super) fn doc() -> SkillDoc {
     skill! {
         description: "Run the hakkiri prose linter on Markdown, MDX, and source comments: hakkiri check, hakkiri test, .config/hakkiri.yaml, rule packages, rule test cases, alert levels, and exit codes. Use when a repository has .config/hakkiri.yaml, a lint:prose task, or ProseStyle alerts.",
         license: "AGPL-3.0-or-later",
         compatibility: "Requires `hakkiri` on PATH.",
         allowed_tools: ["Bash(hakkiri:*)"],
+        align_tables;
 
         section("Overview") {
             p {
@@ -78,9 +77,9 @@ pub(crate) fn doc() -> SkillDoc {
     }
 }
 
-/// Adds read-only hints and exit codes for `hakkiri` verbs.
+/// Returns read-only hints and exit codes for `hakkiri` verbs.
 #[must_use]
-pub(crate) fn configure_meta(app: App<Cli>) -> App<Cli> {
+pub(super) fn command_meta() -> Vec<CommandMeta> {
     let read_only = CommandHints::new().read_only().idempotent();
     let alerts_failed = ErrorKindDoc::new(
         "alerts",
@@ -92,16 +91,14 @@ pub(crate) fn configure_meta(app: App<Cli>) -> App<Cli> {
         2,
         "Config or rule error, unreadable file, path outside project root, or invalid CLI arguments",
     );
-    app.command_meta(
+    vec![
         CommandMeta::new(["check"])
             .hints(read_only)
             .error(alerts_failed.clone())
             .error(invalid_run.clone()),
-    )
-    .command_meta(
         CommandMeta::new(["test"])
             .hints(read_only)
             .error(alerts_failed)
             .error(invalid_run),
-    )
+    ]
 }

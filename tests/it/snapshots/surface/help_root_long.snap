@@ -1,0 +1,68 @@
+---
+source: tests/it/surface.rs
+assertion_line: 7
+expression: __ctl_rendered
+---
+Usage: hakkiri [OPTIONS] <COMMAND>
+
+A prose linter for Markdown, MDX and source comments
+
+Commands
+┌───────┬────────────────────────────────────────────────────────────┐
+│ check ┆ Lint files and directories under the project config        │
+│ test  ┆ Run the test cases of rule files and of `*.test.yml` files │
+│ help  ┆ Print this message or the help of the given subcommand(s)  │
+└───────┴────────────────────────────────────────────────────────────┘
+
+Output
+┌────┬────────────┬────────────────────────────────┬───────────────────────────┐
+│    ┆ --format   ┆ [pretty|json|tsv|csv|markdown] ┆ Output representation     │
+│    ┆            ┆                                ┆ [env: HAKKIRI_FORMAT]     │
+│ -q ┆ --quiet    ┆                                ┆ Suppress successful       │
+│    ┆            ┆                                ┆ pretty output [env:       │
+│    ┆            ┆                                ┆ HAKKIRI_QUIET]            │
+│    ┆ --stream   ┆                                ┆ Write each record when    │
+│    ┆            ┆                                ┆ the command produces it   │
+│    ┆            ┆                                ┆ [env: HAKKIRI_STREAM]     │
+│    ┆ --json     ┆                                ┆ Shorthand for `--format   │
+│    ┆            ┆                                ┆ json` [env: HAKKIRI_JSON] │
+│    ┆ --color    ┆ [auto|always|never]            ┆ Pretty-output colour      │
+│    ┆            ┆                                ┆ policy. JSON never        │
+│    ┆            ┆                                ┆ contains ANSI [default:   │
+│    ┆            ┆                                ┆ auto] [env:               │
+│    ┆            ┆                                ┆ HAKKIRI_COLOR]            │
+│    ┆ --no-color ┆                                ┆ Force colourless pretty   │
+│    ┆            ┆                                ┆ output. Wins over         │
+│    ┆            ┆                                ┆ `--color`                 │
+└────┴────────────┴────────────────────────────────┴───────────────────────────┘
+
+Options
+┌────┬───────────┬──┬───────────────┐
+│ -V ┆ --version ┆  ┆ Print version │
+└────┴───────────┴──┴───────────────┘
+
+Help
+┌────┬────────┬──┬──────────────────────────────────────┐
+│ -h ┆ --help ┆  ┆ Print help (see a summary with '-h') │
+└────┴────────┴──┴──────────────────────────────────────┘
+
+Examples
+┌──────────────────────────────────────┬────────────────────────────────────┐
+│ Task                                 ┆ Command                            │
+╞══════════════════════════════════════╪════════════════════════════════════╡
+│ Lint the repository with project     ┆ hakkiri check                      │
+│ config                               ┆                                    │
+│ Emit machine-readable JSON alerts at ┆ hakkiri check --fail-level warning │
+│ warning level                        ┆ --format json                      │
+│ Run strict ignore and unmatched      ┆ hakkiri check --on-unmatched error │
+│ checks on specific paths             ┆ --on-unused-ignore error docs      │
+│                                      ┆ README.md                          │
+│ Run rule test cases with rule        ┆ hakkiri test --coverage            │
+│ coverage enforcement                 ┆                                    │
+└──────────────────────────────────────┴────────────────────────────────────┘
+
+Agent
+Are you an AI agent? SKIP if a hakkiri skill is already in your context.
+
+Run `hakkiri skill` for the agent guide, or `hakkiri describe <command> --json`
+for schemas.

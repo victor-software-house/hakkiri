@@ -16,8 +16,10 @@ use regex::Regex;
 use tree_sitter::{InputEdit, Node as SyntaxNode, Parser, Point, Tree};
 
 use crate::error::Error;
+use crate::html_text::{self, Slot};
+use crate::math::{self, Braces};
 use crate::tree::{Comment, Node, Scope};
-use crate::{Parsed, fence, frontmatter, html, html_text, math};
+use crate::{Parsed, fence, frontmatter, html};
 
 /// Which constructs the parser reads.
 #[derive(Clone, Copy, Debug)]
@@ -229,7 +231,8 @@ pub(crate) fn build(source: &str, flavor: Flavor) -> Result<Built, Error> {
     let source = if matches!(flavor, Flavor::Comment) {
         source
     } else {
-        let math = math::find(&root, source, matches!(flavor, Flavor::Mdx));
+        let braces = if matches!(flavor, Flavor::Mdx) { Braces::Skip } else { Braces::Plain };
+        let math = math::find(&root, source, braces);
         if math.is_empty() {
             source
         } else {
@@ -463,7 +466,7 @@ fn goldmark_href(destination: &str) -> String {
 }
 
 /// How a node of the mdast takes part in the tree.
-enum Kind {
+enum Role {
     /// A node of this scope over the nodes below it.
     Scoped(Scope),
     /// A table cell, of the scope the table gives its row.
@@ -500,13 +503,13 @@ enum Step {
     /// The node has no prose below it. This is what it gives its parent.
     Done(Visited),
     /// The nodes below the node come first.
-    Open(Kind),
+    Open(Role),
 }
 
 /// A node whose children the builder is still visiting.
 struct Frame<'n> {
     node: &'n Mdast,
-    kind: Kind,
+    role: Role,
     /// The scope of a table cell found below the node.
     cell: Scope,
     children: Iter<'n, Mdast>,
@@ -515,7 +518,7 @@ struct Frame<'n> {
     /// Whether the node is the first thing inside the node that gives it a
     /// place in the tree.
     /// Each node between the two must also be first in its own parent.
-    first: bool,
+    slot: Slot,
     /// Whether a child that takes the first place has been visited.
     taken: bool,
     /// How many cells the header of the table around a row has, or none.
@@ -530,15 +533,15 @@ struct Frame<'n> {
 }
 
 impl<'n> Frame<'n> {
-    fn new(node: &'n Mdast, kind: Kind, cell: Scope, first: bool) -> Self {
+    fn new(node: &'n Mdast, role: Role, cell: Scope, slot: Slot) -> Self {
         Self {
             node,
-            kind,
+            role,
             cell,
             children: node.children().map_or(&[][..], Vec::as_slice).iter(),
             index: 0,
             inner: Visited::default(),
-            first,
+            slot,
             taken: false,
             columns: 0,
             base: 0,
@@ -575,21 +578,31 @@ impl<'n> Frame<'n> {
     /// run of tags leave the place free.
     /// Vale takes a block's scope from the tags opened since the last reset.
     /// A node with no place of its own passes the place of its first child up.
-    fn next_child(&mut self) -> Option<(&'n Mdast, Scope, bool)> {
+    fn next_child(&mut self) -> Option<(&'n Mdast, Scope, Slot)> {
         let child = self.children.next()?;
         let cell = match (self.node, self.index) {
             (Mdast::Table(_), 0) => Scope::TableHeader,
             (Mdast::Table(_), _) => Scope::TableCell,
             _ => self.cell,
         };
-        let first = !self.taken
-            && match self.kind {
-                Kind::Scoped(_) | Kind::Cell | Kind::Raw { .. } => true,
-                Kind::Jsx | Kind::Transparent => self.first,
-            };
+        let slot = if self.taken {
+            Slot::Later
+        } else {
+            match self.role {
+                Role::Jsx | Role::Transparent => self.slot,
+                Role::Scoped(_)
+                | Role::Cell
+                | Role::Raw {
+                    scope: _,
+                    open: _,
+                    close: _,
+                    titles: _,
+                } => Slot::First,
+            }
+        };
         self.taken |= !leaves_first_place(child);
         self.index += 1;
-        Some((child, cell, first))
+        Some((child, cell, slot))
     }
 }
 
@@ -602,18 +615,18 @@ impl Builder<'_> {
         let mut stack = Vec::new();
         match self.step(root) {
             Step::Done(visited) => return visited,
-            Step::Open(kind) => stack.push(Frame::new(root, kind, cell, true)),
+            Step::Open(role) => stack.push(Frame::new(root, role, cell, Slot::First)),
         }
         loop {
             let Some(top) = stack.last_mut() else {
                 return Visited::default();
             };
-            if let Some((child, cell, first)) = top.next_child() {
+            if let Some((child, cell, slot)) = top.next_child() {
                 let step = if let Mdast::Html(html) = child
                     && Self::holds_blocks(top.node)
                 {
                     let then = self.flush_after(top.node, top.index);
-                    Step::Done(self.html_block(child, &html.value, first, then))
+                    Step::Done(self.html_block(child, &html.value, slot, then))
                 } else if matches!(top.node, Mdast::TableRow(_)) && top.index > top.columns {
                     // A cell past the last of the header is no part of the row.
                     Step::Done(Visited::cut(span_of(child)))
@@ -632,13 +645,13 @@ impl Builder<'_> {
                         }
                         _ => Vec::new(),
                     };
-                    let kind = Kind::Raw {
+                    let role = Role::Raw {
                         scope,
                         open: open_span,
                         close: close_span,
                         titles,
                     };
-                    let mut frame = Frame::new(top.node, kind, cell, first);
+                    let mut frame = Frame::new(top.node, role, cell, slot);
                     frame.children = inside.iter();
                     frame.base = at + 1;
                     frame.columns = top.columns;
@@ -652,7 +665,7 @@ impl Builder<'_> {
                     Step::Done(visited) => {
                         top.inner = mem::take(&mut top.inner).append(visited);
                     }
-                    Step::Open(kind) => {
+                    Step::Open(role) => {
                         let columns = if let Mdast::Table(table) = top.node {
                             table
                                 .children
@@ -661,7 +674,7 @@ impl Builder<'_> {
                         } else {
                             top.columns
                         };
-                        let mut frame = Frame::new(child, kind, cell, first);
+                        let mut frame = Frame::new(child, role, cell, slot);
                         frame.columns = columns;
                         stack.push(frame);
                     }
@@ -761,11 +774,11 @@ impl Builder<'_> {
     /// Vale reads in it.
     ///
     /// `then` is the byte where the next flush comes after the block.
-    fn html_block(&self, node: &Mdast, value: &str, first: bool, then: usize) -> Visited {
+    fn html_block(&self, node: &Mdast, value: &str, slot: Slot, then: usize) -> Visited {
         let span = span_of(node);
         let mut visited = Visited::cut(span.clone());
         if let Some(span) = span
-            && let Some(nodes) = html_text::nodes(self.source, &span, value, first, then)
+            && let Some(nodes) = html_text::nodes(self.source, &span, value, slot, then)
         {
             visited.nodes = nodes;
         }
@@ -789,7 +802,7 @@ impl Builder<'_> {
         let Mdast::Html(opening) = children.get(at)? else {
             return None;
         };
-        let scope = raw_scope(&raw_tag(&opening.value, false)?)?;
+        let scope = raw_scope(&raw_tag(&opening.value, TagEdge::Open)?)?;
         Some((
             scope,
             close,
@@ -865,11 +878,11 @@ impl Builder<'_> {
 
     fn step(&self, node: &Mdast) -> Step {
         match node {
-            Mdast::Paragraph(_) => Step::Open(Kind::Scoped(Scope::Paragraph)),
+            Mdast::Paragraph(_) => Step::Open(Role::Scoped(Scope::Paragraph)),
             Mdast::Heading(heading) => {
-                Step::Open(Scope::heading(heading.depth).map_or(Kind::Transparent, Kind::Scoped))
+                Step::Open(Scope::heading(heading.depth).map_or(Role::Transparent, Role::Scoped))
             }
-            Mdast::Blockquote(_) => Step::Open(Kind::Scoped(Scope::Blockquote)),
+            Mdast::Blockquote(_) => Step::Open(Role::Scoped(Scope::Blockquote)),
             // A reference is a number that Vale places elsewhere, math and
             // ESM are code, and markdown-rs reads no front matter.
             Mdast::FootnoteReference(_)
@@ -885,17 +898,17 @@ impl Builder<'_> {
                 Step::Done(Visited::cut(span_of(node)))
             }
             Mdast::ListItem(_) | Mdast::FootnoteDefinition(_) => {
-                Step::Open(Kind::Scoped(Scope::List))
+                Step::Open(Role::Scoped(Scope::List))
             }
-            Mdast::TableRow(_) => Step::Open(Kind::Scoped(Scope::TableRow)),
-            Mdast::TableCell(_) => Step::Open(Kind::Cell),
-            Mdast::Link(_) if !self.is_linked(node) => Step::Open(Kind::Transparent),
-            Mdast::Link(_) | Mdast::LinkReference(_) => Step::Open(Kind::Scoped(Scope::Link)),
-            Mdast::InlineCode(_) => Step::Open(Kind::Scoped(Scope::Code)),
-            Mdast::Strong(_) => Step::Open(Kind::Scoped(Scope::Strong)),
-            Mdast::Emphasis(_) => Step::Open(Kind::Scoped(Scope::Emphasis)),
+            Mdast::TableRow(_) => Step::Open(Role::Scoped(Scope::TableRow)),
+            Mdast::TableCell(_) => Step::Open(Role::Cell),
+            Mdast::Link(_) if !self.is_linked(node) => Step::Open(Role::Transparent),
+            Mdast::Link(_) | Mdast::LinkReference(_) => Step::Open(Role::Scoped(Scope::Link)),
+            Mdast::InlineCode(_) => Step::Open(Role::Scoped(Scope::Code)),
+            Mdast::Strong(_) => Step::Open(Role::Scoped(Scope::Strong)),
+            Mdast::Emphasis(_) => Step::Open(Role::Scoped(Scope::Emphasis)),
             Mdast::Image(_) | Mdast::ImageReference(_) => Step::Done(self.alt(node)),
-            Mdast::MdxJsxFlowElement(_) | Mdast::MdxJsxTextElement(_) => Step::Open(Kind::Jsx),
+            Mdast::MdxJsxFlowElement(_) | Mdast::MdxJsxTextElement(_) => Step::Open(Role::Jsx),
             // Syntax that is not prose is a gap in the text around it.
             // The comments of a fence in a language hakkiri reads them in are
             // nodes, and the fence stays a gap in the prose around it.
@@ -925,11 +938,9 @@ impl Builder<'_> {
             Mdast::MdxFlowExpression(_) | Mdast::MdxTextExpression(_) => {
                 Step::Done(self.expression(node))
             }
-            Mdast::Definition(definition) => {
-                Step::Done(self.definition(node, definition.title.is_some()))
-            }
+            Mdast::Definition(_) => Step::Done(self.definition(node)),
             Mdast::Root(_) | Mdast::List(_) | Mdast::Delete(_) | Mdast::Table(_) => {
-                Step::Open(Kind::Transparent)
+                Step::Open(Role::Transparent)
             }
             Mdast::Break(_) => Step::Done(self.hard_break(node)),
             Mdast::Text(_) => Step::Done(self.text(node)),
@@ -939,9 +950,9 @@ impl Builder<'_> {
 
     /// What a node gives its parent once the nodes below it are visited.
     fn finish(&self, frame: Frame<'_>) -> Visited {
-        match frame.kind {
-            Kind::Scoped(scope) => {
-                let mut visited = self.scoped(frame.node, scope, frame.inner, frame.first);
+        match frame.role {
+            Role::Scoped(scope) => {
+                let mut visited = self.scoped(frame.node, scope, frame.inner, frame.slot);
                 // A tag in a link's text has its own title, so the title sits
                 // beside the link, and `title & link` leaves it out.
                 let mut nested = Vec::new();
@@ -967,7 +978,7 @@ impl Builder<'_> {
                         .and_then(|kids| kids.last())
                         .and_then(span_of)
                         .map_or(span.start, |last| last.end);
-                    if let Some(title) = self.title(&span, from, true) {
+                    if let Some(title) = self.title(&span, from, TitleEnd::Paren) {
                         match visited.nodes.last_mut() {
                             Some(node) if node.scope == Scope::Link => node.children.push(title),
                             _ => visited.nodes.push(title),
@@ -977,8 +988,8 @@ impl Builder<'_> {
                 visited.nodes.extend(nested);
                 visited
             }
-            Kind::Cell => self.scoped(frame.node, frame.cell, frame.inner, frame.first),
-            Kind::Raw {
+            Role::Cell => self.scoped(frame.node, frame.cell, frame.inner, frame.slot),
+            Role::Raw {
                 scope,
                 open,
                 close,
@@ -989,13 +1000,13 @@ impl Builder<'_> {
                     .append(Visited::tag(Some(close.clone())));
                 let tags = inner.tags.clone();
                 let carrier = Self::carrier(open.start..close.end, open.end, close.start);
-                let mut visited = self.scoped(&carrier, scope, inner, frame.first);
+                let mut visited = self.scoped(&carrier, scope, inner, frame.slot);
                 visited.tags = tags;
                 visited.nodes.splice(0..0, titles);
                 visited
             }
-            Kind::Jsx => self.jsx(frame.node, frame.inner),
-            Kind::Transparent => Self::strikethrough(frame.node, frame.inner),
+            Role::Jsx => self.jsx(frame.node, frame.inner),
+            Role::Transparent => Self::strikethrough(frame.node, frame.inner),
         }
     }
 
@@ -1008,7 +1019,7 @@ impl Builder<'_> {
     /// It also reads the text when the item closes.
     /// A comment indented under the text reaches the text unless a block
     /// opens before it.
-    fn close_tight_item(&self, node: &Mdast, children: &mut [Node], element_end: usize) {
+    fn close_tight_paragraphs(&self, node: &Mdast, children: &mut [Node], element_end: usize) {
         if let Mdast::ListItem(item) = node
             && !item.spread
         {
@@ -1039,7 +1050,7 @@ impl Builder<'_> {
     /// nodes inside them.
     /// No marker, bullet or indentation is in their text.
     /// A container with no prose inside it gives no node.
-    fn scoped(&self, node: &Mdast, scope: Scope, inner: Visited, first: bool) -> Visited {
+    fn scoped(&self, node: &Mdast, scope: Scope, inner: Visited, slot: Slot) -> Visited {
         let Some(span) = span_of(node).map(|span| self.trimmed(scope, span)) else {
             return inner;
         };
@@ -1050,7 +1061,7 @@ impl Builder<'_> {
             mut cuts,
             tags,
         } = inner;
-        self.close_tight_item(node, &mut children, element_end);
+        self.close_tight_paragraphs(node, &mut children, element_end);
         cuts.extend(own);
         let mut segments = match scope {
             // A container reads as the content inside it.
@@ -1067,13 +1078,7 @@ impl Builder<'_> {
             | Scope::Heading0
             | Scope::Heading7
             | Scope::Heading8
-            | Scope::Heading9 => {
-                let atx = self
-                    .source
-                    .get(span.clone())
-                    .is_some_and(|text| !text.contains('\n'));
-                self.heading_text(self.lines_of(&span, &cuts), atx)
-            }
+            | Scope::Heading9 => self.heading_text(&span, self.lines_of(&span, &cuts)),
             Scope::Paragraph
             | Scope::TableHeader
             | Scope::TableCell
@@ -1115,7 +1120,7 @@ impl Builder<'_> {
         } else {
             Node::from_segments(scope, segments, children)
                 .map(|node| Node {
-                    first,
+                    first: slot == Slot::First,
                     closes: element_end,
                     flushes,
                     ..node.with_reads(reads)
@@ -1184,7 +1189,7 @@ impl Builder<'_> {
                 let text = self.source.get(span.clone()).unwrap_or_default();
                 if text.starts_with('[') || matches!(node, Mdast::Strong(_)) {
                     let cuts = Self::wrapper(node, &span);
-                    let address = self.is_address(node, text, false);
+                    let address = self.is_address(node, text);
                     let up = if address { vec![span.clone()] } else { cuts.clone() };
                     return Markup {
                         span,
@@ -1194,7 +1199,7 @@ impl Builder<'_> {
                 }
                 let angle = text.starts_with('<') && text.ends_with('>') && text.len() >= 2;
                 let inner = if angle { span.start + 1..span.end - 1 } else { span.clone() };
-                if self.is_address(node, text, angle) {
+                if self.is_address(node, text) {
                     return Markup {
                         span: inner,
                         own: Vec::new(),
@@ -1306,7 +1311,7 @@ impl Builder<'_> {
     /// address are not.
     /// The converter writes a different destination for the first two and
     /// reads the last as text, so their words stay in the text.
-    fn is_address(&self, node: &Mdast, text: &str, angle: bool) -> bool {
+    fn is_address(&self, node: &Mdast, text: &str) -> bool {
         let destination = if let Mdast::Link(link) = node {
             link.url.as_str()
         } else if let Mdast::LinkReference(reference) = node
@@ -1323,9 +1328,10 @@ impl Builder<'_> {
                 Some([Mdast::Text(shown)]) if shown.value == destination
             );
         }
-        let shown = if angle { text.get(1..text.len() - 1).unwrap_or_default() } else { text };
-        shown == destination
-            && (angle || shown.starts_with("http://") || shown.starts_with("https://"))
+        if let Some(shown) = text.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
+            return shown == destination;
+        }
+        text == destination && (text.starts_with("http://") || text.starts_with("https://"))
     }
 
     /// The markers before the first child of `node` and after its last.
@@ -1392,8 +1398,12 @@ impl Builder<'_> {
     /// A heading written with `#` loses its opening `#` run with the space
     /// after it, and its closing `#` run.
     /// A setext heading loses its underline.
-    fn heading_text(&self, mut lines: Vec<Range<usize>>, atx: bool) -> Vec<Range<usize>> {
+    fn heading_text(&self, span: &Range<usize>, mut lines: Vec<Range<usize>>) -> Vec<Range<usize>> {
         let text_of = |line: &Range<usize>| self.source.get(line.clone()).unwrap_or_default();
+        let atx = self
+            .source
+            .get(span.clone())
+            .is_some_and(|text| !text.contains('\n'));
         if atx {
             if let Some(first) = lines.first_mut() {
                 let text = text_of(first);
@@ -1591,7 +1601,7 @@ impl Builder<'_> {
             // nothing.
             let has_title = matches!(node, Mdast::Image(image) if image.title.is_some());
             let titles: Vec<Node> = has_title
-                .then(|| self.title(&whole, whole.start, true))
+                .then(|| self.title(&whole, whole.start, TitleEnd::Paren))
                 .flatten()
                 .into_iter()
                 .collect();
@@ -1610,12 +1620,13 @@ impl Builder<'_> {
 
     /// A link reference definition: a gap in the text, and the `title` node of
     /// its title.
-    fn definition(&self, node: &Mdast, titled: bool) -> Visited {
+    fn definition(&self, node: &Mdast) -> Visited {
         let span = span_of(node);
         let mut visited = Visited::cut(span.clone());
-        if titled
+        if let Mdast::Definition(definition) = node
+            && definition.title.is_some()
             && let Some(span) = span
-            && let Some(title) = self.title(&span, span.start, false)
+            && let Some(title) = self.title(&span, span.start, TitleEnd::Bare)
         {
             visited.nodes.push(title);
         }
@@ -1624,22 +1635,34 @@ impl Builder<'_> {
 
     /// The `title` node of the title that ends the link, image or definition
     /// at `span`, looked for after the byte `from`.
-    fn title(&self, span: &Range<usize>, from: usize, paren: bool) -> Option<Node> {
-        title_range(self.source, from, span.end, paren)
+    fn title(&self, span: &Range<usize>, from: usize, end: TitleEnd) -> Option<Node> {
+        title_range(self.source, from, span.end, end)
             .map(|range| Node::new(Scope::Title, range, Vec::new()))
     }
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum TitleEnd {
+    Paren,
+    Bare,
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum TagEdge {
+    Open,
+    Close,
 }
 
 /// The bytes between the delimiters of the title that ends `source[from..to]`,
 /// when the text ends with one.
 ///
 /// A title is written `"…"`, `'…'` or `(…)` after white space.
-/// An inline link or image closes with a `)` after it, which the `paren` flag
-/// strips.
+/// An inline link or image closes with a `)` after it, which
+/// [`TitleEnd::Paren`] strips.
 /// A backslash escapes a delimiter inside the title.
-fn title_range(source: &str, from: usize, to: usize, paren: bool) -> Option<Range<usize>> {
+fn title_range(source: &str, from: usize, to: usize, end: TitleEnd) -> Option<Range<usize>> {
     let mut text = source.get(from..to)?;
-    if paren {
+    if end == TitleEnd::Paren {
         text = text.strip_suffix(')')?;
     }
     let text = text.trim_end();
@@ -1675,28 +1698,25 @@ fn title_range(source: &str, from: usize, to: usize, paren: bool) -> Option<Rang
 }
 
 /// The lower-case name of the tag `html`, which is one inline HTML tag, when
-/// it opens an element (`closing` false) or closes one (`closing` true).
+/// it opens or closes an element.
 ///
 /// A tag with attributes opens an element, and a tag that ends in `/>` does
 /// not.
-fn raw_tag(html: &str, closing: bool) -> Option<String> {
+fn raw_tag(html: &str, edge: TagEdge) -> Option<String> {
     let rest = html.strip_prefix('<')?;
-    let rest = if closing {
-        rest.strip_prefix('/')?
-    } else if rest.starts_with('/') || html.ends_with("/>") {
-        return None;
-    } else {
-        rest
+    let rest = match edge {
+        TagEdge::Close => rest.strip_prefix('/')?,
+        TagEdge::Open if rest.starts_with('/') || html.ends_with("/>") => return None,
+        TagEdge::Open => rest,
     };
     let name: String = rest
         .chars()
         .take_while(char::is_ascii_alphanumeric)
         .collect();
     let after = rest.get(name.len()..)?;
-    let valid = if closing {
-        after.trim() == ">"
-    } else {
-        after.starts_with(['>', ' ', '\t', '\n']) && html.ends_with('>')
+    let valid = match edge {
+        TagEdge::Close => after.trim() == ">",
+        TagEdge::Open => after.starts_with(['>', ' ', '\t', '\n']) && html.ends_with('>'),
     };
     (!name.is_empty() && valid).then(|| name.to_ascii_lowercase())
 }
@@ -1726,11 +1746,11 @@ fn raw_pairs(parent: &Mdast) -> Rc<[Option<usize>]> {
         let Mdast::Html(html) = child else {
             continue;
         };
-        if let Some(name) = raw_tag(&html.value, false) {
+        if let Some(name) = raw_tag(&html.value, TagEdge::Open) {
             if raw_scope(&name).is_some() {
                 open.entry(name).or_default().push(index);
             }
-        } else if let Some(name) = raw_tag(&html.value, true)
+        } else if let Some(name) = raw_tag(&html.value, TagEdge::Close)
             && let Some(at) = open.get_mut(&name).and_then(Vec::pop)
             && let Some(pair) = pairs.get_mut(at)
         {
@@ -1761,11 +1781,11 @@ fn footnotes_referenced(root: &Mdast) -> HashSet<String> {
 /// punctuation.
 /// `before` is the character in the file before `text`.
 fn ftp_addresses(text: &str, before: Option<char>) -> Vec<Range<usize>> {
-    static FTP: LazyLock<Regex> = LazyLock::new(|| {
+    static FTP: LazyLock<Option<Regex>> = LazyLock::new(|| {
         Regex::new(
             r#"^ftp://[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-z]+(?::\d+)?(?:[/#?][-a-zA-Z0-9@:%_+.~#$!?&/=\(\);,'">\^{}\[\]`]*)?"#,
         )
-        .unwrap_or_else(|_| unreachable!("the pattern is a literal"))
+        .ok()
     });
     let mut found = Vec::new();
     let mut from = 0;
@@ -1779,7 +1799,7 @@ fn ftp_addresses(text: &str, before: Option<char>) -> Vec<Range<usize>> {
         if previous.is_some_and(|c| !c.is_whitespace() && !matches!(c, '*' | '_' | '~' | '(')) {
             continue;
         }
-        let Some(hit) = text.get(start..).and_then(|rest| FTP.find(rest)) else {
+        let Some(hit) = text.get(start..).and_then(|rest| FTP.as_ref()?.find(rest)) else {
             continue;
         };
         let end = start + trimmed_address(hit.as_str());
