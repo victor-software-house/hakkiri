@@ -2,7 +2,7 @@
 name = "hakkiri"
 version = "0.2.4"
 edition = "2024"
-rust-version = "1.100.1"
+rust-version = "1.101.0"
 description = "A prose linter for Markdown, MDX and source comments"
 license = "AGPL-3.0-or-later"
 repository = "https://github.com/victor-software-house/hakkiri"
@@ -89,6 +89,7 @@ missing_assert_message = "deny"
 assertions_on_result_states = "deny"
 unused_result_ok = "deny"
 empty_drop = "deny"
+deprecated_attributes_without_note = "deny"
 renamed_function_params = "deny"
 if_then_some_else_none = "deny"
 option_if_let_else = "deny"
@@ -255,3 +256,5 @@ codegen-units = 1
 panic = "abort"
 strip = "symbols"
 overflow-checks = true
+# Strip host paths from release outputs without changing local error paths.
+trim-paths = "object"

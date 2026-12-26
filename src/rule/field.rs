@@ -558,8 +558,8 @@ impl<'de> Deserialize<'de> for Pairs {
                         None => entries.push((key.text, value.text)),
                     }
                 }
-                Ok(problem.map_or_else(
-                    || Pairs {
+                Ok(problem.map_or(
+                    Pairs {
                         entries,
                         problem: None,
                     },
