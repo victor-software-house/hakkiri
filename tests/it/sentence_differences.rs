@@ -11,10 +11,6 @@
 //! A row has the config, the file, the line, the first and last column, the
 //! level, the rule, the message and the matched text.
 
-#[expect(
-    dead_code,
-    reason = "This test reads the JSON report whole and never its lines."
-)]
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fs;
