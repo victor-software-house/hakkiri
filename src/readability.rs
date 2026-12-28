@@ -7,16 +7,12 @@
 //!
 //! [prose]: https://github.com/jdkato/prose
 
-use std::collections::HashSet;
-use std::ops::Range;
-use std::sync::LazyLock;
+use std::{collections::HashSet, ops::Range, sync::LazyLock};
 
 use ctl_core::indoc;
 use regex::Regex;
 
-use crate::assets::EASY_WORDS as EASY;
-use crate::splitter::Model;
-use crate::words::words;
+use crate::{assets::EASY_WORDS as EASY, splitter::Model, words::words};
 
 const PARAGRAPH_BREAK: &str = indoc! {"
 

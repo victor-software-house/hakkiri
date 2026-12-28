@@ -2,15 +2,17 @@
 
 use std::borrow::Borrow;
 
-use crate::alert::{Alert, Locator, settle};
-use crate::check::{Memory, run, run_summary};
-use crate::control::{Controls, styles_of};
-use crate::metric::{Variables, variables};
-use crate::rule::{Check, Exceptions, Rule};
-use crate::scope::Selector;
-use crate::select::{Block, SelectError, select};
-use crate::summary::{Summary, summarize};
-use crate::tree::{Scope, Tree};
+use crate::{
+    alert::{Alert, Locator, settle},
+    check::{Memory, run, run_summary},
+    control::{Controls, styles_of},
+    metric::{Variables, variables},
+    rule::{Check, Exceptions, Rule},
+    scope::Selector,
+    select::{Block, SelectError, select},
+    summary::{Summary, summarize},
+    tree::{Scope, Tree},
+};
 
 /// How many words a code span counts as when nothing sets it.
 pub const DEFAULT_CODE_SPAN_SIZE: u8 = 1;
@@ -93,14 +95,14 @@ pub fn lint_accepting<R: Borrow<Rule>>(
         source,
         &styles_of(rules.iter().map(|rule| {
             let rule: &Rule = rule.borrow();
-            rule.name.as_str()
+            rule.header.name.as_str()
         })),
     );
     let mut alerts = Vec::new();
     let mut measured: Option<(Summary, Option<Variables>)> = None;
     // The blocks of each scope, selected once for every rule that reads it:
     // selecting splits the sentences and builds the text of each block.
-    let mut selected: Vec<(&Selector, Vec<Block>)> = Vec::new();
+    let mut selected: Vec<(&Selector, Vec<Block<'_>>)> = Vec::new();
     for rule in rules {
         let rule: &Rule = rule.borrow();
         if matches!(rule.check, Check::Metric(_) | Check::Readability(_))
@@ -135,20 +137,20 @@ pub fn lint_accepting<R: Borrow<Rule>>(
             selected.push((&rule.scope, select(&rule.scope, tree, source, languages)?));
             selected.len() - 1
         };
-        let blocks: &[Block] = selected.get(at).map_or(&[], |(_, blocks)| blocks);
+        let blocks: &[Block<'_>] = selected.get(at).map_or(&[], |(_, blocks)| blocks);
         'blocks: for block in blocks {
             // Vale reads the whole file at the end, after it has forgotten
             // every comment but `off`.
             let gated = |closes: usize| {
-                if block.scope == Scope::Raw {
+                if block.node.scope == Scope::Raw {
                     controls.off_at(closes)
                 } else {
-                    controls.gated(&rule.name, closes)
+                    controls.gated(&rule.header.name, closes)
                 }
             };
             // Each text that a tag inside the element flushes is gated at its
             // own byte.
-            if block.flushes.iter().all(|at| gated(*at)) && gated(block.closes) {
+            if block.node.flushes.iter().all(|at| gated(*at)) && gated(block.node.closes) {
                 continue;
             }
             match run(
@@ -164,7 +166,7 @@ pub fn lint_accepting<R: Borrow<Rule>>(
                         let place = block.text.file_range(hit.range.clone());
                         let closes = place
                             .clone()
-                            .map_or(block.closes, |range| block.closes_for(range.start));
+                            .map_or(block.node.closes, |range| block.closes_for(range.start));
                         if gated(closes) || place.is_some_and(|range| tree.is_masked(&range)) {
                             continue;
                         }
@@ -176,7 +178,7 @@ pub fn lint_accepting<R: Borrow<Rule>>(
                         };
                         found.extend(alert.filter(|alert| {
                             !controls.hides(
-                                &alert.rule,
+                                &alert.header.name,
                                 &alert.matched,
                                 (alert.line, alert.first_column),
                                 closes,

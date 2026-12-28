@@ -9,9 +9,7 @@
 //! gives the token and once in Vale, so `&amp;lt;` reads as `<`.
 //! This module unescapes once, so it reads `&lt;`.
 
-use std::borrow::Cow;
-use std::ops::Range;
-use std::sync::LazyLock;
+use std::{borrow::Cow, ops::Range, sync::LazyLock};
 
 use crate::assets::HTML5_ENTITIES as TABLE;
 
@@ -27,11 +25,17 @@ const WINDOWS_1252: [char; 32] = [
     '\u{02DC}', '\u{2122}', '\u{0161}', '\u{203A}', '\u{0153}', '\u{009D}', '\u{017E}', '\u{0178}',
 ];
 
+/// The one or two characters an HTML character reference resolves to.
+#[derive(Clone, Copy)]
+struct Characters {
+    first: char,
+    second: Option<char>,
+}
+
 /// One named reference: its name, as the table writes it, and what it reads as.
 struct Named {
     name: &'static str,
-    first: char,
-    second: Option<char>,
+    chars: Characters,
 }
 
 /// The named references, sorted by name.
@@ -46,8 +50,10 @@ static NAMED: LazyLock<Vec<Named>> = LazyLock::new(|| {
                 .filter_map(char::from_u32);
             Some(Named {
                 name,
-                first: points.next()?,
-                second: points.next(),
+                chars: Characters {
+                    first: points.next()?,
+                    second: points.next(),
+                },
             })
         })
         .collect()
@@ -61,16 +67,17 @@ fn named(name: &str) -> Option<&'static Named> {
 
 /// What a reference reads as, and how many bytes of the text it takes.
 struct Reference {
-    first: char,
-    second: Option<char>,
+    chars: Characters,
     length: usize,
 }
 
 impl Reference {
     const fn of(first: char, length: usize) -> Self {
         Self {
-            first,
-            second: None,
+            chars: Characters {
+                first,
+                second: None,
+            },
             length,
         }
     }
@@ -138,24 +145,27 @@ fn reference(text: &str, context: Context) -> Option<Reference> {
         break;
     }
     let name = text.get(1..end).filter(|name| !name.is_empty())?;
-    if context == Context::Attribute && !name.ends_with(';') && bytes.get(end) == Some(&b'=') {
-        return None;
-    }
-    if let Some(found) = named(name) {
-        return Some(Reference {
-            first: found.first,
-            second: found.second,
-            length: end,
-        });
-    }
-    if context == Context::Attribute {
-        return None;
-    }
-    let longest = (name.len() - 1).min(LONGEST_WITHOUT_SEMICOLON);
-    (2..=longest).rev().find_map(|length| {
-        let found = named(name.get(..length)?)?;
-        Some(Reference::of(found.first, length + 1))
-    })
+    let blocked_attr =
+        context == Context::Attribute && !name.ends_with(';') && bytes.get(end) == Some(&b'=');
+    (!blocked_attr)
+        .then(|| {
+            named(name)
+                .map(|found| Reference {
+                    chars: found.chars,
+                    length: end,
+                })
+                .or_else(|| match context {
+                    Context::Attribute => None,
+                    Context::Text => {
+                        let longest = (name.len() - 1).min(LONGEST_WITHOUT_SEMICOLON);
+                        (2..=longest).rev().find_map(|length| {
+                            let found = named(name.get(..length)?)?;
+                            Some(Reference::of(found.chars.first, length + 1))
+                        })
+                    }
+                })
+        })
+        .flatten()
 }
 
 /// Each reference in `text`, as the bytes it takes and what it reads as.
@@ -168,8 +178,8 @@ pub(crate) fn references(text: &str, context: Context) -> Vec<(Range<usize>, Str
             at = start + 1;
             continue;
         };
-        let mut read = String::from(reference.first);
-        read.extend(reference.second);
+        let mut read = String::from(reference.chars.first);
+        read.extend(reference.chars.second);
         let end = start + reference.length;
         found.push((start..end, read));
         at = end;

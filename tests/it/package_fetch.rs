@@ -5,18 +5,24 @@
 //! It writes a project in a temporary directory.
 //! It runs the binary there, with its cache in another temporary folder.
 
-use std::collections::HashMap;
-use std::error::Error;
-use std::io::{Read, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream};
-use std::path::Path;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::thread::JoinHandle;
-use std::{fs, io, thread};
+use std::{
+    collections::HashMap,
+    error::Error,
+    fs,
+    io::{self, Read, Write},
+    net::{SocketAddr, TcpListener, TcpStream},
+    path::Path,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+    },
+    thread::{self, JoinHandle},
+};
 
-use ctl_core::fixture::{Root, Suite};
-use ctl_core::{formatdoc, indoc};
+use ctl_core::{
+    fixture::{Root, Suite},
+    formatdoc, indoc,
+};
 
 use crate::common::{Run, fixture, indent, run};
 

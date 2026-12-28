@@ -1,13 +1,13 @@
 //! The dictionaries and word lists of a `spelling` rule, read from the
 //! package that contains the rule and from no other place.
 
-use std::collections::HashSet;
-use std::path::{Component, Path, PathBuf};
-use std::{fs, io};
+use std::{
+    collections::HashSet,
+    fs, io,
+    path::{Component, Path, PathBuf},
+};
 
-use super::build::Source;
-use super::schema::SpellingFields;
-use super::{LoadError, VALE_SPELLING_NAME};
+use super::{LoadError, VALE_SPELLING_NAME, build::Source, schema::SpellingFields};
 use crate::dictionary::{AffixFile, Book, Dictionary, DictionaryError, Speller, read_affixes};
 
 /// Where a package keeps its dictionaries.
@@ -43,19 +43,20 @@ fn find(package: &Path, relative: &str) -> Result<Option<PathBuf>, String> {
         return Err(format!("`{relative}` leaves the package"));
     }
     let path = package.join(relative);
-    if !path.exists() {
-        return Ok(None);
-    }
-    let reached = path
-        .canonicalize()
-        .map_err(|error| format!("`{relative}`: {error}"))?;
-    let root = package
-        .canonicalize()
-        .map_err(|error| format!("the package: {error}"))?;
-    if reached.starts_with(root) {
-        Ok(Some(reached))
+    if path.exists() {
+        let reached = path
+            .canonicalize()
+            .map_err(|error| format!("`{relative}`: {error}"))?;
+        let root = package
+            .canonicalize()
+            .map_err(|error| format!("the package: {error}"))?;
+        if reached.starts_with(root) {
+            Ok(Some(reached))
+        } else {
+            Err(format!("`{relative}` leaves the package"))
+        }
     } else {
-        Err(format!("`{relative}` leaves the package"))
+        Ok(None)
     }
 }
 
@@ -186,67 +187,71 @@ pub(super) fn speller(source: &Source<'_>, fields: &SpellingFields) -> Result<Sp
         || !names.is_empty()
         || !ignore.is_empty();
     let Some(package) = holder(&folders, [aff, dic, dicpath], names) else {
-        if reads_files {
-            return Err(source.problem(
+        return if reads_files {
+            Err(source.problem(
                 "dictionaries",
                 format!(
                     "rule `{}` names a dictionary or a word list, which only a rule in a \
                      package can read",
                     source.name
                 ),
-            ));
-        }
-        return Ok(Speller::new(vec![builtin(source)?], HashSet::new()));
+            ))
+        } else {
+            Ok(Speller::new(vec![builtin(source)?], HashSet::new()))
+        };
     };
     let mut books = Vec::new();
-    if aff.is_empty() != dic.is_empty() {
-        let (field, other) = if aff.is_empty() { ("aff", "dic") } else { ("dic", "aff") };
-        return Err(source.problem(
-            field,
-            format!(
-                "rule `{}`: `aff` and `dic` name the two files of one dictionary: \
-                 set `{field}` beside `{other}`",
-                source.name
-            ),
-        ));
-    }
-    if aff.is_empty() {
-        let folder = if dicpath.is_empty() {
-            DICTIONARIES
-        } else {
-            match find(package, dicpath) {
-                Ok(Some(path)) if path.is_dir() => dicpath,
-                Ok(_) => {
-                    return Err(source.problem(
-                        "dicpath",
-                        format!(
-                            "rule `{}`: `{dicpath}` is not a folder in the package",
-                            source.name
-                        ),
-                    ));
+    match (aff.is_empty(), dic.is_empty()) {
+        (true, false) | (false, true) => {
+            let (field, other) = if aff.is_empty() { ("aff", "dic") } else { ("dic", "aff") };
+            return Err(source.problem(
+                field,
+                format!(
+                    "rule `{}`: `aff` and `dic` name the two files of one dictionary: \
+                     set `{field}` beside `{other}`",
+                    source.name
+                ),
+            ));
+        }
+        (true, true) => {
+            let folder = if dicpath.is_empty() {
+                DICTIONARIES
+            } else {
+                match find(package, dicpath) {
+                    Ok(Some(path)) if path.is_dir() => dicpath,
+                    Ok(_) => {
+                        return Err(source.problem(
+                            "dicpath",
+                            format!(
+                                "rule `{}`: `{dicpath}` is not a folder in the package",
+                                source.name
+                            ),
+                        ));
+                    }
+                    Err(message) => {
+                        return Err(
+                            source.problem("dicpath", format!("rule `{}`: {message}", source.name))
+                        );
+                    }
                 }
-                Err(message) => {
-                    return Err(
-                        source.problem("dicpath", format!("rule `{}`: {message}", source.name))
-                    );
+            };
+            for name in names {
+                books.push(named(source, package, folder, name)?);
+            }
+            if names.is_empty() || fields.append.is_on() {
+                books.push(builtin(source)?);
+            }
+            if internal && names.is_empty() {
+                for folder in &folders {
+                    books.extend(default_dictionaries(source, folder)?);
                 }
             }
-        };
-        for name in names {
-            books.push(named(source, package, folder, name)?);
         }
-        if names.is_empty() || fields.append.is_on() {
-            books.push(builtin(source)?);
+        (false, false) => {
+            let affix = dictionary_file(source, package, "aff", aff)?;
+            let words = dictionary_file(source, package, "dic", dic)?;
+            books.push(read_dictionary(source, "aff", aff, &affix, &words)?);
         }
-        if internal && names.is_empty() {
-            for folder in &folders {
-                books.extend(default_dictionaries(source, folder)?);
-            }
-        }
-    } else {
-        let affix = dictionary_file(source, package, "aff", aff)?;
-        let words = dictionary_file(source, package, "dic", dic)?;
-        books.push(read_dictionary(source, "aff", aff, &affix, &words)?);
     }
     let listed = if internal {
         ignored_words(source, &folders)?
@@ -421,23 +426,24 @@ pub(super) fn forms(source: &Source<'_>, name: &str) -> Result<Forms, LoadError>
             format!("rule `{}`: affix `{name}`: {message}", source.name),
         )
     };
-    if let Some(package) = source.package
-        && let Some(path) = find(package, &format!("{DICTIONARIES}/{name}.aff")).map_err(refuse)?
-    {
-        let bytes = fs::read(&path).map_err(|error| refuse(error.to_string()))?;
-        return read_affixes(&bytes)
-            .map(|file| Forms::File(Box::new(file)))
-            .map_err(|error| refuse(error.to_string()));
-    }
-    if name == BUILTIN_AFFIX {
-        return Dictionary::english()
+    let found = source
+        .package
+        .map(|package| find(package, &format!("{DICTIONARIES}/{name}.aff")).map_err(refuse))
+        .transpose()?
+        .flatten();
+    match (found, name == BUILTIN_AFFIX, source.package) {
+        (Some(path), _, _) => {
+            let bytes = fs::read(&path).map_err(|error| refuse(error.to_string()))?;
+            read_affixes(&bytes)
+                .map(|file| Forms::File(Box::new(file)))
+                .map_err(|error| refuse(error.to_string()))
+        }
+        (None, true, _) => Dictionary::english()
             .map(Forms::Builtin)
-            .map_err(|error| refuse(format!("the built-in dictionary: {error}")));
-    }
-    if source.package.is_none() {
-        return Err(refuse(format!(
+            .map_err(|error| refuse(format!("the built-in dictionary: {error}"))),
+        (None, false, None) => Err(refuse(format!(
             "`{name}.aff` is a file, which only a rule in a package can read"
-        )));
+        ))),
+        (None, false, Some(_)) => Err(refuse(format!("`{name}.aff` is not in `{DICTIONARIES}`"))),
     }
-    Err(refuse(format!("`{name}.aff` is not in `{DICTIONARIES}`")))
 }

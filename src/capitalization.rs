@@ -4,8 +4,10 @@
 //!
 //! [Vale]: https://github.com/vale-cli/vale/tree/66bbb85a1a78a5b5497331e04d4033357caced4d/internal/check
 
-use crate::case::{lower_str, title, upper_str};
-use crate::rule::{Capitalization, Case};
+use crate::{
+    case::{lower_str, title, upper_str},
+    rule::{Capitalization, Case},
+};
 
 /// The text in the case `rule` names, and whether `text` is already in it.
 pub(crate) fn evaluate(rule: &Capitalization, text: &str) -> (String, bool) {

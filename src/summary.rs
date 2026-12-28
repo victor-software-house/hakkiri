@@ -1,12 +1,13 @@
 //! The summary of a file: the prose a whole-file metric measures,
 //! and the counts of its elements.
 
-use std::fmt::Write as _;
-use std::ops::Range;
+use std::{fmt::Write as _, ops::Range};
 
-use crate::select::{SelectError, replacements};
-use crate::text::{Decode, Parts, Text};
-use crate::tree::{Node, Scope, Tree};
+use crate::{
+    select::{SelectError, replacements},
+    text::{Decode, Parts, Text},
+    tree::{Node, Scope, Tree},
+};
 
 /// The numbers of elements in a file, as a formula reads them.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

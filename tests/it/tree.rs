@@ -7,9 +7,7 @@
 mod parsing;
 mod structure;
 
-use std::error::Error;
-use std::fs;
-use std::path::Path;
+use std::{error::Error, fs, path::Path};
 
 use ctl_core::indoc;
 use hakkiri::{Error as ParseError, Language, Node, Scope, Tree, parse};

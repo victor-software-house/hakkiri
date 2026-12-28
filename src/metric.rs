@@ -1,13 +1,14 @@
 //! Metrics: the variables a formula reads, and the test of a measured text.
 
-use std::collections::HashMap;
-use std::ops::Range;
+use std::{collections::HashMap, ops::Range};
 
-use crate::formula::{Formula, Scalar};
-use crate::readability::{Counts, quoted_words};
-use crate::rule::{Metric, Readability};
-use crate::splitter::Model;
-use crate::summary::Elements;
+use crate::{
+    formula::{Formula, Scalar},
+    readability::{Counts, quoted_words},
+    rule::{Metric, Readability},
+    splitter::Model,
+    summary::Elements,
+};
 
 /// The name the value of a formula takes in the text of a condition, which
 /// reads `> 4` as `<result> > 4`.

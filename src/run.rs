@@ -1,23 +1,31 @@
 //! `hakkiri check`: load the config, find the files, lint them on a pool of
 //! threads, and gather what they report.
 
-use std::collections::BTreeMap;
-use std::num::NonZeroUsize;
-use std::path::Path;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::thread::{self, Builder};
-use std::{fs, io, panic};
+use std::{
+    collections::BTreeMap,
+    fs, io,
+    num::NonZeroUsize,
+    panic,
+    path::Path,
+    sync::atomic::{AtomicUsize, Ordering},
+    thread::{self, Builder},
+};
 
-use hakkiri::alert::Alert;
-use hakkiri::control::apply_levels;
-use hakkiri::engine::lint_accepting;
-use hakkiri::rule::{Level, Unrunnable};
-use hakkiri::{Tree, parse_ignoring};
+use hakkiri::{
+    Tree,
+    alert::Alert,
+    control::apply_levels,
+    engine::lint_accepting,
+    parse_ignoring,
+    rule::{Level, Unrunnable},
+};
 
-use crate::cli::{CheckArgs, Reaction};
-use crate::config::{self, Plan};
-use crate::files::{Job, Options, find};
-use crate::report::{Check, Failure, Row};
+use crate::{
+    cli::{CheckArgs, Reaction},
+    config::{self, Plan},
+    files::{Job, Options, find},
+    report::{Check, Failure, Row},
+};
 
 /// The stack of a lint thread: as much as the main thread has, because a deep
 /// document takes a deep walk of its tree.
@@ -60,7 +68,7 @@ pub(crate) fn check(args: &CheckArgs) -> Check {
         code_span_size: args.code_span_size,
     };
     let found = find(&project, &args.paths, options);
-    for warning in project.warnings.iter().chain(&found.warnings) {
+    for warning in project.warnings().iter().chain(&found.warnings) {
         eprintln!("warning {warning}");
     }
     let (jobs, mut failures) = (found.jobs, found.failures);
@@ -103,7 +111,11 @@ pub(crate) fn check(args: &CheckArgs) -> Check {
                 alerts.extend(
                     found
                         .into_iter()
-                        .filter(|alert| project.level.is_none_or(|lowest| alert.level >= lowest))
+                        .filter(|alert| {
+                            project
+                                .level
+                                .is_none_or(|lowest| alert.header.level >= lowest)
+                        })
                         .map(|alert| Row::new(&job.path, alert)),
                 );
             }
@@ -161,8 +173,8 @@ pub(crate) fn lint_planned(
     )
     .map_err(|error| error.to_string())?;
     for alert in alerts.iter_mut().filter(|alert| !alert.fault) {
-        if let Some(level) = plan.levels.get(alert.rule.as_str()) {
-            alert.level = *level;
+        if let Some(level) = plan.levels.get(alert.header.name.as_str()) {
+            alert.header.level = *level;
         }
     }
     apply_levels(tree, source, &mut alerts);

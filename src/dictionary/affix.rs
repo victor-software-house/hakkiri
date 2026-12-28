@@ -7,8 +7,7 @@
 //!
 //! [Vale]: https://github.com/vale-cli/vale/blob/66bbb85a1a78a5b5497331e04d4033357caced4d/internal/spell/aff.go
 
-use std::cmp::Reverse;
-use std::collections::BTreeMap;
+use std::{cmp::Reverse, collections::BTreeMap};
 
 use super::DictionaryError;
 
@@ -310,16 +309,13 @@ impl AffixFile {
                         set.eq_ignore_ascii_case("UTF-8") || set.eq_ignore_ascii_case("UTF8");
                 }
             }
-            "ICONV" => {
-                if parts.len() == 2 {
-                    return Ok(());
-                }
-                let (Some(from), Some(to)) = (parts.get(1), parts.get(2)) else {
-                    return Err(short("ICONV", number));
-                };
-                file.conversions
-                    .push(((*from).to_owned(), (*to).to_owned()));
-            }
+            "ICONV" => match parts {
+                [_, _] => {}
+                [_, from, to, ..] => file
+                    .conversions
+                    .push(((*from).to_owned(), (*to).to_owned())),
+                _ => return Err(short("ICONV", number)),
+            },
             "ONLYINCOMPOUND" => {
                 file.only_in_compound = Some(
                     file.single_flag(argument.ok_or_else(|| short("ONLYINCOMPOUND", number))?),
@@ -393,55 +389,46 @@ impl AffixFile {
         number: usize,
         written: &mut Vec<(Flag, usize, String)>,
     ) -> Result<(), DictionaryError> {
-        let directive = if side == Side::Prefix { "PFX" } else { "SFX" };
-        let is_header = parts.len() >= 4
-            && parts
-                .get(2)
-                .is_some_and(|cross| *cross == "Y" || *cross == "N")
-            && parts.get(3).is_some_and(|count| all_digits(count));
-        let (Some(name), Some(second)) = (parts.get(1), parts.get(2)) else {
+        let [_, name, second, rest @ ..] = parts else {
             return Ok(());
         };
-        if is_header {
-            let flag = self.single_flag(name);
-            self.classes.insert(
-                flag,
-                Class {
-                    side,
-                    cross: *second == "Y",
-                    rules: Vec::new(),
-                },
-            );
-            return Ok(());
+        match rest {
+            [count, ..] if (*second == "Y" || *second == "N") && all_digits(count) => {
+                let flag = self.single_flag(name);
+                self.classes.insert(
+                    flag,
+                    Class {
+                        side,
+                        cross: *second == "Y",
+                        rules: Vec::new(),
+                    },
+                );
+            }
+            [add, tail @ ..] => {
+                let flag = self.single_flag(name);
+                if let Some(class) = self.classes.get_mut(&flag) {
+                    let condition = match tail.first().copied().unwrap_or(".") {
+                        "." => None,
+                        text => Some(Condition::parse(text).ok_or_else(|| {
+                            DictionaryError::Condition {
+                                condition: text.to_owned(),
+                                line: number,
+                            }
+                        })?),
+                    };
+                    let (text, cont) = add.split_once('/').unwrap_or((*add, ""));
+                    class.rules.push(Rule {
+                        strip: if *second == "0" { String::new() } else { (*second).to_owned() },
+                        text: if text == "0" { String::new() } else { text.to_owned() },
+                        cont: Vec::new(),
+                        condition,
+                    });
+                    let at = class.rules.len() - 1;
+                    written.push((flag, at, cont.to_owned()));
+                }
+            }
+            [] => {}
         }
-        let Some(add) = parts.get(3) else {
-            // A line with a missing field is not a rule.
-            return if parts.len() >= 4 { Err(short(directive, number)) } else { Ok(()) };
-        };
-        let flag = self.single_flag(name);
-        let Some(class) = self.classes.get_mut(&flag) else {
-            // Hunspell skips a rule whose class was never declared.
-            return Ok(());
-        };
-        let condition = match parts.get(4).copied().unwrap_or(".") {
-            "." => None,
-            text => Some(
-                Condition::parse(text).ok_or_else(|| DictionaryError::Condition {
-                    condition: text.to_owned(),
-                    line: number,
-                })?,
-            ),
-        };
-        let add: &str = add;
-        let (text, cont) = add.split_once('/').unwrap_or((add, ""));
-        class.rules.push(Rule {
-            strip: if *second == "0" { String::new() } else { (*second).to_owned() },
-            text: if text == "0" { String::new() } else { text.to_owned() },
-            cont: Vec::new(),
-            condition,
-        });
-        let at = class.rules.len() - 1;
-        written.push((flag, at, cont.to_owned()));
         Ok(())
     }
 
@@ -588,27 +575,27 @@ impl AffixFile {
     ///
     /// Returns a [`DictionaryError`] when a flag names no affix class.
     pub(crate) fn expand(&self, word: &str, flags: &str) -> Result<Vec<String>, DictionaryError> {
-        if flags.is_empty() {
-            return Ok(vec![word.to_owned()]);
-        }
-        if word.is_empty() {
-            return Err(DictionaryError::Flags {
+        match (word.is_empty(), flags.is_empty()) {
+            (_, true) => Ok(vec![word.to_owned()]),
+            (true, false) => Err(DictionaryError::Flags {
                 flags: flags.to_owned(),
-            });
-        }
-        let keys = self.parse_flags(flags);
-        if let Some(unknown) = keys.iter().find(|key| !self.classes.contains_key(*key)) {
-            return Err(DictionaryError::UnknownFlag {
-                flag: String::from_utf8_lossy(unknown).into_owned(),
-            });
-        }
-        let mut words: Vec<String> = Vec::new();
-        for form in self.root(word, keys) {
-            if !words.contains(&form.word) {
-                words.push(form.word);
+            }),
+            (false, false) => {
+                let keys = self.parse_flags(flags);
+                if let Some(unknown) = keys.iter().find(|key| !self.classes.contains_key(*key)) {
+                    return Err(DictionaryError::UnknownFlag {
+                        flag: String::from_utf8_lossy(unknown).into_owned(),
+                    });
+                }
+                let mut words: Vec<String> = Vec::new();
+                for form in self.root(word, keys) {
+                    if !words.contains(&form.word) {
+                        words.push(form.word);
+                    }
+                }
+                Ok(words)
             }
         }
-        Ok(words)
     }
 
     /// The forms of a root with the given flags.

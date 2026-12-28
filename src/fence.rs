@@ -13,14 +13,15 @@
 //! That way a byte of the code has a place in the file.
 //! A fence with a line that does not map gives no nodes.
 
-use std::iter;
-use std::ops::Range;
+use std::{iter, ops::Range};
 
 use markdown::mdast::Code;
 
-use crate::comments::{self, Dialect};
-use crate::language::Language;
-use crate::tree::Node;
+use crate::{
+    comments::{self, Dialect},
+    language::Language,
+    tree::Node,
+};
 
 /// One line of the code of a fence, and where it ends in the file.
 #[derive(Debug)]
@@ -134,26 +135,24 @@ pub(crate) fn nodes(
     span: &Range<usize>,
     code: &Code,
 ) -> (Vec<Node>, Vec<Range<usize>>) {
-    let Some((language, _)) = code
+    fence_nodes(source, span, code).unwrap_or_default()
+}
+
+fn fence_nodes(
+    source: &str,
+    span: &Range<usize>,
+    code: &Code,
+) -> Option<(Vec<Node>, Vec<Range<usize>>)> {
+    let (language, _) = code
         .lang
         .as_deref()
         .map(language_word)
-        .and_then(langdex::by_fence)
-    else {
-        return (Vec::new(), Vec::new());
-    };
-    let Some(dialect) = Language::of(language).and_then(Dialect::of) else {
-        return (Vec::new(), Vec::new());
-    };
-    if code.value.is_empty() {
-        return (Vec::new(), Vec::new());
-    }
-    let Some(placement) = Placement::new(source, span, &code.value) else {
-        return (Vec::new(), Vec::new());
-    };
-    let Ok((roots, masks)) = comments::roots(dialect, &code.value, &[], &[]) else {
-        return (Vec::new(), Vec::new());
-    };
+        .and_then(langdex::by_fence)?;
+    let dialect = Language::of(language).and_then(Dialect::of)?;
+    let placement = (!code.value.is_empty())
+        .then(|| Placement::new(source, span, &code.value))
+        .flatten()?;
+    let (roots, masks) = comments::roots(dialect, &code.value, &[], &[]).ok()?;
     let mut nodes: Vec<Node> = roots.into_iter().flat_map(|root| root.children).collect();
     for comment in &mut nodes {
         let closes = placement.place(comment.closes);
@@ -175,7 +174,7 @@ pub(crate) fn nodes(
         .into_iter()
         .flat_map(|mask| placement.ranges(mask))
         .collect();
-    (nodes, masks)
+    Some((nodes, masks))
 }
 
 #[cfg(test)]

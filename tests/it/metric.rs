@@ -7,9 +7,12 @@
 use std::error::Error;
 
 use ctl_core::{formatdoc, indoc};
-use hakkiri::engine::{lint, lint_accepting};
-use hakkiri::rule::Rule;
-use hakkiri::{Language, parse};
+use hakkiri::{
+    Language,
+    engine::{lint, lint_accepting},
+    parse,
+    rule::Rule,
+};
 use rstest::rstest;
 
 type TestResult = Result<(), Box<dyn Error>>;
@@ -600,7 +603,7 @@ fn a_metric_alert_points_at_the_first_byte_of_its_node() -> TestResult {
     let mut found: Vec<(String, usize, usize)> =
         lint(&rules, &tree, source, tree.language.langdex().as_slice())?
             .into_iter()
-            .map(|alert| (alert.rule, alert.line, alert.first_column))
+            .map(|alert| (alert.header.name, alert.line, alert.first_column))
             .collect();
     found.sort_by_key(|(_, line, _)| *line);
     assert_eq!(

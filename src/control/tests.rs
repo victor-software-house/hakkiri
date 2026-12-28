@@ -6,8 +6,10 @@ use std::ops::Range;
 use ctl_core::indoc;
 
 use super::{Controls, Setting, cut, outside, setting};
-use crate::rule::Level;
-use crate::tree::{Comment, Node, Scope};
+use crate::{
+    rule::Level,
+    tree::{Comment, Node, Scope},
+};
 
 fn key_off(name: &str) -> Setting {
     Setting::Key {

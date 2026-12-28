@@ -8,8 +8,10 @@
 
 use std::ops::Range;
 
-use crate::html::{self, Block, Inline, Place};
-use crate::tree::{Join, Node, Reading, Scope};
+use crate::{
+    html::{self, Block, Inline, Place},
+    tree::{Join, Node, Reading, Scope},
+};
 
 /// Whether a block or node is the first child inside its enclosing item or
 /// container.

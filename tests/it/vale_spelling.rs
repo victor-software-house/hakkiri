@@ -28,14 +28,18 @@
 //! The test fails on any difference that file does not list.
 //! It also fails on a row that lists a difference that has gone.
 
-use std::collections::BTreeSet;
-use std::error::Error;
-use std::fs;
-use std::os::unix::fs::symlink;
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeSet,
+    error::Error,
+    fs,
+    os::unix::fs::symlink,
+    path::{Path, PathBuf},
+};
 
-use ctl_core::fixture::{Root, Suite};
-use ctl_core::{formatdoc, indoc};
+use ctl_core::{
+    fixture::{Root, Suite},
+    formatdoc, indoc,
+};
 use rstest::rstest;
 use serde_json::Value;
 

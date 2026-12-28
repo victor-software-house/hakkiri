@@ -1,10 +1,11 @@
 //! Readability: the syllables and scores of the `prose` test data.
 
-use std::error::Error;
-use std::fs;
+use std::{error::Error, fs};
 
-use hakkiri::readability::{Counts, syllables};
-use hakkiri::splitter::Model;
+use hakkiri::{
+    readability::{Counts, syllables},
+    splitter::Model,
+};
 
 use crate::common::fixture;
 

@@ -8,15 +8,10 @@
 //! So the three rules together give the alerts the rule with three forms must
 //! give.
 
-use std::error::Error;
-use std::fs;
-use std::path::PathBuf;
+use std::{error::Error, fs, path::PathBuf};
 
 use ctl_core::{formatdoc, indoc};
-use hakkiri::alert::Alert;
-use hakkiri::engine::lint;
-use hakkiri::rule::Rule;
-use hakkiri::{Language, parse};
+use hakkiri::{Language, alert::Alert, engine::lint, parse, rule::Rule};
 
 use crate::common::{fixture, indent};
 
@@ -133,7 +128,7 @@ fn an_alert_carries_the_one_rule_name() -> TestResult {
     let merged = fs::read_to_string(fixture().join("ThingsSpeak.yml"))?;
     let found = alerts(&merged, "The doc says so, and it knows why.\n")?;
     assert_eq!(found.len(), 2);
-    assert!(found.iter().all(|alert| alert.rule == "Team.Words"));
+    assert!(found.iter().all(|alert| alert.header.name == "Team.Words"));
     Ok(())
 }
 

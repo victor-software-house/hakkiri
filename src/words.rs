@@ -1,7 +1,6 @@
 //! Words: the pieces of a text that a count of words counts.
 
-use std::ops::Range;
-use std::sync::LazyLock;
+use std::{ops::Range, sync::LazyLock};
 
 use regex::Regex;
 

@@ -9,8 +9,10 @@
 //! 3. sentence starters, words that often follow a sentence break;
 //! 4. orthography, how a word was capitalized inside and between sentences.
 
-use super::model::Model;
-use super::token::{Mark, NUMBER, Token};
+use super::{
+    model::Model,
+    token::{Mark, NUMBER, Token},
+};
 
 /// Whether a bare number immediately precedes the current token.
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -54,45 +56,38 @@ fn after_period(
     let next_kind = next.kind_without_sentence_period(next_first);
     // A collocation: the period belongs to an abbreviation here.
     if model.is_collocation(&kind, &next_kind) {
-        return false;
-    }
-    let initial = current.is_initial();
-    let starts = starts_sentence(model, next, &next_kind);
-    // The abbreviation of a unit after a number, as in `5 ms.`, ends the
-    // sentence before a capitalized word, which no name follows.
-    if first.abbreviation
-        && preceding == Preceding::Number
-        && current.is_unit()
-        && next.first_upper()
-    {
-        return true;
-    }
-    // An abbreviation or an ellipsis ends the sentence only when the next
-    // word is known to start one.
-    if (first.abbreviation || first.ellipsis) && !initial {
-        if starts == Some(true) {
-            return true;
-        }
-        if next.first_upper() && model.is_starter(&next_kind) {
-            return true;
-        }
-    }
-    // An initial or a number ends the sentence unless the next word is known
-    // not to start one.
-    if initial || kind == NUMBER {
-        // A chain of initials, such as `J. R. R. Tolkien`, goes on.
-        if initial && next.is_initial() {
-            return false;
-        }
-        match starts {
-            Some(false) => return false,
-            None if initial && next.first_upper() && !model.orthography(&next_kind).has_lower() => {
-                return false;
-            }
-            Some(true) | None => {}
+        false
+    } else {
+        let initial = current.is_initial();
+        let starts = starts_sentence(model, next, &next_kind);
+        // The abbreviation of a unit after a number, as in `5 ms.`, ends the
+        // sentence before a capitalized word, which no name follows.
+        let unit_break = first.abbreviation
+            && preceding == Preceding::Number
+            && current.is_unit()
+            && next.first_upper();
+        // An abbreviation or an ellipsis ends the sentence only when the next
+        // word is known to start one.
+        let abbrev_break = (first.abbreviation || first.ellipsis)
+            && !initial
+            && (starts == Some(true) || (next.first_upper() && model.is_starter(&next_kind)));
+        // An initial or a number ends the sentence unless the next word is
+        // known not to start one (or continues a chain such as `J. R. R.`).
+        let continued_initial_or_number = (initial || kind == NUMBER)
+            && ((initial && next.is_initial())
+                || match starts {
+                    Some(false) => true,
+                    None => {
+                        initial && next.first_upper() && !model.orthography(&next_kind).has_lower()
+                    }
+                    Some(true) => false,
+                });
+        match (unit_break || abbrev_break, continued_initial_or_number) {
+            (true, _) => true,
+            (false, true) => false,
+            (false, false) => first.sentence_break,
         }
     }
-    first.sentence_break
 }
 
 /// Whether the capitalization of `next` shows that it starts a sentence, shows
@@ -100,21 +95,19 @@ fn after_period(
 fn starts_sentence(model: &Model, next: &Token<'_>, next_kind: &str) -> Option<bool> {
     // Punctuation on its own never starts a sentence. Quotes and brackets on
     // their own are no evidence.
-    if next.word == "."
-        || (next.word.is_empty() && (next.mark != Mark::None || next.internal_after))
-    {
-        return Some(false);
+    let punctuation = next.word == "."
+        || (next.word.is_empty() && (next.mark != Mark::None || next.internal_after));
+    if punctuation {
+        Some(false)
+    } else {
+        let seen = model.orthography(next_kind);
+        match (
+            next.first_upper() && seen.has_lower() && !seen.middle_upper(),
+            next.first_lower() && (seen.has_upper() || !seen.begins_lower()),
+        ) {
+            (true, _) => Some(true),
+            (false, true) => Some(false),
+            (false, false) => None,
+        }
     }
-    let seen = model.orthography(next_kind);
-    // Capitalized, seen in lower case, and never capitalized inside a
-    // sentence: a sentence starter.
-    if next.first_upper() && seen.has_lower() && !seen.middle_upper() {
-        return Some(true);
-    }
-    // In lower case, and either seen capitalized or never seen in lower case
-    // after a break: not a sentence starter.
-    if next.first_lower() && (seen.has_upper() || !seen.begins_lower()) {
-        return Some(false);
-    }
-    None
 }

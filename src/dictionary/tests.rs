@@ -13,10 +13,12 @@
     reason = "A test reads its dictionary with `?` and fails through an assertion."
 )]
 
-use std::collections::HashSet;
-use std::error::Error;
-use std::fs;
-use std::time::{Duration, Instant};
+use std::{
+    collections::HashSet,
+    error::Error,
+    fs,
+    time::{Duration, Instant},
+};
 
 use ctl_core::indoc;
 use rstest::rstest;

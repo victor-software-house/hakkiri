@@ -10,8 +10,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::iter::Peekable;
-use std::str::Chars;
+use std::{iter::Peekable, str::Chars};
 
 /// The most spellings a term may list; past it a term is not one word
 /// spelled several ways.

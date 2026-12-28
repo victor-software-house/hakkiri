@@ -6,14 +6,17 @@
 //! The cache keeps the package as its zip laid it out, so a Vale package keeps
 //! its `.vale.ini`, its `meta.json` and its vocabularies where Vale puts them.
 
-use std::collections::BTreeSet;
-use std::fmt::Write as _;
-use std::fs::{self, File};
-use std::hash::{BuildHasher as _, Hasher as _, RandomState};
-use std::io::{self, Cursor, Error as IoError, ErrorKind, Read};
-use std::path::{Path, PathBuf};
-use std::time::Duration;
-use std::{env, process};
+use std::{
+    collections::BTreeSet,
+    env,
+    fmt::Write as _,
+    fs::{self, File},
+    hash::{BuildHasher as _, Hasher as _, RandomState},
+    io::{self, Cursor, Error as IoError, ErrorKind, Read},
+    path::{Path, PathBuf},
+    process,
+    time::Duration,
+};
 
 use sha2::{Digest, Sha256};
 use ureq::{Agent, Error as UreqError};
@@ -210,22 +213,21 @@ fn check_names(archive: &mut Archive, url: &str) -> Result<(), String> {
             .by_index(index)
             .map_err(|error| format!("`{url}` is not a zip: {error}"))?;
         let name = String::from_utf8_lossy(entry.name_raw()).into_owned();
-        let Some(path) = entry.enclosed_name() else {
-            return Err(format!(
-                "`{url}` has an entry outside the package: `{name}`"
-            ));
-        };
-        if entry.is_symlink() {
-            return Err(format!("`{url}` contains a link: `{name}`"));
-        }
+        let path = entry
+            .enclosed_name()
+            .ok_or_else(|| format!("`{url}` has an entry outside the package: `{name}`"))?;
         let mut parts = path.components();
         let top = parts.next().map(|part| part.as_os_str().to_owned());
-        if parts.next().is_none() && !entry.is_dir() {
-            return Err(format!(
-                "`{url}` contains a file at its root, `{name}`: a package has one top folder"
-            ));
+        let root_file = parts.next().is_none() && !entry.is_dir();
+        match (entry.is_symlink(), root_file) {
+            (true, _) => return Err(format!("`{url}` contains a link: `{name}`")),
+            (false, true) => {
+                return Err(format!(
+                    "`{url}` contains a file at its root, `{name}`: a package has one top folder"
+                ));
+            }
+            (false, false) => tops.extend(top),
         }
-        tops.extend(top);
     }
     match tops.len() {
         1 => Ok(()),

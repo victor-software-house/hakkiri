@@ -4,27 +4,32 @@
 //! The assembly follows Vale 3.26.0: a word template or a plain one, the
 //! `raw` text before or after it, and one flag for case.
 
-use std::cmp::Reverse;
-use std::path::{Path, PathBuf};
-
-use super::field::Flag;
-use super::schema::{
-    CapitalizationFields, ConditionalFields, ConsistencyFields, ExistenceFields, MetricFields,
-    OccurrenceFields, ReadabilityFields, RepetitionFields, SequenceFields, SpellingFields,
-    SubstitutionFields, TokenFields,
+use std::{
+    cmp::Reverse,
+    path::{Path, PathBuf},
 };
+
 use super::{
     Action, Capitalization, Case, Check, Conditional, Consistency, Exceptions, Existence, Form,
-    LoadError, LoadProblem, Metric, Occurrence, Readability, Recipe, Repetition, Rule, Score,
-    Sequence, Spelling, Substitution, Swap, TestCase, Token, affix, level_of, package,
+    Header, LoadError, LoadProblem, Metric, Occurrence, Readability, Recipe, Repetition, Rule,
+    Score, Sequence, Spelling, Substitution, Swap, TestCase, Token, affix,
+    field::Flag,
+    level_of, package,
+    schema::{
+        CapitalizationFields, ConditionalFields, ConsistencyFields, ExistenceFields, MetricFields,
+        OccurrenceFields, ReadabilityFields, RepetitionFields, SequenceFields, SpellingFields,
+        SubstitutionFields, TokenFields,
+    },
 };
-use crate::formula::Formula;
-use crate::metric::{self, TokenCount};
-use crate::pattern::{Pattern, PatternError};
-use crate::scope::Selector;
-use crate::sequence::{sentence_scope, upos};
-use crate::strcase::{Sentence, Style, Title, WORD};
-use crate::term::lowercase_literals;
+use crate::{
+    formula::Formula,
+    metric::{self, TokenCount},
+    pattern::{Pattern, PatternError},
+    scope::Selector,
+    sequence::{sentence_scope, upos},
+    strcase::{Sentence, Style, Title, WORD},
+    term::lowercase_literals,
+};
 
 /// Where a rule came from, for the errors that name it.
 #[derive(Clone, Copy, Debug)]
@@ -46,14 +51,7 @@ pub(super) struct Source<'a> {
 impl Source<'_> {
     pub(super) fn problem(&self, field: &str, message: String) -> LoadError {
         LoadError {
-            problems: vec![LoadProblem {
-                file: self.file.to_owned(),
-                line: None,
-                column: None,
-                field: field.to_owned(),
-                message,
-                unrunnable: false,
-            }],
+            problems: vec![LoadProblem::at(self.file, None, None, field, message)],
         }
     }
 
@@ -418,16 +416,16 @@ fn metric(source: &Source<'_>, fields: &MetricFields) -> Result<Metric, LoadErro
     let formula = source.formula("formula", &read_headings(fields.formula.as_str()), |name| {
         metric::is_variable(name, counted)
     })?;
-    if formula.is_truth() {
-        return Err(source.problem(
+    (!formula.is_truth()).then_some(()).ok_or_else(|| {
+        source.problem(
             "formula",
             format!(
                 "rule `{}`: the formula gives {}, and a metric needs a number",
                 source.name,
                 metric::describe(&formula)
             ),
-        ));
-    }
+        )
+    })?;
     let condition = source.formula(
         "condition",
         &format!(
@@ -437,20 +435,21 @@ fn metric(source: &Source<'_>, fields: &MetricFields) -> Result<Metric, LoadErro
         ),
         |name| metric::is_condition_variable(name, counted),
     )?;
-    if condition.is_number() {
-        return Err(source.problem(
-            "condition",
-            format!(
-                "rule `{}`: the condition must compare the result, such as `> 4`",
-                source.name
-            ),
-        ));
-    }
-    Ok(Metric {
-        formula,
-        condition,
-        tokens,
-    })
+    (!condition.is_number())
+        .then_some(Metric {
+            formula,
+            condition,
+            tokens,
+        })
+        .ok_or_else(|| {
+            source.problem(
+                "condition",
+                format!(
+                    "rule `{}`: the condition must compare the result, such as `> 4`",
+                    source.name
+                ),
+            )
+        })
 }
 
 /// Whether `pattern` has a capture group.
@@ -466,13 +465,13 @@ fn has_capture_group(pattern: &str) -> bool {
             b'[' => in_class = true,
             b']' => in_class = false,
             b'(' if !in_class => {
-                if bytes.get(at + 1) != Some(&b'?') {
-                    return true;
-                }
                 let rest = pattern.get(at + 2..).unwrap_or_default();
-                if rest.starts_with("P<")
-                    || (rest.starts_with('<') && !rest.starts_with("<=") && !rest.starts_with("<!"))
-                {
+                let capturing = bytes.get(at + 1) != Some(&b'?')
+                    || rest.starts_with("P<")
+                    || (rest.starts_with('<')
+                        && !rest.starts_with("<=")
+                        && !rest.starts_with("<!"));
+                if capturing {
                     return true;
                 }
             }
@@ -724,17 +723,19 @@ macro_rules! rule_of {
             $source.problem("scope", format!("rule `{}`: {refused}", $source.name))
         })?;
         Rule {
-            name: $source.name.to_owned(),
-            level: level_of(fields.level.as_str()),
+            header: Header {
+                name: $source.name.to_owned(),
+                level: level_of(fields.level.as_str()),
+                link: fields.link.as_str().to_owned(),
+                action: fields.action.as_ref().map(|action| Action {
+                    name: action.name.as_str().to_owned(),
+                    params: action.params.as_slice().to_vec(),
+                }),
+            },
             message: fields.message.as_str().to_owned(),
             description: fields.description.as_str().to_owned(),
-            link: fields.link.as_str().to_owned(),
             limit: fields.limit.get(),
             scope,
-            action: fields.action.as_ref().map(|action| Action {
-                name: action.name.as_str().to_owned(),
-                params: action.params.as_slice().to_vec(),
-            }),
             tests: fields.tests.iter().map(TestCase::from).collect(),
             check: $check,
             recipe: Recipe::Fixed,
@@ -1055,35 +1056,38 @@ pub(super) fn sequence_rule(
 /// `threshold` of 0 reads as unset, as it does in a `capitalization` rule.
 fn spelling(source: &Source<'_>, fields: &SpellingFields) -> Result<Spelling, LoadError> {
     let name = source.name;
-    if !fields.exceptions.as_slice().is_empty() {
-        return Err(source.problem(
+    match (
+        !fields.exceptions.as_slice().is_empty(),
+        fields.threshold.get() != 0.0,
+    ) {
+        (true, _) => Err(source.problem(
             "exceptions",
             format!(
                 "rule `{name}`: `exceptions` has no effect on a spelling rule; to accept a word, list it in a dictionary, or match it with `filters`"
             ),
-        ));
-    }
-    if fields.threshold.get() != 0.0 {
-        return Err(source.problem(
+        )),
+        (false, true) => Err(source.problem(
             "threshold",
             format!("rule `{name}`: `threshold` has no effect on a spelling rule; remove it"),
-        ));
+        )),
+        (false, false) => {
+            let filters = fields
+                .filters
+                .as_slice()
+                .iter()
+                .map(|filter| source.compile("filters", filter, &[]))
+                .collect::<Result<Vec<_>, _>>()?;
+            let (accepted, masks) = accepted_words(source)?;
+            Ok(Spelling {
+                speller: package::speller(source, fields)?,
+                filters,
+                accepted,
+                masks,
+                standard: !fields.custom.is_on(),
+                split: fields.split.is_on(),
+            })
+        }
     }
-    let filters = fields
-        .filters
-        .as_slice()
-        .iter()
-        .map(|filter| source.compile("filters", filter, &[]))
-        .collect::<Result<Vec<_>, _>>()?;
-    let (accepted, masks) = accepted_words(source)?;
-    Ok(Spelling {
-        speller: package::speller(source, fields)?,
-        filters,
-        accepted,
-        masks,
-        standard: !fields.custom.is_on(),
-        split: fields.split.is_on(),
-    })
 }
 
 /// The accepted terms as a `spelling` rule reads them, whatever the rule sets.
@@ -1115,12 +1119,15 @@ fn accepted_words(source: &Source<'_>) -> Result<(Option<Pattern>, Option<Patter
         .filter(|term| term.contains([' ', '\t']) || term.contains(r"\s"))
         .map(|term| format!("(?:{})", term_pattern(term)))
         .collect();
-    let masks = if phrases.is_empty() {
-        None
-    } else {
-        let pattern = format!(r"(?i)\b(?:{})\b", phrases.join("|"));
-        Some(source.compile("exceptions", &pattern, &parts)?)
-    };
+    let masks = (!phrases.is_empty())
+        .then(|| {
+            source.compile(
+                "exceptions",
+                &format!(r"(?i)\b(?:{})\b", phrases.join("|")),
+                &parts,
+            )
+        })
+        .transpose()?;
     Ok((Some(accepted), masks))
 }
 
@@ -1138,25 +1145,20 @@ pub(super) fn spelling_rule(
 /// The rule of `name` that Vale builds from a vocabulary, with the level
 /// `error`, the scope `text` and no fix.
 fn vocabulary_rule(name: &str, message: &str, check: Check) -> Result<Rule, LoadError> {
-    let scope = Selector::parse(&["text".to_owned()]).map_err(|refused| LoadError {
-        problems: vec![LoadProblem {
-            file: name.to_owned(),
-            line: None,
-            column: None,
-            field: "scope".to_owned(),
-            message: refused.to_string(),
-            unrunnable: false,
-        }],
+    let scope = Selector::parse(&["text".to_owned()]).map_err(|e| LoadError {
+        problems: vec![LoadProblem::at(name, None, None, "scope", e.to_string())],
     })?;
     Ok(Rule {
-        name: name.to_owned(),
-        level: level_of("error"),
+        header: Header {
+            name: name.to_owned(),
+            level: level_of("error"),
+            link: String::new(),
+            action: None,
+        },
         message: message.to_owned(),
         description: String::new(),
-        link: String::new(),
         limit: 0,
         scope,
-        action: None,
         tests: Vec::new(),
         check,
         recipe: Recipe::Fixed,

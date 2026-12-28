@@ -5,15 +5,16 @@
     reason = "A test returns Result for `?` and fails through an assertion."
 )]
 
-use std::error::Error;
-use std::io::{Cursor, Write};
-use std::sync::{Arc, Barrier};
-use std::{fs, thread};
+use std::{
+    error::Error,
+    fs,
+    io::{Cursor, Write},
+    sync::{Arc, Barrier},
+    thread,
+};
 
-use ctl_core::fixture::Suite;
-use ctl_core::indoc;
-use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, ZipWriter};
+use ctl_core::{fixture::Suite, indoc};
+use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::install;
 

@@ -1,19 +1,26 @@
 //! `hakkiri test`: find the files that hold cases, run each case, and say which
 //! rules no case made flag anything.
 
-use std::collections::{HashMap, HashSet};
-use std::path::{Component, Path, PathBuf};
-use std::{fs, path};
+use std::{
+    collections::{HashMap, HashSet},
+    fs,
+    path::{self, Component, Path, PathBuf},
+};
 
-use hakkiri::alert::Alert;
-use hakkiri::rule::{LoadError, Rule, TestCase, alert_lines, cases_from_text, rule_name};
-use hakkiri::{Language, engine, parse, parse_ignoring};
+use hakkiri::{
+    Language,
+    alert::Alert,
+    engine, parse, parse_ignoring,
+    rule::{LoadError, Rule, TestCase, alert_lines, cases_from_text, rule_name},
+};
 
-use crate::cli::{OnUnknown, TestArgs};
-use crate::config::{self, Project};
-use crate::files::{FIRST_LINE, file_language, is_skipped, languages_of};
-use crate::report::{CaseResult, Coverage, Failure, Tests, Uncovered};
-use crate::run::lint_planned;
+use crate::{
+    cli::{OnUnknown, TestArgs},
+    config::{self, Project},
+    files::{FIRST_LINE, file_language, is_skipped, languages_of},
+    report::{CaseResult, Coverage, Failure, Tests, Uncovered},
+    run::lint_planned,
+};
 
 /// The suffix of a file that contains only cases.
 const TEST_FILE: &str = ".test.yml";
@@ -22,8 +29,7 @@ const TEST_FILE: &str = ".test.yml";
 pub(crate) fn test(args: &TestArgs) -> Tests {
     let (files, mut failures) = find(&args.paths, &|_| false, &|_| true);
     let mut runner = Runner {
-        config: args.config.clone(),
-        cache_dir: args.cache_dir.clone(),
+        args,
         project: None,
         rules: HashMap::new(),
         results: Vec::new(),
@@ -208,10 +214,8 @@ enum Setup<'a> {
 }
 
 /// What a run has done so far.
-struct Runner {
-    config: Option<PathBuf>,
-    /// The folder that keeps fetched packages, or the per-user default.
-    cache_dir: Option<PathBuf>,
+struct Runner<'a> {
+    args: &'a TestArgs,
     /// The project config, read when the first case needs it.
     project: Option<Result<Project, String>>,
     /// The rule files cases named, read once.
@@ -239,7 +243,7 @@ fn not_run(error: &LoadError) -> String {
     }
 }
 
-impl Runner {
+impl Runner<'_> {
     /// Reads the cases of `file` and runs each one.
     ///
     /// # Errors
@@ -250,27 +254,23 @@ impl Runner {
         let unread = |message: String| Failure::file(&shown, message);
         let folded =
             absolute(file).ok_or_else(|| unread("the path has no absolute form".to_owned()))?;
-        if shown.ends_with(TEST_FILE) {
-            let text = fs::read_to_string(&folded).map_err(|error| unread(error.to_string()))?;
-            let cases = cases_from_text(&shown, &text).map_err(|error| unread(one_line(&error)))?;
-            self.run_all(file, &cases, None);
-            return Ok(());
-        }
         let text = fs::read_to_string(&folded).map_err(|error| unread(error.to_string()))?;
-        if !has_key(&text, "extends:") || !has_key(&text, "tests:") {
-            return Ok(());
+        if shown.ends_with(TEST_FILE) {
+            let cases = cases_from_text(&shown, &text).map_err(|error| unread(one_line(&error)))?;
+            self.run_all(file, cases, None);
+        } else if has_key(&text, "extends:") && has_key(&text, "tests:") {
+            let (name, package) = self.style_of(file).map_err(unread)?;
+            let search = self.search(&package);
+            let rule = Rule::from_text_searching(&name, &shown, &text, &package, &search, &[])
+                .map_err(|error| unread(not_run(&error)))?;
+            let cases = rule.tests.clone();
+            self.run_all(file, cases, Some(&rule));
         }
-        let (name, package) = self.style_of(file).map_err(unread)?;
-        let search = self.search(&package);
-        let rule = Rule::from_text_searching(&name, &shown, &text, &package, &search, &[])
-            .map_err(|error| unread(not_run(&error)))?;
-        let cases = rule.tests.clone();
-        self.run_all(file, &cases, Some(&rule));
         Ok(())
     }
 
     /// Runs `cases`, read from `file`, each against `own` when it is given.
-    fn run_all(&mut self, file: &Path, cases: &[TestCase], own: Option<&Rule>) {
+    fn run_all(&mut self, file: &Path, cases: Vec<TestCase>, own: Option<&Rule>) {
         if cases.is_empty() {
             return;
         }
@@ -283,7 +283,7 @@ impl Runner {
                 }
                 (None, None) => Setup::Project,
             };
-            let outcome = self.lint(case, setup);
+            let outcome = self.lint(&case, setup);
             let result = self.result(file, case, outcome);
             self.results.push(result);
         }
@@ -293,34 +293,28 @@ impl Runner {
     fn result(
         &mut self,
         file: &Path,
-        case: &TestCase,
+        case: TestCase,
         outcome: Result<Vec<Alert>, String>,
     ) -> CaseResult {
-        let mut result = CaseResult {
-            file: plain(file),
-            name: case.name.clone(),
-            passed: false,
-            reason: None,
-            error: None,
-            got: None,
-            want: None,
-            about: case.about.clone(),
-        };
-        match outcome {
-            Err(error) => result.error = Some(error),
+        let (passed, reason, error, got) = match outcome {
+            Err(error) => (false, None, Some(error), None),
             Ok(alerts) => {
                 self.fired
-                    .extend(alerts.iter().map(|alert| alert.rule.clone()));
+                    .extend(alerts.iter().map(|alert| alert.header.name.clone()));
                 let got = alert_lines(&alerts);
-                result.reason = case.verdict(&got);
-                result.passed = result.reason.is_none();
-                if !result.passed {
-                    result.got = Some(got);
-                    result.want.clone_from(&case.want);
-                }
+                let reason = case.verdict(&got);
+                let passed = reason.is_none();
+                (passed, reason, None, (!passed).then_some(got))
             }
+        };
+        CaseResult {
+            file: plain(file),
+            case,
+            passed,
+            reason,
+            error,
+            got,
         }
-        result
     }
 
     /// The alerts `case` gets under `setup`, or why it could not run.
@@ -353,64 +347,75 @@ impl Runner {
                 let rule = self.rule_at(&path)?;
                 lint_alone(rule, &tree, case, own)
             }
-            Setup::Project => {
-                let project = self.project()?;
-                if project
-                    .ignore
-                    .decide(Path::new(&name))
-                    .is_some_and(|decision| decision.ignored)
-                {
-                    return Ok(Vec::new());
+            Setup::Project => self.lint_in_project(case, &name, own, known),
+        }
+    }
+
+    /// Lints `case` through the project config.
+    fn lint_in_project(
+        &mut self,
+        case: &TestCase,
+        name: &str,
+        own: Option<&'static langdex::Language>,
+        known: Option<Language>,
+    ) -> Result<Vec<Alert>, String> {
+        let project = self.project()?;
+        let ignored = project
+            .ignore
+            .decide(Path::new(name))
+            .is_some_and(|decision| decision.ignored);
+        let Some(plan) = (!ignored).then(|| project.plan(name)).flatten() else {
+            return Ok(Vec::new());
+        };
+        // A case reads as `check` reads a selected file: first a `formats`
+        // entry, then the reader of its language, then the `on_unknown`
+        // setting.
+        let mapped = project.mapped_language(name);
+        let language = match mapped.or(known) {
+            Some(language) => language,
+            None => match project.options.on_unknown.unwrap_or_default() {
+                OnUnknown::Text => Language::Text,
+                OnUnknown::Warn | OnUnknown::Ignore => return Ok(Vec::new()),
+                OnUnknown::Error => {
+                    return Err(format!("no reader reads the format `{}`", case.format));
                 }
-                let Some(plan) = project.plan(&name) else {
-                    return Ok(Vec::new());
-                };
-                // A case reads as `check` reads a selected file: first a
-                // `formats` entry, then the reader of its language, then the
-                // `on_unknown` setting.
-                let mapped = project.mapped_language(&name);
-                let language = match mapped.or(known) {
-                    Some(language) => language,
-                    None => match project.options.on_unknown.unwrap_or_default() {
-                        OnUnknown::Text => Language::Text,
-                        OnUnknown::Warn | OnUnknown::Ignore => return Ok(Vec::new()),
-                        OnUnknown::Error => {
-                            return Err(format!("no reader reads the format `{}`", case.format));
-                        }
-                    },
-                };
-                let tree = parse_ignoring(
-                    language,
-                    &case.input,
-                    &plan.block_ignores,
-                    &plan.token_ignores,
-                )
-                .map_err(|error| error.to_string())
-                .and_then(readable)?;
-                if !plan.unrunnable.is_empty() {
-                    let names: Vec<&str> = plan
-                        .unrunnable
-                        .iter()
-                        .map(|rule| rule.name.as_str())
-                        .collect();
-                    return Err(format!(
-                        "the config runs a rule hakkiri cannot run, so this case did not run: {}",
-                        names.join(", ")
-                    ));
-                }
-                // The languages are the file's own, and its reader's when
-                // `formats` chose the reader, as `check` gives them.
-                let languages = languages_of(own, mapped);
-                let mut alerts = lint_planned(&plan, &tree, &case.input, &languages)?;
-                alerts.retain(|alert| project.level.is_none_or(|lowest| alert.level >= lowest));
-                Ok(alerts)
-            }
+            },
+        };
+        let tree = parse_ignoring(
+            language,
+            &case.input,
+            &plan.block_ignores,
+            &plan.token_ignores,
+        )
+        .map_err(|error| error.to_string())
+        .and_then(readable)?;
+        if plan.unrunnable.is_empty() {
+            // The languages are the file's own, and its reader's when `formats`
+            // chose the reader, as `check` gives them.
+            let languages = languages_of(own, mapped);
+            let mut alerts = lint_planned(&plan, &tree, &case.input, &languages)?;
+            alerts.retain(|alert| {
+                project
+                    .level
+                    .is_none_or(|lowest| alert.header.level >= lowest)
+            });
+            Ok(alerts)
+        } else {
+            let names: Vec<&str> = plan
+                .unrunnable
+                .iter()
+                .map(|rule| rule.name.as_str())
+                .collect();
+            Err(format!(
+                "the config runs a rule hakkiri cannot run, so this case did not run: {}",
+                names.join(", ")
+            ))
         }
     }
 
     /// The project config, read once.
     fn project(&mut self) -> Result<&Project, String> {
-        let (config, cache_dir) = (self.config.as_deref(), self.cache_dir.as_deref());
+        let (config, cache_dir) = (self.args.config.as_deref(), self.args.cache_dir.as_deref());
         self.project
             .get_or_insert_with(|| {
                 config::resolve(config)
@@ -425,7 +430,7 @@ impl Runner {
     /// folder it sits in. None when there is no readable config.
     fn packages(&mut self) -> Vec<PathBuf> {
         self.project()
-            .map_or_default(|project| project.packages.clone())
+            .map_or_default(|project| project.packages().to_vec())
     }
 
     /// The name and the package of the rule at `file`, as the style loader

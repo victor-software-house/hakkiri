@@ -11,10 +11,12 @@
 //! The rows come from Vale at `66bbb85`, run from the fixture folder as
 //! `vale --config=vale/all.ini --output=JSON text`.
 
-use std::collections::BTreeSet;
-use std::error::Error;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeSet,
+    error::Error,
+    fs,
+    path::{Path, PathBuf},
+};
 
 use ctl_core::fixture::{Root, Suite};
 use serde_json::Value;

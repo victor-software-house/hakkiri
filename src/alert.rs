@@ -2,23 +2,21 @@
 
 use std::ops::Range;
 
-use crate::rule::{Action, Level, Rule};
-use crate::text::Text;
+use crate::{
+    rule::{Header, Level, Rule},
+    text::Text,
+};
 
 /// What a rule reports about one match.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Alert {
-    /// The name of the rule, such as `Team.Filler`.
-    pub rule: String,
-    /// The level of the alert.
-    pub level: Level,
+    /// The rule's name, alert level, link and suggested action.
+    pub header: Header,
     /// The rule's message with its `%s` and `%[n]s` filled.
     pub message: String,
     /// The rule's description with its `%s` filled, empty when the rule has
     /// none.
     pub description: String,
-    /// The rule's `link`, empty when the rule has none.
-    pub link: String,
     /// The 1-based line of the match.
     pub line: usize,
     /// The 1-based column, in characters, where the match starts.
@@ -31,8 +29,6 @@ pub struct Alert {
     pub last_column: usize,
     /// The text that matched.
     pub matched: String,
-    /// The rule's `action`. Nothing applies it.
-    pub action: Option<Action>,
     /// Whether the alert reports a fault of the rule itself, such as a pattern
     /// that gave up, and not a match. No level of a config or a comment
     /// changes it, so a broken rule stays an error.
@@ -81,16 +77,14 @@ pub fn fill(template: &str, values: &[&str]) -> String {
 /// A plain `s` has no number. `[n]s` has `n` in digits, and a number too large
 /// for `usize` reads as the largest, so it names no value.
 fn verb(text: &str) -> Option<(Option<usize>, &str)> {
-    if let Some(after) = text.strip_prefix('s') {
-        return Some((None, after));
-    }
-    let inside = text.strip_prefix('[')?;
-    let (number, tail) = inside.split_once(']')?;
-    if number.is_empty() || !number.bytes().all(|byte| byte.is_ascii_digit()) {
-        return None;
-    }
-    let after = tail.strip_prefix('s')?;
-    Some((Some(number.parse().unwrap_or(usize::MAX)), after))
+    text.strip_prefix('s')
+        .map(|after| (None, after))
+        .or_else(|| {
+            let (number, tail) = text.strip_prefix('[')?.split_once(']')?;
+            let after = tail.strip_prefix('s')?;
+            (!number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()))
+                .then(|| (Some(number.parse().unwrap_or(usize::MAX)), after))
+        })
 }
 
 /// Where the bytes of one file lie as lines and columns.
@@ -218,17 +212,14 @@ impl<'a> Locator<'a> {
             }
         });
         Alert {
-            rule: rule.name.clone(),
-            level: rule.level,
+            header: rule.header.clone(),
             message,
             description,
-            link: rule.link.clone(),
             line,
             first_column,
             last_line,
             last_column,
             matched: matched.to_owned(),
-            action: rule.action.clone(),
             fault: false,
         }
     }
@@ -244,17 +235,19 @@ impl<'a> Locator<'a> {
     pub fn failure_at(&mut self, rule: &Rule, offset: usize, message: String) -> Alert {
         let (line, first_column) = self.place(offset);
         Alert {
-            rule: rule.name.clone(),
-            level: Level::Error,
+            header: Header {
+                name: rule.header.name.clone(),
+                level: Level::Error,
+                link: String::new(),
+                action: None,
+            },
             message,
             description: String::new(),
-            link: String::new(),
             line,
             first_column,
             last_line: line,
             last_column: first_column,
             matched: String::new(),
-            action: None,
             fault: true,
         }
     }

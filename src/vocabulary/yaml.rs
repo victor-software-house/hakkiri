@@ -10,14 +10,20 @@
 //! The shape of an entry is checked here on the document's nodes.
 //! So one run reports every faulty entry, where Vale stops at the first.
 
-use std::path::{Component, Path, PathBuf};
-use std::{fmt, fs};
+use std::{
+    fmt, fs,
+    path::{Component, Path, PathBuf},
+};
 
 use ctl_core::input::{FieldPath, Input};
-use hakkiri::dictionary::Dictionary;
-use hakkiri::rule::{Exceptions, LoadError, LoadProblem};
-use serde::Deserialize;
-use serde::de::{self, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
+use hakkiri::{
+    dictionary::Dictionary,
+    rule::{Exceptions, LoadError, LoadProblem},
+};
+use serde::{
+    Deserialize,
+    de::{self, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor},
+};
 
 use super::DICTIONARIES;
 
@@ -133,16 +139,8 @@ pub(super) fn read(
     dictionaries: &[PathBuf],
 ) -> Result<Lists, Vec<LoadProblem>> {
     let name = shown.display().to_string();
-    let text = fs::read_to_string(path).map_err(|error| {
-        vec![LoadProblem {
-            file: name.clone(),
-            line: None,
-            column: None,
-            field: String::new(),
-            message: error.to_string(),
-            unrunnable: false,
-        }]
-    })?;
+    let text = fs::read_to_string(path)
+        .map_err(|error| vec![LoadProblem::whole(name.clone(), error.to_string())])?;
     let input = Input::new(&name, text);
     let file: File = input
         .parse()
@@ -178,28 +176,26 @@ struct Reading<'a> {
 impl Reading<'_> {
     fn problem(&mut self, at: &FieldPath, message: String) {
         let place = self.input.place(at);
-        self.problems.push(LoadProblem {
-            file: self.input.name().to_owned(),
-            line: place.map(|place| place.line),
-            column: place.map(|place| place.column),
-            field: at.to_string(),
+        self.problems.push(LoadProblem::at(
+            self.input.name(),
+            place.map(|place| place.line),
+            place.map(|place| place.column),
+            at.to_string(),
             message,
-            unrunnable: false,
-        });
+        ));
     }
 
     /// A problem on the key that ends at `at`, where a fault in the key
     /// belongs.
     fn key_problem(&mut self, at: &FieldPath, message: String) {
         let place = self.input.place_key(at);
-        self.problems.push(LoadProblem {
-            file: self.input.name().to_owned(),
-            line: place.map(|place| place.line),
-            column: place.map(|place| place.column),
-            field: at.to_string(),
+        self.problems.push(LoadProblem::at(
+            self.input.name(),
+            place.map(|place| place.line),
+            place.map(|place| place.column),
+            at.to_string(),
             message,
-            unrunnable: false,
-        });
+        ));
     }
 
     /// The text of the scalar written at `at`, as the file spells it.
@@ -322,30 +318,33 @@ impl Reading<'_> {
             return None;
         }
         let letter_case = if entry.ignorecase { LetterCase::Ignore } else { LetterCase::Exact };
-        let mut patterns = if entry.regex && !entry.flags.is_empty() {
-            self.problem(at, format!("`{term}` cannot have both `regex` and `flags`"));
-            return None;
-        } else if entry.regex {
-            if let Err(error) = Exceptions::of(&[term.to_owned()]) {
-                self.problem(at, format!("`{term}` is not a pattern: {error}"));
+        let mut patterns = match (entry.regex, entry.flags.is_empty()) {
+            (true, false) => {
+                self.problem(at, format!("`{term}` cannot have both `regex` and `flags`"));
                 return None;
             }
-            vec![term.to_owned()]
-        } else if entry.flags.is_empty() {
-            vec![literal(term, letter_case)]
-        } else {
-            // A problem with the affix file was reported when it was read.
-            let words = match expander?.expand(term, &entry.flags) {
-                Ok(words) => words,
-                Err(message) => {
-                    self.problem(at, format!("`{term}`: {message}"));
+            (true, true) => {
+                if let Err(error) = Exceptions::of(&[term.to_owned()]) {
+                    self.problem(at, format!("`{term}` is not a pattern: {error}"));
                     return None;
                 }
-            };
-            words
-                .iter()
-                .map(|word| literal(word, letter_case))
-                .collect()
+                vec![term.to_owned()]
+            }
+            (false, true) => vec![literal(term, letter_case)],
+            (false, false) => {
+                // A problem with the affix file was reported when it was read.
+                let words = match expander?.expand(term, &entry.flags) {
+                    Ok(words) => words,
+                    Err(message) => {
+                        self.problem(at, format!("`{term}`: {message}"));
+                        return None;
+                    }
+                };
+                words
+                    .iter()
+                    .map(|word| literal(word, letter_case))
+                    .collect()
+            }
         };
         if entry.ignorecase {
             for pattern in &mut patterns {

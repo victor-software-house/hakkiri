@@ -25,8 +25,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::iter::repeat_n;
-use std::ops::Range;
+use std::{iter::repeat_n, ops::Range};
 
 use front_matter::{Style, Value, find, read};
 
@@ -60,16 +59,14 @@ pub(crate) fn blank(source: &str, span: &Range<usize>) -> String {
 /// front matter as it is.
 /// Vale lints the metadata before it rewrites the body.
 pub(crate) fn leading(source: &str) -> Vec<Node> {
-    let Some(block) = find(source) else {
-        return Vec::new();
-    };
-    let Ok(values) = read(source, &block) else {
-        return Vec::new();
-    };
-    values
-        .iter()
-        .filter_map(|value| value_node(source, value))
-        .collect()
+    find(source)
+        .and_then(|block| read(source, &block).ok())
+        .map_or_default(|values| {
+            values
+                .iter()
+                .filter_map(|value| value_node(source, value))
+                .collect()
+        })
 }
 
 /// Why the front matter that starts `source` is not YAML, TOML or JSON that its
@@ -192,40 +189,35 @@ fn is_go_float(text: &str) -> bool {
 
 /// A date, or a date and a time: `2024-01-01`, `2024-01-01T10:00:00Z`.
 fn is_timestamp(scalar: &str) -> bool {
+    parse_timestamp(scalar).is_some()
+}
+
+fn parse_timestamp(scalar: &str) -> Option<()> {
     let bytes = scalar.as_bytes();
-    let digits = |from: usize, to: usize| {
-        bytes
-            .get(from..to)
-            .is_some_and(|part| !part.is_empty() && part.iter().all(u8::is_ascii_digit))
-    };
-    if !(digits(0, 4) && bytes.get(4) == Some(&b'-')) {
-        return false;
-    }
-    let rest = scalar.get(5..).unwrap_or_default();
-    let Some((month, day_and_more)) = rest.split_once('-') else {
-        return false;
-    };
+    let year_ok = bytes
+        .get(..4)
+        .is_some_and(|part| part.iter().all(u8::is_ascii_digit))
+        && bytes.get(4) == Some(&b'-');
+    let (month, day_and_more) = year_ok
+        .then(|| scalar.get(5..)?.split_once('-'))
+        .flatten()?;
     let day_end = day_and_more
         .find(|c: char| !c.is_ascii_digit())
         .unwrap_or(day_and_more.len());
     let (day, tail) = day_and_more.split_at(day_end);
     let number =
         |part: &str| (1..=2).contains(&part.len()) && part.chars().all(|c| c.is_ascii_digit());
-    if !number(month) || !number(day) {
-        return false;
-    }
+    (number(month) && number(day)).then_some(())?;
     if tail.is_empty() {
-        return true;
+        return Some(());
     }
-    let Some(time) = tail.strip_prefix(['T', 't', ' ']) else {
-        return false;
-    };
+    let time = tail.strip_prefix(['T', 't', ' '])?;
     let clock = time
         .find(|c: char| !(c.is_ascii_digit() || c == ':' || c == '.'))
         .unwrap_or(time.len());
     let (clock, zone) = time.split_at(clock);
     let parts: Vec<&str> = clock.split(':').collect();
-    parts.len() == 3
+    let valid = parts.len() == 3
         && parts
             .iter()
             .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit() || c == '.'))
@@ -237,7 +229,8 @@ fn is_timestamp(scalar: &str) -> bool {
                 .strip_prefix(['+', '-'])
                 .is_some_and(|offset| {
                     !offset.is_empty() && offset.chars().all(|c| c.is_ascii_digit() || c == ':')
-                }))
+                }));
+    valid.then_some(())
 }
 
 /// The lines of `range` without the blanks at their ends, and the blank lines

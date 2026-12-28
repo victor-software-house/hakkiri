@@ -1,11 +1,11 @@
 //! The text a check reads, and where each byte of it lies in the file.
 
-use std::borrow::Cow;
-use std::ops::Range;
-use std::sync::OnceLock;
+use std::{borrow::Cow, ops::Range, sync::OnceLock};
 
-use crate::entity::{self, Context};
-use crate::tree::{Join, Node, Reading};
+use crate::{
+    entity::{self, Context},
+    tree::{Join, Node, Reading},
+};
 
 /// How a span inside a node's text reads.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

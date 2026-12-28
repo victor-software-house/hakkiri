@@ -394,26 +394,28 @@ fn reading_of_ask(words: &[&str], tags: &[&str], index: usize) -> Option<&'stati
     let (noun, verb) = if plural { ("NNS", "VBZ") } else { ("NN", "VBP") };
     let is_noun = matches!(tag, "NN" | "NNS");
     let is_verb = matches!(tag, "VB" | "VBP" | "VBZ");
-    if !is_noun && !is_verb {
-        return None;
-    }
-    if after_determiner(tags, index) {
-        return is_verb.then_some(noun);
-    }
-    if !SUBJECTS.contains(&before) {
-        return None;
-    }
-    let place = place_of(words, tags, index);
-    if followed_by_clause_of_noun(words, tags, index) {
-        Some(noun)
-    } else if stranded_preposition(words, tags, index) {
-        is_noun.then_some(verb)
-    } else if is_verb && matches!(place, Place::Object | Place::VerbObject) {
-        Some(noun)
-    } else if is_noun && matches!(place, Place::None | Place::Subject | Place::AfterNoun) {
-        Some(verb)
-    } else {
-        None
+    match (
+        is_noun || is_verb,
+        after_determiner(tags, index),
+        SUBJECTS.contains(&before),
+    ) {
+        (false, _, _) | (true, false, false) => None,
+        (true, true, _) => is_verb.then_some(noun),
+        (true, false, true) => {
+            let place = place_of(words, tags, index);
+            match (
+                followed_by_clause_of_noun(words, tags, index),
+                stranded_preposition(words, tags, index),
+            ) {
+                (true, _) => Some(noun),
+                (false, true) => is_noun.then_some(verb),
+                (false, false) => match place {
+                    Place::Object | Place::VerbObject => is_verb.then_some(noun),
+                    Place::None | Place::Subject | Place::AfterNoun => is_noun.then_some(verb),
+                    Place::Complement => None,
+                },
+            }
+        }
     }
 }
 
@@ -525,14 +527,12 @@ fn place_of(words: &[&str], tags: &[&str], index: usize) -> Place {
             && !words
                 .get(before)
                 .is_some_and(|word| word.eq_ignore_ascii_case("that"));
-        if determiner {
-            return place_of_start(words, tags, before);
-        }
         let quote = tag == "''" && words.get(before) == Some(&"'");
-        if !MODIFIERS.contains(&tag) && !quote {
-            return Place::None;
+        match (determiner, MODIFIERS.contains(&tag) || quote) {
+            (true, _) => return place_of_start(words, tags, before),
+            (false, false) => return Place::None,
+            (false, true) => at = before,
         }
-        at = before;
     }
     Place::None
 }
@@ -550,21 +550,22 @@ fn place_of_start(words: &[&str], tags: &[&str], start: usize) -> Place {
         && tags.get(before - 1) == Some(&"CC")
         && tags.get(before - 2) == Some(&"IN");
     let imperative = before == 0 && tag == "VB";
-    if preposition || coordinated || tag == "TO" || tag == "VBG" || imperative {
-        Place::Object
-    } else if VERBS.contains(&tag) {
-        if COMPLEMENT_STEMS
-            .iter()
-            .any(|stem| word.to_ascii_lowercase().starts_with(stem))
+    match (
+        preposition || coordinated || tag == "TO" || tag == "VBG" || imperative,
+        VERBS.contains(&tag),
+        SUBJECTS.contains(&tag),
+    ) {
+        (true, _, _) => Place::Object,
+        (false, true, _)
+            if COMPLEMENT_STEMS
+                .iter()
+                .any(|stem| word.to_ascii_lowercase().starts_with(stem)) =>
         {
             Place::Complement
-        } else {
-            Place::VerbObject
         }
-    } else if SUBJECTS.contains(&tag) {
-        Place::AfterNoun
-    } else {
-        Place::Subject
+        (false, true, _) => Place::VerbObject,
+        (false, false, true) => Place::AfterNoun,
+        (false, false, false) => Place::Subject,
     }
 }
 
@@ -595,22 +596,20 @@ fn word_is_auxiliary(word: &str) -> bool {
 /// The tag a rule gives `word`, which follows a word tagged `before` and which
 /// the model tagged `model`.
 fn corrected(word: &str, before: &str, model: &str) -> Option<&'static str> {
-    if word == ";" {
+    match word {
         // The model reads every semicolon as a comma, and the corpus tags it
         // `:`.
-        Some(":")
-    } else if MODALS.contains(&word) {
-        Some("MD")
-    } else if is_all_capitals(word) {
+        ";" => Some(":"),
+        _ if MODALS.contains(&word) => Some("MD"),
         // An acronym or a name in capitals, such as `CSS` or `SSH`, where the
         // model reads a noun, an adjective or a verb. A function word in a
         // heading, and a unit, keep the model's tag.
-        (!FUNCTION_WORDS.contains(&model) && !UNITS.contains(&word)).then_some("NNP")
-    } else if is_possessive(word) && NOUNS.contains(&before) {
+        _ if is_all_capitals(word) => {
+            (!FUNCTION_WORDS.contains(&model) && !UNITS.contains(&word)).then_some("NNP")
+        }
         // The model reads the `'s` after a noun as `VBZ`, `NNS` or `NN`.
-        Some("POS")
-    } else {
-        None
+        _ if is_possessive(word) && NOUNS.contains(&before) => Some("POS"),
+        _ => None,
     }
 }
 

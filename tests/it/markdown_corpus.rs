@@ -29,13 +29,17 @@
 //! `panics/vale-panic.md.fixture` is an input that makes Vale 66bbb85 panic,
 //! so it has no row.
 
-use std::collections::BTreeSet;
-use std::error::Error;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeSet,
+    error::Error,
+    fs,
+    path::{Path, PathBuf},
+};
 
-use ctl_core::fixture::{Root, Suite};
-use ctl_core::indoc;
+use ctl_core::{
+    fixture::{Root, Suite},
+    indoc,
+};
 use serde_json::Value;
 
 use crate::common::{fixture, run};

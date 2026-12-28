@@ -6,8 +6,10 @@
 
 use std::error::Error;
 
-use ctl_core::fixture::{Root, Suite};
-use ctl_core::{formatdoc, indoc};
+use ctl_core::{
+    fixture::{Root, Suite},
+    formatdoc, indoc,
+};
 use rstest::rstest;
 
 use crate::common::{indent, run};

@@ -1,10 +1,7 @@
 //! Patterns: the `regex` crate, and `fancy-regex` for a pattern that needs
 //! lookaround or a backreference.
 
-use std::borrow::Cow;
-use std::error::Error;
-use std::fmt;
-use std::ops::Range;
+use std::{borrow::Cow, error::Error, fmt, ops::Range};
 
 use fancy_regex::{Error as FancyError, RegexBuilder as FancyRegexBuilder, RuntimeError};
 use regex::{Regex, RegexBuilder};

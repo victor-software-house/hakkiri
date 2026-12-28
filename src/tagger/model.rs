@@ -15,9 +15,7 @@
 //! | tag map | A count, then a word and a class id for each word with one tag. |
 //! | metadata | Version 2 only: a count, then a key and a value for each. |
 
-use std::collections::HashMap;
-use std::error::Error;
-use std::fmt;
+use std::{collections::HashMap, error::Error, fmt};
 
 /// The first bytes of every model file.
 const MAGIC: &[u8] = b"PROSETAG";
@@ -184,17 +182,18 @@ impl Model {
     /// is cut short, or the tables conflict.
     pub(super) fn parse(data: &[u8]) -> Result<Self, FormatError> {
         let mut reader = Reader { bytes: data, at: 0 };
-        if reader.take(MAGIC.len())? != MAGIC {
-            return Err(FormatError::Magic);
-        }
+        (reader.take(MAGIC.len())? == MAGIC)
+            .then_some(())
+            .ok_or(FormatError::Magic)?;
         let version = reader.u32()?;
-        if !(1..=VERSION).contains(&version) {
-            return Err(FormatError::Version(version));
-        }
+        (1..=VERSION)
+            .contains(&version)
+            .then_some(())
+            .ok_or(FormatError::Version(version))?;
         let class_count = reader.size()?;
-        if class_count > MAX_CLASSES {
-            return Err(FormatError::Invalid("the model has too many classes"));
-        }
+        (class_count <= MAX_CLASSES)
+            .then_some(())
+            .ok_or(FormatError::Invalid("the model has too many classes"))?;
         let classes = (0..class_count)
             .map(|_| reader.string())
             .collect::<Result<Vec<_>, _>>()?;
@@ -246,39 +245,41 @@ impl Model {
     /// is in range.
     /// It also checks that the features are sorted, which a lookup relies on.
     fn validate(&self) -> Result<(), FormatError> {
-        if self.class_ids.len() != self.weights.len() {
-            return Err(FormatError::Invalid(
-                "the pairs and the weights differ in number",
-            ));
-        }
-        if self.feature_offsets.len() != self.pair_offsets.len() {
-            return Err(FormatError::Invalid("the offset tables conflict"));
-        }
-        if self.feature_offsets.len() > 1
+        let bad_offsets = self.feature_offsets.len() > 1
             && (self.feature_offsets.last() != Some(&self.blob.len())
-                || self.pair_offsets.last() != Some(&self.weights.len()))
-        {
-            return Err(FormatError::Invalid(
-                "the offsets do not end with their tables",
-            ));
-        }
-        if self
+                || self.pair_offsets.last() != Some(&self.weights.len()));
+        let bad_class = self
             .class_ids
             .iter()
-            .any(|id| usize::from(*id) >= self.classes.len())
-        {
-            return Err(FormatError::Invalid(
+            .any(|id| usize::from(*id) >= self.classes.len());
+        match (
+            self.class_ids.len() != self.weights.len(),
+            self.feature_offsets.len() != self.pair_offsets.len(),
+            bad_offsets,
+            bad_class,
+        ) {
+            (true, _, _, _) => Err(FormatError::Invalid(
+                "the pairs and the weights differ in number",
+            )),
+            (false, true, _, _) => Err(FormatError::Invalid("the offset tables conflict")),
+            (false, false, true, _) => Err(FormatError::Invalid(
+                "the offsets do not end with their tables",
+            )),
+            (false, false, false, true) => Err(FormatError::Invalid(
                 "a pair uses a class that does not exist",
-            ));
+            )),
+            (false, false, false, false) => {
+                let names = (0..self.feature_offsets.len().saturating_sub(1))
+                    .map(|index| self.feature(index))
+                    .collect::<Option<Vec<&[u8]>>>()
+                    .ok_or(FormatError::Invalid("a feature runs outside the blob"))?;
+                if names.windows(2).any(|pair| pair.first() >= pair.get(1)) {
+                    Err(FormatError::Invalid("the features are not sorted"))
+                } else {
+                    Ok(())
+                }
+            }
         }
-        let names = (0..self.feature_offsets.len().saturating_sub(1))
-            .map(|index| self.feature(index))
-            .collect::<Option<Vec<&[u8]>>>()
-            .ok_or(FormatError::Invalid("a feature runs outside the blob"))?;
-        if names.windows(2).any(|pair| pair.first() >= pair.get(1)) {
-            return Err(FormatError::Invalid("the features are not sorted"));
-        }
-        Ok(())
     }
 
     /// The name of the feature with index `index`.

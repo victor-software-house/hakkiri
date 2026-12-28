@@ -11,22 +11,27 @@
 mod overrides;
 mod precedence;
 
-use std::collections::HashMap;
-use std::error::Error;
-use std::fmt::Write as _;
-use std::io::{Cursor, Read, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
-use std::thread::JoinHandle;
-use std::{io, iter, thread};
+use std::{
+    collections::HashMap,
+    error::Error,
+    fmt::Write as _,
+    io::{self, Cursor, Read, Write},
+    iter,
+    net::{SocketAddr, TcpListener, TcpStream},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    thread::{self, JoinHandle},
+};
 
-use ctl_core::fixture::{Root, Suite};
-use ctl_core::{formatdoc, indoc};
+use ctl_core::{
+    fixture::{Root, Suite},
+    formatdoc, indoc,
+};
 use rstest::rstest;
 use sha2::{Digest, Sha256};
-use zip::ZipWriter;
-use zip::write::SimpleFileOptions;
+use zip::{ZipWriter, write::SimpleFileOptions};
 
 use crate::common::{Run, indent, run};
 

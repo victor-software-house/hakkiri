@@ -6,9 +6,11 @@
 //!
 //! [Vale]: https://github.com/vale-cli/vale/blob/66bbb85a1a78a5b5497331e04d4033357caced4d/internal/check/affix.go
 
-use super::LoadError;
-use super::build::Source;
-use super::package::{Forms, forms};
+use super::{
+    LoadError,
+    build::Source,
+    package::{Forms, forms},
+};
 
 /// The characters a regular expression gives a meaning, as Go's
 /// `regexp.QuoteMeta` reads them.

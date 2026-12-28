@@ -11,8 +11,10 @@ use ctl_core::input::Input;
 use garde::{Error, Validate};
 use serde::Deserialize;
 
-use super::field::{Text, Texts, valid};
-use super::{LoadError, at_tab};
+use super::{
+    LoadError, at_tab,
+    field::{Text, Texts, valid},
+};
 use crate::alert::Alert;
 
 /// One case, as a file writes it.
@@ -157,18 +159,22 @@ impl TestCase {
     /// in it, and no `absent` text does.
     #[must_use]
     pub fn verdict(&self, output: &str) -> Option<String> {
-        if let Some(want) = &self.want
-            && output.trim() != want.trim()
-        {
-            return Some("output does not match".to_owned());
-        }
-        if let Some(missing) = self.contains.iter().find(|text| !output.contains(*text)) {
-            return Some(format!("output does not contain {missing:?}"));
-        }
-        self.absent
-            .iter()
-            .find(|text| output.contains(*text))
-            .map(|found| format!("output contains {found:?}"))
+        self.want
+            .as_deref()
+            .filter(|want| output.trim() != want.trim())
+            .map(|_| "output does not match".to_owned())
+            .or_else(|| {
+                self.contains
+                    .iter()
+                    .find(|text| !output.contains(*text))
+                    .map(|missing| format!("output does not contain {missing:?}"))
+            })
+            .or_else(|| {
+                self.absent
+                    .iter()
+                    .find(|text| output.contains(*text))
+                    .map(|found| format!("output contains {found:?}"))
+            })
     }
 }
 
@@ -183,7 +189,7 @@ pub fn alert_lines(alerts: &[Alert]) -> String {
         .map(|alert| {
             format!(
                 "{}:{}:{}:{}",
-                alert.line, alert.first_column, alert.rule, alert.message
+                alert.line, alert.first_column, alert.header.name, alert.message
             )
         })
         .collect();

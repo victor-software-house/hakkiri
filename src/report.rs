@@ -1,10 +1,11 @@
 //! What a run gives back: one value that ctl-core prints as lines or as JSON.
 
-use ctl_core::view::Outcome;
-use ctl_core::{Document, Present};
-use hakkiri::alert::Alert;
-use hakkiri::rule::{Level, LoadError, Unrunnable};
-use serde::Serialize;
+use ctl_core::{Document, Present, view::Outcome};
+use hakkiri::{
+    alert::Alert,
+    rule::{Level, LoadError, TestCase, Unrunnable},
+};
+use serde::{Serialize, Serializer, ser::SerializeStruct};
 
 /// The result of a verb.
 #[derive(Debug, Serialize)]
@@ -40,22 +41,10 @@ impl Present for Output {
 }
 
 /// One alert, placed in a file.
-#[derive(Debug, Serialize)]
+#[derive(Debug)]
 pub(crate) struct Row {
     path: String,
-    line: usize,
-    column: usize,
-    end_line: usize,
-    end_column: usize,
-    level: &'static str,
-    rule: String,
-    message: String,
-    description: String,
-    link: String,
-    #[serde(rename = "match")]
-    matched: String,
-    #[serde(skip)]
-    severity: Level,
+    alert: Alert,
 }
 
 impl Row {
@@ -63,23 +52,31 @@ impl Row {
     pub(crate) fn new(path: &str, alert: Alert) -> Self {
         Self {
             path: path.to_owned(),
-            line: alert.line,
-            column: alert.first_column,
-            end_line: alert.last_line,
-            end_column: alert.last_column,
-            level: alert.level.name(),
-            rule: alert.rule,
-            message: alert.message,
-            description: alert.description,
-            link: alert.link,
-            matched: alert.matched,
-            severity: alert.level,
+            alert,
         }
     }
 
     /// The row's place, for sorting.
     pub(crate) fn place(&self) -> (&str, usize, usize) {
-        (&self.path, self.line, self.column)
+        (&self.path, self.alert.line, self.alert.first_column)
+    }
+}
+
+impl Serialize for Row {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut state = serializer.serialize_struct("Row", 11)?;
+        state.serialize_field("path", &self.path)?;
+        state.serialize_field("line", &self.alert.line)?;
+        state.serialize_field("column", &self.alert.first_column)?;
+        state.serialize_field("end_line", &self.alert.last_line)?;
+        state.serialize_field("end_column", &self.alert.last_column)?;
+        state.serialize_field("level", self.alert.header.level.name())?;
+        state.serialize_field("rule", &self.alert.header.name)?;
+        state.serialize_field("message", &self.alert.message)?;
+        state.serialize_field("description", &self.alert.description)?;
+        state.serialize_field("link", &self.alert.header.link)?;
+        state.serialize_field("match", &self.alert.matched)?;
+        state.end()
     }
 }
 
@@ -108,17 +105,20 @@ impl Failure {
         error
             .problems
             .iter()
-            .map(|problem| {
-                let line = problem.line.map_or_default(|line| format!("line {line}: "));
-                let field = if problem.field.is_empty() {
+            .map(|item| {
+                let line = item
+                    .problem
+                    .line
+                    .map_or_default(|line| format!("line {line}: "));
+                let field = if item.problem.field.is_empty() {
                     String::new()
                 } else {
-                    format!("{}: ", problem.field)
+                    format!("{}: ", item.problem.field)
                 };
                 Self {
                     path: None,
-                    config: Some(problem.file.clone()),
-                    message: format!("{line}{field}{}", problem.message),
+                    config: Some(item.file.clone()),
+                    message: format!("{line}{field}{}", item.problem.message),
                 }
             })
             .collect()
@@ -129,10 +129,10 @@ impl Failure {
     pub(crate) fn unrunnable(rule: &Unrunnable) -> Self {
         Self {
             path: None,
-            config: Some(rule.file.clone()),
+            config: Some(rule.problem.file.clone()),
             message: format!(
                 "{}: {}: {}: set `{}: off` under `files` to leave it out",
-                rule.name, rule.field, rule.message, rule.name
+                rule.name, rule.problem.problem.field, rule.problem.problem.message, rule.name
             ),
         }
     }
@@ -222,7 +222,12 @@ impl Present for Check {
             .map(|row| {
                 format!(
                     "{}:{}:{}: {} {}: {}",
-                    row.path, row.line, row.column, row.level, row.rule, row.message
+                    row.path,
+                    row.alert.line,
+                    row.alert.first_column,
+                    row.alert.header.level.name(),
+                    row.alert.header.name,
+                    row.alert.message
                 )
             })
             .collect();
@@ -248,33 +253,52 @@ impl Present for Check {
             u8::from(
                 self.alerts
                     .iter()
-                    .any(|row| row.severity >= self.fail_level),
+                    .any(|row| row.alert.header.level >= self.fail_level),
             )
         }
     }
 }
 
 /// What running one case gave.
-#[derive(Debug, Serialize)]
+#[derive(Debug)]
 pub(crate) struct CaseResult {
     pub(crate) file: String,
-    pub(crate) name: String,
+    pub(crate) case: TestCase,
     pub(crate) passed: bool,
     /// Why the case failed.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) reason: Option<String>,
     /// Why the case could not run.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) error: Option<String>,
     /// The alerts the case got, one per line, when it failed.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) got: Option<String>,
-    /// The output the case wanted, when it failed against one.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) want: Option<String>,
-    /// The case's note for the reader.
-    #[serde(skip)]
-    pub(crate) about: String,
+}
+
+impl Serialize for CaseResult {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let want = self.failed_want();
+        let fields = 3
+            + usize::from(self.reason.is_some())
+            + usize::from(self.error.is_some())
+            + usize::from(self.got.is_some())
+            + usize::from(want.is_some());
+        let mut state = serializer.serialize_struct("CaseResult", fields)?;
+        state.serialize_field("file", &self.file)?;
+        state.serialize_field("name", &self.case.name)?;
+        state.serialize_field("passed", &self.passed)?;
+        if let Some(reason) = &self.reason {
+            state.serialize_field("reason", reason)?;
+        }
+        if let Some(error) = &self.error {
+            state.serialize_field("error", error)?;
+        }
+        if let Some(got) = &self.got {
+            state.serialize_field("got", got)?;
+        }
+        if let Some(want) = want {
+            state.serialize_field("want", want)?;
+        }
+        state.end()
+    }
 }
 
 /// A rule no case makes flag anything.
@@ -349,37 +373,41 @@ impl Tests {
 }
 
 impl CaseResult {
+    fn failed_want(&self) -> Option<&str> {
+        self.got.as_ref().and(self.case.want.as_deref())
+    }
+
     /// The lines that say why the case failed or could not run.
     fn lines(&self) -> Vec<String> {
-        if let Some(error) = &self.error {
-            return vec![format!(
+        match (&self.error, &self.reason) {
+            (Some(error), _) => vec![format!(
                 "could not run {}: {}: {error}",
-                self.file, self.name
-            )];
-        }
-        let Some(reason) = &self.reason else {
-            return Vec::new();
-        };
-        let mut lines = vec![
-            format!("failed {}: {}", self.file, self.name),
-            format!("  {reason}"),
-        ];
-        if !self.about.is_empty() {
-            lines.push(format!("  about: {}", self.about));
-        }
-        let got = self.got.as_deref().unwrap_or_default().trim();
-        match &self.want {
-            Some(want) => {
-                lines.extend(want.trim().lines().map(|line| format!("  - {line}")));
-                lines.extend(got.lines().map(|line| format!("  + {line}")));
+                self.file, self.case.name
+            )],
+            (None, None) => Vec::new(),
+            (None, Some(reason)) => {
+                let mut lines = vec![
+                    format!("failed {}: {}", self.file, self.case.name),
+                    format!("  {reason}"),
+                ];
+                if !self.case.about.is_empty() {
+                    lines.push(format!("  about: {}", self.case.about));
+                }
+                let got = self.got.as_deref().unwrap_or_default().trim();
+                match self.failed_want() {
+                    Some(want) => {
+                        lines.extend(want.trim().lines().map(|line| format!("  - {line}")));
+                        lines.extend(got.lines().map(|line| format!("  + {line}")));
+                    }
+                    None if got.is_empty() => lines.push("  got: no alerts".to_owned()),
+                    None => {
+                        lines.push("  got:".to_owned());
+                        lines.extend(got.lines().map(|line| format!("    {line}")));
+                    }
+                }
+                lines
             }
-            None if got.is_empty() => lines.push("  got: no alerts".to_owned()),
-            None => {
-                lines.push("  got:".to_owned());
-                lines.extend(got.lines().map(|line| format!("    {line}")));
-            }
         }
-        lines
     }
 }
 

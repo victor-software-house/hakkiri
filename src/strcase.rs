@@ -12,9 +12,11 @@
 
 use std::cmp::Reverse;
 
-use crate::case::{lower_str, title, upper_str};
-use crate::pattern::{Pattern, PatternError};
-use crate::tagger::Tagger;
+use crate::{
+    case::{lower_str, title, upper_str},
+    pattern::{Pattern, PatternError},
+    tagger::Tagger,
+};
 
 /// The articles, conjunctions and short prepositions that stay in lower case.
 const SMALL_WORDS: &[&str] = &[

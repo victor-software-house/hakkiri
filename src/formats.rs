@@ -1,8 +1,7 @@
 //! The `formats` key: which reader a file gets when its extension is not the
 //! one that names it, or when no extension names one.
 
-use std::collections::BTreeMap;
-use std::path::Path;
+use std::{collections::BTreeMap, path::Path};
 
 use globset::GlobSet;
 use hakkiri::Language;

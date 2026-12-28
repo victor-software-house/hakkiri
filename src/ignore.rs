@@ -25,11 +25,14 @@ use std::ops::Range;
 
 use ctl_core::indoc;
 
-use crate::error::Error;
-use crate::markdown::{self, Flavor};
-use crate::pattern::{FirstGroup, Pattern, SearchError};
-use crate::tree::{Comment, Node, Scope, remap_nodes};
-use crate::{Parsed, frontmatter};
+use crate::{
+    Parsed,
+    error::Error,
+    frontmatter,
+    markdown::{self, Flavor},
+    pattern::{FirstGroup, Pattern, SearchError},
+    tree::{Comment, Node, Scope, remap_nodes},
+};
 
 /// What a block pattern's match turns into, on each side of its first group.
 const BLOCK_FENCE: &str = indoc! {"

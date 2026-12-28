@@ -25,16 +25,16 @@ pub(super) fn normalize(word: &str) -> String {
     let Some(first) = word.chars().next() else {
         return String::new();
     };
-    if first != '-' && word.contains('-') {
-        return "!HYPHEN".to_owned();
+    match (
+        first != '-' && word.contains('-'),
+        word.len() == 4 && is_decimal_integer(word),
+        first.is_ascii_digit(),
+    ) {
+        (true, _, _) => "!HYPHEN".to_owned(),
+        (false, true, _) => "!YEAR".to_owned(),
+        (false, false, true) => "!DIGITS".to_owned(),
+        (false, false, false) => case::lower_str(word),
     }
-    if word.len() == 4 && is_decimal_integer(word) {
-        return "!YEAR".to_owned();
-    }
-    if first.is_ascii_digit() {
-        return "!DIGITS".to_owned();
-    }
-    case::lower_str(word)
 }
 
 /// Whether `word` is an optional sign and then digits.
@@ -52,36 +52,22 @@ fn is_decimal_integer(word: &str) -> bool {
 fn shape(word: &str) -> &'static str {
     let (mut upper, mut lower_count, mut digit, mut punct) = (0_usize, 0_usize, 0_usize, 0_usize);
     for c in word.chars() {
-        if c.is_uppercase() {
-            upper += 1;
-        } else if c.is_lowercase() {
-            lower_count += 1;
-        } else if c.is_numeric() {
-            digit += 1;
-        } else if !c.is_alphanumeric() && !c.is_whitespace() && !c.is_control() {
-            punct += 1;
+        match c {
+            c if c.is_uppercase() => upper += 1,
+            c if c.is_lowercase() => lower_count += 1,
+            c if c.is_numeric() => digit += 1,
+            c if !c.is_alphanumeric() && !c.is_whitespace() && !c.is_control() => punct += 1,
+            _ => {}
         }
     }
-    let letters = upper + lower_count;
-    if letters == 0 {
-        return if digit > 0 {
-            "d"
-        } else if punct > 0 {
-            "p"
-        } else {
-            "o"
-        };
-    }
-    if lower_count == 0 {
-        return "XX";
-    }
-    if upper == 0 {
-        return "xx";
-    }
-    if word.chars().next().is_some_and(char::is_uppercase) && upper == 1 {
-        "Xx"
-    } else {
-        "xX"
+    match (upper, lower_count, digit, punct) {
+        (0, 0, 1.., _) => "d",
+        (0, 0, 0, 1..) => "p",
+        (0, 0, 0, 0) => "o",
+        (_, 0, _, _) => "XX",
+        (0, _, _, _) => "xx",
+        (1, _, _, _) if word.chars().next().is_some_and(char::is_uppercase) => "Xx",
+        _ => "xX",
     }
 }
 

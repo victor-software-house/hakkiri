@@ -7,8 +7,10 @@
 use std::fmt;
 
 use garde::Error;
-use serde::Deserialize;
-use serde::de::{self, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
+use serde::{
+    Deserialize,
+    de::{self, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor},
+};
 
 /// A value that can read with a problem.
 pub(super) trait Checked {

@@ -10,12 +10,12 @@ mod ignored;
 mod paths;
 mod walks;
 
-use std::error::Error;
-use std::fs;
-use std::os::unix::fs::symlink;
+use std::{error::Error, fs, os::unix::fs::symlink};
 
-use ctl_core::fixture::{Root, Suite};
-use ctl_core::{formatdoc, indoc};
+use ctl_core::{
+    fixture::{Root, Suite},
+    formatdoc, indoc,
+};
 use serde_json::Value;
 
 use crate::common::{self, indent, run};

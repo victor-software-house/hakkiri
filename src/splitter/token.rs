@@ -8,8 +8,7 @@
 //! A sentence can end only at the end of a token.
 //! So a run with no space inside never contains a boundary.
 
-use std::collections::HashSet;
-use std::ops::Range;
+use std::{collections::HashSet, ops::Range};
 
 /// The type of a token that is a number, whatever its digits.
 pub(super) const NUMBER: &str = "##number##";
@@ -294,22 +293,18 @@ impl Token<'_> {
     /// A single capital letter is an initial, and `Ms` is the title, so
     /// neither does.
     pub(super) fn is_unit(&self) -> bool {
-        if self.mark != Mark::Period {
-            return false;
-        }
-        let Some(symbol) = self.word.strip_suffix('.') else {
-            return false;
-        };
-        let initial = symbol.len() == 1 && symbol.chars().all(|c| c.is_ascii_uppercase());
-        if initial || symbol == "Ms" {
-            return false;
-        }
-        BARE_UNITS.contains(&symbol)
-            || UNIT_SYMBOLS.contains(&symbol)
-            || SI_PREFIXES.iter().chain(BINARY_PREFIXES).any(|prefix| {
-                symbol
-                    .strip_prefix(prefix)
-                    .is_some_and(|rest| UNIT_SYMBOLS.contains(&rest))
+        self.mark == Mark::Period
+            && self.word.strip_suffix('.').is_some_and(|symbol| {
+                let initial = symbol.len() == 1 && symbol.chars().all(|c| c.is_ascii_uppercase());
+                !initial
+                    && symbol != "Ms"
+                    && (BARE_UNITS.contains(&symbol)
+                        || UNIT_SYMBOLS.contains(&symbol)
+                        || SI_PREFIXES.iter().chain(BINARY_PREFIXES).any(|prefix| {
+                            symbol
+                                .strip_prefix(prefix)
+                                .is_some_and(|rest| UNIT_SYMBOLS.contains(&rest))
+                        }))
             })
     }
 

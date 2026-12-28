@@ -24,7 +24,7 @@ fn two_rules_at_one_place_keep_their_order() -> TestResult {
     assert_eq!(
         found
             .iter()
-            .map(|alert| alert.rule.as_str())
+            .map(|alert| alert.header.name.as_str())
             .collect::<Vec<_>>(),
         ["Team.B", "Team.A"]
     );
@@ -91,11 +91,11 @@ fn nested_repeats_with_a_lookahead() -> TestResult {
     let [slow, other] = found.as_slice() else {
         return Err(format!("expected two alerts: {found:?}").into());
     };
-    assert_eq!(slow.rule, "Team.Slow");
-    assert_eq!(slow.level, Level::Error);
+    assert_eq!(slow.header.name, "Team.Slow");
+    assert_eq!(slow.header.level, Level::Error);
     assert!(slow.message.contains("backtrack limit"), "{}", slow.message);
     assert_eq!(place(slow), (1, 1, 1));
-    assert_eq!((other.rule.as_str(), other.line), ("Team.Other", 3));
+    assert_eq!((other.header.name.as_str(), other.line), ("Team.Other", 3));
     Ok(())
 }
 
@@ -242,7 +242,7 @@ fn a_phrase_search_that_gives_up_is_one_error() -> TestResult {
     let [alert] = found.as_slice() else {
         return Err(format!("expected one alert: {found:?}").into());
     };
-    assert_eq!(alert.level, Level::Error);
+    assert_eq!(alert.header.level, Level::Error);
     assert!(
         alert.message.contains("backtrack limit"),
         "{}",
@@ -558,7 +558,8 @@ fn a_match_at_the_end_of_a_long_line() -> TestResult {
         ]
     );
     assert!(found.iter().all(|alert| {
-        place(alert) == if alert.rule == "Team.Metric" { (1, 1, 1) } else { (1, 49_995, 50_000) }
+        place(alert)
+            == if alert.header.name == "Team.Metric" { (1, 1, 1) } else { (1, 49_995, 50_000) }
     }));
     Ok(())
 }

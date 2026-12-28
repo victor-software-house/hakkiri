@@ -17,15 +17,16 @@
 //! The test fails on any difference that file does not list.
 //! It also fails on any row of that file where the two sides now agree.
 
-use std::collections::BTreeSet;
-use std::error::Error;
-use std::path::{Path, PathBuf};
-use std::{fs, slice};
+use std::{
+    collections::BTreeSet,
+    error::Error,
+    fs,
+    path::{Path, PathBuf},
+    slice,
+};
 
 use ctl_core::indoc;
-use hakkiri::engine::lint;
-use hakkiri::rule::Rule;
-use hakkiri::{Language, parse};
+use hakkiri::{Language, engine::lint, parse, rule::Rule};
 
 use crate::common::fixture;
 

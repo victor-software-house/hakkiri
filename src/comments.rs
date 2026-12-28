@@ -4,21 +4,21 @@
 //! The markers of a comment are stripped, and its text is read as Markdown.
 //! Every span the Markdown parser gives maps back to the bytes of the file.
 
-use std::iter;
-use std::ops::Range;
-use std::sync::LazyLock;
+use std::{iter, ops::Range, sync::LazyLock};
 
 use regex::Regex;
 use tree_sitter::{
     Language as Grammar, Node as SyntaxNode, Parser, Query, QueryCursor, StreamingIterator,
 };
 
-use crate::error::Error;
-use crate::language::Language;
-use crate::markdown::{self, Flavor};
-use crate::pattern::Pattern;
-use crate::tree::{Node, Scope, remap_nodes};
-use crate::{ignore, jsdoc};
+use crate::{
+    error::Error,
+    ignore, jsdoc,
+    language::Language,
+    markdown::{self, Flavor},
+    pattern::Pattern,
+    tree::{Node, Scope, remap_nodes},
+};
 
 /// The grammar that finds the comments of a file.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

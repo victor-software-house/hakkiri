@@ -25,18 +25,17 @@
     reason = "A test reads its rules with `?` and fails through an assertion."
 )]
 
-use std::collections::HashMap;
-use std::error::Error;
-use std::fs;
-use std::ops::Range;
+use std::{collections::HashMap, error::Error, fs, ops::Range};
 
 use ctl_core::indoc;
 
 use super::find_tagged;
-use crate::alert::fill;
-use crate::fixture;
-use crate::rule::{Check, Rule};
-use crate::tagger::Tagger;
+use crate::{
+    alert::fill,
+    fixture,
+    rule::{Check, Rule},
+    tagger::Tagger,
+};
 
 type TestResult = Result<(), Box<dyn Error>>;
 

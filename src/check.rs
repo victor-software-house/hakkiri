@@ -1,22 +1,26 @@
 //! Checks: what each check type finds in one block of text.
 
-use std::collections::{HashMap, HashSet};
-use std::ops::Range;
-
-use crate::alert::fill;
-use crate::capitalization::evaluate;
-use crate::metric::{Variables, graded, measure, variables};
-use crate::pattern::{Captured, Pattern, SearchError};
-use crate::rule::{
-    Capitalization, Check, Conditional, Consistency, Exceptions, Existence, Metric, Occurrence,
-    Readability, Repetition, Rule, Sequence, Substitution, Swap, term_pattern,
+use std::{
+    collections::{HashMap, HashSet},
+    ops::Range,
 };
-use crate::sequence::find;
-use crate::spelling::run as run_spelling;
-use crate::splitter::Model;
-use crate::summary::{Elements, Summary};
-use crate::term::recase_to_term;
-use crate::text::Text;
+
+use crate::{
+    alert::fill,
+    capitalization::evaluate,
+    metric::{Variables, graded, measure, variables},
+    pattern::{Captured, Pattern, SearchError},
+    rule::{
+        Capitalization, Check, Conditional, Consistency, Exceptions, Existence, Metric, Occurrence,
+        Readability, Repetition, Rule, Sequence, Substitution, Swap, term_pattern,
+    },
+    sequence::find,
+    spelling::run as run_spelling,
+    splitter::Model,
+    summary::{Elements, Summary},
+    term::recase_to_term,
+    text::Text,
+};
 
 /// One match a check found in a block of text.
 #[derive(Clone, Debug, Eq, PartialEq)]

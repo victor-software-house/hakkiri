@@ -5,12 +5,12 @@
 
 mod cases;
 
-use std::error::Error;
-use std::fs;
-use std::os::unix::fs::symlink;
+use std::{error::Error, fs, os::unix::fs::symlink};
 
-use ctl_core::fixture::{Root, Suite};
-use ctl_core::{formatdoc, indoc};
+use ctl_core::{
+    fixture::{Root, Suite},
+    formatdoc, indoc,
+};
 use rstest::rstest;
 use serde_json::Value;
 
