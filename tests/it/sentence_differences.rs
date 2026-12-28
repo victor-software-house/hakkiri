@@ -11,10 +11,12 @@
 //! A row has the config, the file, the line, the first and last column, the
 //! level, the rule, the message and the matched text.
 
-use std::collections::BTreeMap;
-use std::error::Error;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeMap,
+    error::Error,
+    fs,
+    path::{Path, PathBuf},
+};
 
 use ctl_core::fixture::Suite;
 use serde_json::Value;

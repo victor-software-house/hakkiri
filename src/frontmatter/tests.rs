@@ -4,15 +4,16 @@
 //! `tests/fixtures/front-matter/cases` has one file for each case, and
 //! `cases_report_their_block_values_fault_and_body` snapshots what each gives.
 
-use std::fmt::Write as _;
-use std::fs;
+use std::{fmt::Write as _, fs};
 
 use ctl_core::{formatdoc, indoc};
 use rstest::rstest;
 
 use super::{blank, fault, leading, span};
-use crate::markdown::{Flavor, build};
-use crate::tree::{Node, Scope};
+use crate::{
+    markdown::{Flavor, build},
+    tree::{Node, Scope},
+};
 
 fn read<'a>(found: impl IntoIterator<Item = &'a Node>, source: &str) -> Vec<(String, String)> {
     found

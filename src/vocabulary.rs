@@ -11,10 +11,11 @@
 
 mod yaml;
 
-use std::fs::{self, DirEntry};
-use std::io;
-use std::path::Component::Normal;
-use std::path::{Path, PathBuf};
+use std::{
+    fs::{self, DirEntry},
+    io,
+    path::{Component::Normal, Path, PathBuf},
+};
 
 use hakkiri::rule::{Exceptions, LoadProblem};
 
@@ -73,9 +74,7 @@ pub(crate) fn read(
     dictionaries: &[PathBuf],
 ) -> Result<Vocabulary, Vec<LoadProblem>> {
     let mut lists = Vec::new();
-    if let Err(error) = walk(folder, &mut lists) {
-        return Err(vec![problem(shown, None, error.to_string())]);
-    }
+    walk(folder, &mut lists).map_err(|error| vec![problem(shown, None, error.to_string())])?;
     let mut accepted = Vec::new();
     let mut rejected = Vec::new();
     let mut problems = Vec::new();
@@ -137,24 +136,24 @@ fn walk(folder: &Path, lists: &mut Vec<(PathBuf, FileFormat)>) -> io::Result<()>
         let path = entry.path();
         if entry.file_type()?.is_dir() {
             walk(&path, lists)?;
-        } else if entry.file_name() == "accept.txt" {
-            lists.push((path, FileFormat::Accept));
-        } else if entry.file_name() == "reject.txt" {
-            lists.push((path, FileFormat::Reject));
-        } else if entry.file_name() == "vocab.yml" || entry.file_name() == "vocab.yaml" {
-            lists.push((path, FileFormat::Yaml));
+        } else if let Some(kind) = entry.file_name().to_str().and_then(|name| match name {
+            "accept.txt" => Some(FileFormat::Accept),
+            "reject.txt" => Some(FileFormat::Reject),
+            "vocab.yml" | "vocab.yaml" => Some(FileFormat::Yaml),
+            _ => None,
+        }) {
+            lists.push((path, kind));
         }
     }
     Ok(())
 }
 
 fn problem(file: &Path, line: Option<usize>, message: String) -> LoadProblem {
-    LoadProblem {
-        file: file.display().to_string(),
+    LoadProblem::at(
+        file.display().to_string(),
         line,
-        column: None,
-        field: String::new(),
+        None,
+        String::new(),
         message,
-        unrunnable: false,
-    }
+    )
 }

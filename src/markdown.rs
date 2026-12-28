@@ -1,25 +1,32 @@
 //! Markdown and MDX text into nodes, through
 //! markdown-rs.
 
-use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, HashSet};
-use std::mem;
-use std::ops::Range;
-use std::rc::Rc;
-use std::slice::Iter;
-use std::sync::LazyLock;
+use std::{
+    cell::{Cell, RefCell},
+    collections::{HashMap, HashSet},
+    mem,
+    ops::Range,
+    rc::Rc,
+    slice::Iter,
+    sync::LazyLock,
+};
 
-use markdown::mdast::{Node as Mdast, Strong, Text};
-use markdown::unist::Position;
-use markdown::{Constructs, MdxSignal, ParseOptions};
+use markdown::{
+    Constructs, MdxSignal, ParseOptions,
+    mdast::{Node as Mdast, Strong, Text},
+    unist::Position,
+};
 use regex::Regex;
 use tree_sitter::{InputEdit, Node as SyntaxNode, Parser, Point, Tree};
 
-use crate::error::Error;
-use crate::html_text::{self, Slot};
-use crate::math::{self, Braces};
-use crate::tree::{Comment, Node, Scope};
-use crate::{Parsed, fence, frontmatter, html};
+use crate::{
+    Parsed,
+    error::Error,
+    fence, frontmatter, html,
+    html_text::{self, Slot},
+    math::{self, Braces},
+    tree::{Comment, Node, Scope},
+};
 
 /// Which constructs the parser reads.
 #[derive(Clone, Copy, Debug)]

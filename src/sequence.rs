@@ -14,13 +14,14 @@
 
 pub(crate) mod upos;
 
-use std::collections::HashMap;
-use std::ops::Range;
+use std::{collections::HashMap, ops::Range};
 
-use crate::pattern::SearchError;
-use crate::rule::{Form, Sequence, Token};
-use crate::tagger::{Tagged, Tagger};
-use crate::text::Text;
+use crate::{
+    pattern::SearchError,
+    rule::{Form, Sequence, Token},
+    tagger::{Tagged, Tagger},
+    text::Text,
+};
 
 /// One run of words a rule's tokens matched.
 #[derive(Debug, Eq, PartialEq)]

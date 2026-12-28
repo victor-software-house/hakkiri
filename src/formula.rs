@@ -5,9 +5,11 @@
 //! `round`. An integer divides as an integer, as in Tengo, and a number with
 //! a point is a float.
 
-use std::error::Error;
-use std::f64::consts::{E, GOLDEN_RATIO, LN_2, LN_10, PI, SQRT_2};
-use std::fmt;
+use std::{
+    error::Error,
+    f64::consts::{E, GOLDEN_RATIO, LN_2, LN_10, PI, SQRT_2},
+    fmt,
+};
 
 /// What a formula gives.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -277,86 +279,92 @@ fn lex(source: &str) -> Result<Vec<(Token, usize)>, FormulaError> {
     let mut tokens = Vec::new();
     let mut chars = source.char_indices().peekable();
     while let Some(&(start, c)) = chars.peek() {
-        if c.is_whitespace() {
-            chars.next();
-        } else if c.is_ascii_digit() {
-            let mut end = start;
-            let mut float = false;
-            let mut exponent = false;
-            while let Some(&(at, d)) = chars.peek() {
-                let sign = exponent
-                    && (d == '+' || d == '-')
-                    && source
-                        .get(..at)
-                        .is_some_and(|before| before.ends_with(['e', 'E']));
-                let continues = d.is_ascii_digit()
-                    || (d == '.' && !float && !exponent)
-                    || ((d == 'e' || d == 'E') && !exponent)
-                    || sign;
-                if !continues {
-                    break;
-                }
-                float |= d == '.';
-                if d == 'e' || d == 'E' {
-                    exponent = true;
-                    float = true;
-                }
-                end = at + d.len_utf8();
+        match c {
+            c if c.is_whitespace() => {
                 chars.next();
             }
-            let text = source.get(start..end).unwrap_or_default();
-            let value = if float {
-                text.parse().map(Scalar::Float).ok()
-            } else {
-                text.parse()
-                    .map(Scalar::Int)
-                    .ok()
-                    .or_else(|| text.parse().map(Scalar::Float).ok())
-            };
-            let value = value.ok_or_else(|| error(start, &format!("`{text}` is not a number")))?;
-            tokens.push((Token::Number(value), start));
-        } else if c.is_alphabetic() || c == '_' {
-            let mut end = start;
-            while let Some(&(at, d)) = chars.peek() {
-                if !(d.is_alphanumeric() || d == '_') {
-                    break;
-                }
-                end = at + d.len_utf8();
-                chars.next();
-            }
-            let name = source.get(start..end).unwrap_or_default().to_owned();
-            tokens.push((Token::Name(name), start));
-        } else {
-            chars.next();
-            let next = chars.peek().map(|&(_, d)| d);
-            let mut two = |second: char, token: Token, single: Option<Token>| {
-                if next == Some(second) {
+            c if c.is_ascii_digit() => {
+                let mut end = start;
+                let mut float = false;
+                let mut exponent = false;
+                while let Some(&(at, d)) = chars.peek() {
+                    let sign = exponent
+                        && (d == '+' || d == '-')
+                        && source
+                            .get(..at)
+                            .is_some_and(|before| before.ends_with(['e', 'E']));
+                    let continues = d.is_ascii_digit()
+                        || (d == '.' && !float && !exponent)
+                        || ((d == 'e' || d == 'E') && !exponent)
+                        || sign;
+                    if !continues {
+                        break;
+                    }
+                    float |= d == '.';
+                    if d == 'e' || d == 'E' {
+                        exponent = true;
+                        float = true;
+                    }
+                    end = at + d.len_utf8();
                     chars.next();
-                    Some(token)
-                } else {
-                    single
                 }
-            };
-            let token = match c {
-                '(' => Some(Token::Open),
-                ')' => Some(Token::Close),
-                ',' => Some(Token::Comma),
-                '.' => Some(Token::Dot),
-                '+' => Some(Token::Op(Op::Add)),
-                '-' => Some(Token::Op(Op::Sub)),
-                '*' => Some(Token::Op(Op::Mul)),
-                '/' => Some(Token::Op(Op::Div)),
-                '%' => Some(Token::Op(Op::Rem)),
-                '=' => two('=', Token::Op(Op::Eq), None),
-                '!' => two('=', Token::Op(Op::Ne), Some(Token::Op(Op::Not))),
-                '<' => two('=', Token::Op(Op::Le), Some(Token::Op(Op::Lt))),
-                '>' => two('=', Token::Op(Op::Ge), Some(Token::Op(Op::Gt))),
-                '&' => two('&', Token::Op(Op::And), None),
-                '|' => two('|', Token::Op(Op::Or), None),
-                _ => None,
-            };
-            let token = token.ok_or_else(|| error(start, &format!("unexpected `{c}`")))?;
-            tokens.push((token, start));
+                let text = source.get(start..end).unwrap_or_default();
+                let value = if float {
+                    text.parse().map(Scalar::Float).ok()
+                } else {
+                    text.parse()
+                        .map(Scalar::Int)
+                        .ok()
+                        .or_else(|| text.parse().map(Scalar::Float).ok())
+                };
+                let value =
+                    value.ok_or_else(|| error(start, &format!("`{text}` is not a number")))?;
+                tokens.push((Token::Number(value), start));
+            }
+            c if c.is_alphabetic() || c == '_' => {
+                let mut end = start;
+                while let Some(&(at, d)) = chars.peek() {
+                    if !(d.is_alphanumeric() || d == '_') {
+                        break;
+                    }
+                    end = at + d.len_utf8();
+                    chars.next();
+                }
+                let name = source.get(start..end).unwrap_or_default().to_owned();
+                tokens.push((Token::Name(name), start));
+            }
+            _ => {
+                chars.next();
+                let next = chars.peek().map(|&(_, d)| d);
+                let mut two = |second: char, token: Token, single: Option<Token>| {
+                    if next == Some(second) {
+                        chars.next();
+                        Some(token)
+                    } else {
+                        single
+                    }
+                };
+                let token = match c {
+                    '(' => Some(Token::Open),
+                    ')' => Some(Token::Close),
+                    ',' => Some(Token::Comma),
+                    '.' => Some(Token::Dot),
+                    '+' => Some(Token::Op(Op::Add)),
+                    '-' => Some(Token::Op(Op::Sub)),
+                    '*' => Some(Token::Op(Op::Mul)),
+                    '/' => Some(Token::Op(Op::Div)),
+                    '%' => Some(Token::Op(Op::Rem)),
+                    '=' => two('=', Token::Op(Op::Eq), None),
+                    '!' => two('=', Token::Op(Op::Ne), Some(Token::Op(Op::Not))),
+                    '<' => two('=', Token::Op(Op::Le), Some(Token::Op(Op::Lt))),
+                    '>' => two('=', Token::Op(Op::Ge), Some(Token::Op(Op::Gt))),
+                    '&' => two('&', Token::Op(Op::And), None),
+                    '|' => two('|', Token::Op(Op::Or), None),
+                    _ => None,
+                };
+                let token = token.ok_or_else(|| error(start, &format!("unexpected `{c}`")))?;
+                tokens.push((token, start));
+            }
         }
     }
     Ok(tokens)
@@ -470,19 +478,24 @@ impl Parser<'_> {
     /// What the name `name`, read at byte `start`, stands for: a variable, a
     /// constant or a call.
     fn name(&mut self, name: &str, start: usize) -> Result<Expr, FormulaError> {
-        if name == "math" && self.peek() == Some(&Token::Dot) {
-            self.at += 1;
-            let Some(Token::Name(member)) = self.peek().cloned() else {
-                return Err(error(self.here(), "expected a name after `math.`"));
-            };
-            self.at += 1;
-            if self.peek() != Some(&Token::Open) {
-                return CONSTANTS
-                    .iter()
-                    .find(|(constant, _)| *constant == member)
-                    .map(|(_, value)| Expr::Number(Scalar::Float(*value)))
-                    .ok_or_else(|| error(start, &format!("`math.{member}` is not a constant")));
-            }
+        let is_dot = self.peek() == Some(&Token::Dot);
+        let is_open = self.peek() == Some(&Token::Open);
+        match (name, is_dot, is_open) {
+            ("math", true, _) => self.math_member(start),
+            ("round", _, true) => self.call(Function::Round, start),
+            (_, _, true) => Err(error(start, &format!("`{name}` is not a function"))),
+            _ if (self.known)(name) => Ok(Expr::Variable(name.to_owned())),
+            _ => Err(error(start, &format!("`{name}` is not a variable"))),
+        }
+    }
+
+    fn math_member(&mut self, start: usize) -> Result<Expr, FormulaError> {
+        self.at += 1;
+        let Some(Token::Name(member)) = self.peek().cloned() else {
+            return Err(error(self.here(), "expected a name after `math.`"));
+        };
+        self.at += 1;
+        if self.peek() == Some(&Token::Open) {
             let function = ONE
                 .iter()
                 .find(|(function, _)| *function == member)
@@ -493,18 +506,13 @@ impl Parser<'_> {
                         .map(|(_, call)| Function::Two(*call))
                 })
                 .ok_or_else(|| error(start, &format!("`math.{member}` is not a function")))?;
-            return self.call(function, start);
-        }
-        if self.peek() == Some(&Token::Open) {
-            if name == "round" {
-                return self.call(Function::Round, start);
-            }
-            return Err(error(start, &format!("`{name}` is not a function")));
-        }
-        if (self.known)(name) {
-            Ok(Expr::Variable(name.to_owned()))
+            self.call(function, start)
         } else {
-            Err(error(start, &format!("`{name}` is not a variable")))
+            CONSTANTS
+                .iter()
+                .find(|(constant, _)| *constant == member)
+                .map(|(_, value)| Expr::Number(Scalar::Float(*value)))
+                .ok_or_else(|| error(start, &format!("`math.{member}` is not a constant")))
         }
     }
 
@@ -614,8 +622,8 @@ fn eval(expr: &Expr, variable: &dyn Fn(&str) -> Option<f64>) -> Result<Scalar, E
     reason = "A formula compares floats exactly, as Tengo does."
 )]
 fn apply(op: Op, left: Scalar, right: Scalar) -> Result<Scalar, EvalError> {
-    if let (Scalar::Bool(a), Scalar::Bool(b)) = (left, right) {
-        return match op {
+    match (left, right) {
+        (Scalar::Bool(a), Scalar::Bool(b)) => match op {
             Op::Eq => Ok(Scalar::Bool(a == b)),
             Op::Ne => Ok(Scalar::Bool(a != b)),
             Op::Add
@@ -630,28 +638,28 @@ fn apply(op: Op, left: Scalar, right: Scalar) -> Result<Scalar, EvalError> {
             | Op::And
             | Op::Or
             | Op::Not => Err(EvalError::Operand("an operator takes numbers")),
-        };
+        },
+        (Scalar::Int(a), Scalar::Int(b)) => apply_ints(op, a, b),
+        (left, right) => {
+            let (Some(a), Some(b)) = (left.number(), right.number()) else {
+                return Err(EvalError::Operand("an operator takes numbers"));
+            };
+            match op {
+                Op::Add => Ok(Scalar::Float(a + b)),
+                Op::Sub => Ok(Scalar::Float(a - b)),
+                Op::Mul => Ok(Scalar::Float(a * b)),
+                Op::Div => Ok(Scalar::Float(a / b)),
+                Op::Rem => Ok(Scalar::Float(a % b)),
+                Op::Eq => Ok(Scalar::Bool(a == b)),
+                Op::Ne => Ok(Scalar::Bool(a != b)),
+                Op::Lt => Ok(Scalar::Bool(a < b)),
+                Op::Le => Ok(Scalar::Bool(a <= b)),
+                Op::Gt => Ok(Scalar::Bool(a > b)),
+                Op::Ge => Ok(Scalar::Bool(a >= b)),
+                Op::And | Op::Or | Op::Not => Err(EvalError::Operand("an operator takes numbers")),
+            }
+        }
     }
-    if let (Scalar::Int(a), Scalar::Int(b)) = (left, right) {
-        return apply_ints(op, a, b);
-    }
-    let (Some(a), Some(b)) = (left.number(), right.number()) else {
-        return Err(EvalError::Operand("an operator takes numbers"));
-    };
-    Ok(match op {
-        Op::Add => Scalar::Float(a + b),
-        Op::Sub => Scalar::Float(a - b),
-        Op::Mul => Scalar::Float(a * b),
-        Op::Div => Scalar::Float(a / b),
-        Op::Rem => Scalar::Float(a % b),
-        Op::Eq => Scalar::Bool(a == b),
-        Op::Ne => Scalar::Bool(a != b),
-        Op::Lt => Scalar::Bool(a < b),
-        Op::Le => Scalar::Bool(a <= b),
-        Op::Gt => Scalar::Bool(a > b),
-        Op::Ge => Scalar::Bool(a >= b),
-        Op::And | Op::Or | Op::Not => return Err(EvalError::Operand("an operator takes numbers")),
-    })
 }
 
 fn apply_ints(op: Op, a: i64, b: i64) -> Result<Scalar, EvalError> {

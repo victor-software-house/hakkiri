@@ -3,20 +3,24 @@
 
 mod header;
 
-use std::cell::OnceCell;
-use std::collections::{BTreeSet, HashSet};
-use std::env;
-use std::ffi::OsStr;
-use std::fs::{self, File};
-use std::io::Read;
-use std::path::{Component, Path, PathBuf};
+use std::{
+    cell::OnceCell,
+    collections::{BTreeSet, HashSet},
+    env,
+    ffi::OsStr,
+    fs::{self, File},
+    io::Read,
+    path::{Component, Path, PathBuf},
+};
 
 use hakkiri::Language;
 use ignore::{DirEntry, Error, Walk, WalkBuilder};
 
-use crate::cli::{OnUnknown, Reaction};
-use crate::config::{Plan, Project, leads_to};
-use crate::report::Failure;
+use crate::{
+    cli::{OnUnknown, Reaction},
+    config::{Plan, Project, leads_to},
+    report::Failure,
+};
 
 /// The folders a walk never enters.
 const SKIPPED: [&str; 2] = ["node_modules", ".git"];
@@ -136,14 +140,12 @@ struct Finder<'a> {
     project: &'a Project,
     options: Options,
     current: Option<PathBuf>,
-    warnings: Vec<String>,
     seen: HashSet<String>,
     /// The named files already warned about.
     warned: HashSet<String>,
     /// The patterns of `ignore` that decided a file.
     decided: BTreeSet<usize>,
-    jobs: Vec<Job<'a>>,
-    failures: Vec<Failure>,
+    found: Found<'a>,
 }
 
 /// The path as a report prints it: no `.` part unless that is all there is, and
@@ -162,7 +164,7 @@ fn display(path: &Path, current: Option<&Path>) -> String {
     if shown.is_empty() { ".".to_owned() } else { shown }
 }
 
-impl Finder<'_> {
+impl<'a> Finder<'a> {
     /// Lints `file` when a glob selects it and a reader reads it.
     ///
     /// A file that `ignore` ignores is never linted, and one with the generated
@@ -184,78 +186,89 @@ impl Finder<'_> {
     /// So `text.md` selects text in a `.txt` file that `formats` maps to `md`,
     /// and `text.txt` still does.
     fn file(&mut self, file: &Path, arrival: Arrival) {
+        if let Some(job) = self.build_job(file, arrival) {
+            self.found.jobs.push(job);
+        }
+    }
+
+    fn build_job(&mut self, file: &Path, arrival: Arrival) -> Option<Job<'a>> {
         let named = arrival == Arrival::Named;
         let path = display(file, self.current.as_deref());
-        let Some(relative) = self.project.relative(file) else {
-            return;
-        };
-        let ignore = &self.project.ignore;
-        if let Some(decision) = ignore.decide(Path::new(&relative)) {
-            self.decided.insert(decision.pattern);
-            if decision.ignored {
-                if named && let Some(entry) = ignore.patterns().get(decision.pattern) {
-                    let pattern = &entry.text;
-                    let why =
-                        format!("the ignore pattern `{pattern}` matches it, so it is not linted");
-                    self.not_linted(relative, &path, &why);
-                }
-                return;
-            }
+        let relative = self.project.relative(file)?;
+        if self.is_ignored(&relative, &path, arrival) {
+            return None;
         }
         let first = self.seen.insert(relative.clone());
-        if !first && !named {
-            return;
-        }
-        let Some(mut plan) = self.project.plan(&relative) else {
-            if named && !self.project.selects(&relative) {
-                self.not_linted(relative, &path, UNSELECTED);
-            }
-            return;
-        };
+        let mut plan = (first || named)
+            .then(|| self.project.plan(&relative))
+            .flatten()
+            .or_else(|| {
+                if named && !self.project.selects(&relative) {
+                    self.not_linted(relative.clone(), &path, UNSELECTED);
+                }
+                None
+            })?;
         let read = OnceCell::new();
         let start = || read.get_or_init(|| head(file));
         let own = file_language(&relative, || start().clone());
         let mapped = self.project.mapped_language(&relative);
         let reader = mapped.or_else(|| own.and_then(Language::of));
-        if !self.options.generated
-            && reader.is_some_and(|reader| header::is_generated(reader, start()))
-        {
-            if named {
-                self.not_linted(relative, &path, GENERATED);
+        let skip_generated = !self.options.generated
+            && reader.is_some_and(|reader| header::is_generated(reader, start()));
+        match (skip_generated, first) {
+            (true, _) => {
+                if named {
+                    self.not_linted(relative, &path, GENERATED);
+                }
+                None
             }
-            return;
-        }
-        if !first {
-            return;
-        }
-        if let Some(words) = self.options.code_span_size {
-            plan.code_span_size = words;
-        }
-        let language = match reader {
-            Some(language) => language,
-            None => match self.options.on_unknown {
-                OnUnknown::Text => Language::Text,
-                OnUnknown::Warn => {
-                    self.warnings.push(format!("{path}: {UNKNOWN}"));
-                    return;
+            (false, false) => None,
+            (false, true) => {
+                if let Some(words) = self.options.code_span_size {
+                    plan.code_span_size = words;
                 }
-                OnUnknown::Error => {
-                    self.failures.push(Failure::file(&path, UNKNOWN));
-                    return;
-                }
-                OnUnknown::Ignore => return,
-            },
-        };
-        if language == Language::Text && is_binary(file) {
-            return;
+                let language = self.resolve_language(&path, reader)?;
+                (language != Language::Text || !is_binary(file)).then(|| Job {
+                    path,
+                    file: file.to_path_buf(),
+                    language,
+                    languages: languages_of(own, mapped),
+                    plan,
+                })
+            }
         }
-        self.jobs.push(Job {
-            path,
-            file: file.to_path_buf(),
-            language,
-            languages: languages_of(own, mapped),
-            plan,
-        });
+    }
+
+    fn is_ignored(&mut self, relative: &str, path: &str, arrival: Arrival) -> bool {
+        let project = self.project;
+        let ignore = &project.ignore;
+        ignore.decide(Path::new(relative)).is_some_and(|decision| {
+            self.decided.insert(decision.pattern);
+            if decision.ignored
+                && arrival == Arrival::Named
+                && let Some(entry) = ignore.patterns().get(decision.pattern)
+            {
+                let pattern = &entry.text;
+                let why = format!("the ignore pattern `{pattern}` matches it, so it is not linted");
+                self.not_linted(relative.to_owned(), path, &why);
+            }
+            decision.ignored
+        })
+    }
+
+    fn resolve_language(&mut self, path: &str, reader: Option<Language>) -> Option<Language> {
+        reader.or_else(|| match self.options.on_unknown {
+            OnUnknown::Text => Some(Language::Text),
+            OnUnknown::Warn => {
+                self.found.warnings.push(format!("{path}: {UNKNOWN}"));
+                None
+            }
+            OnUnknown::Error => {
+                self.found.failures.push(Failure::file(path, UNKNOWN));
+                None
+            }
+            OnUnknown::Ignore => None,
+        })
     }
 
     /// Reports once that the named file `path` is not linted, and `why`.
@@ -267,8 +280,8 @@ impl Finder<'_> {
             return;
         }
         match self.options.on_unmatched {
-            Reaction::Warn => self.warnings.push(format!("{path}: {why}")),
-            Reaction::Error => self.failures.push(Failure::file(path, why)),
+            Reaction::Warn => self.found.warnings.push(format!("{path}: {why}")),
+            Reaction::Error => self.found.failures.push(Failure::file(path, why)),
             Reaction::Ignore => {}
         }
     }
@@ -279,8 +292,11 @@ impl Finder<'_> {
         let line = line.map_or_default(|line| format!("line {line}: "));
         let message = format!("{line}ignore: {message}");
         match reaction {
-            Reaction::Warn => self.warnings.push(format!("{config}: {message}")),
-            Reaction::Error => self.failures.push(Failure::in_config(config, message)),
+            Reaction::Warn => self.found.warnings.push(format!("{config}: {message}")),
+            Reaction::Error => self
+                .found
+                .failures
+                .push(Failure::in_config(config, message)),
             Reaction::Ignore => {}
         }
     }
@@ -333,26 +349,25 @@ impl Finder<'_> {
     /// folder, and for a pattern that opens with a wildcard.
     fn behind_git(&self, place: usize) -> bool {
         let list = &self.project.ignore;
-        let Some(entry) = list.patterns().get(place) else {
-            return false;
-        };
-        let spelled = entry.spelled();
-        if !self.options.gitignore || spelled.as_os_str().is_empty() {
-            return false;
-        }
-        let root = self.project.root();
-        let start = root.join(spelled);
-        let never_walked = start
-            .ancestors()
-            .take_while(|at| *at != root)
-            .any(|at| skips(root, &self.project.packages, at));
-        !never_walked
-            && self
-                .walker(&start, GitRules::Skip)
-                .flatten()
-                .filter(is_file)
-                .filter_map(|entry| list.decide(entry.path().strip_prefix(root).ok()?))
-                .any(|decision| decision.pattern == place)
+        self.options.gitignore
+            && list.patterns().get(place).is_some_and(|entry| {
+                let spelled = entry.spelled();
+                !spelled.as_os_str().is_empty() && {
+                    let root = self.project.root();
+                    let start = root.join(spelled);
+                    let never_walked = start
+                        .ancestors()
+                        .take_while(|at| *at != root)
+                        .any(|at| skips(root, self.project.packages(), at));
+                    !never_walked
+                        && self
+                            .walker(&start, GitRules::Skip)
+                            .flatten()
+                            .filter(is_file)
+                            .filter_map(|entry| list.decide(entry.path().strip_prefix(root).ok()?))
+                            .any(|decision| decision.pattern == place)
+                }
+            })
     }
 
     /// The entries of `directory` in name order, without what [`skips`]
@@ -360,7 +375,7 @@ impl Finder<'_> {
     fn walker(&self, directory: &Path, rules: GitRules) -> Walk {
         let git = rules == GitRules::Apply;
         let root = self.project.root().to_path_buf();
-        let packages = self.project.packages.clone();
+        let packages = self.project.packages().to_vec();
         WalkBuilder::new(directory)
             .hidden(false)
             .ignore(false)
@@ -402,7 +417,9 @@ impl Finder<'_> {
                         directory
                     };
                     let shown = display(at, self.current.as_deref());
-                    self.failures.push(Failure::file(&shown, error.to_string()));
+                    self.found
+                        .failures
+                        .push(Failure::file(&shown, error.to_string()));
                 }
             }
         }
@@ -439,6 +456,7 @@ fn skips(root: &Path, packages: &[PathBuf], path: &Path) -> bool {
 }
 
 /// What a search found.
+#[derive(Default)]
 pub(crate) struct Found<'a> {
     /// The files to lint.
     pub(crate) jobs: Vec<Job<'a>>,
@@ -458,37 +476,35 @@ pub(crate) fn find<'a>(project: &'a Project, paths: &[PathBuf], options: Options
         project,
         options,
         current: env::current_dir().ok(),
-        warnings: Vec::new(),
         seen: HashSet::new(),
         warned: HashSet::new(),
         decided: BTreeSet::new(),
-        jobs: Vec::new(),
-        failures: Vec::new(),
+        found: Found::default(),
     };
     let roots = if paths.is_empty() { vec![PathBuf::from(".")] } else { paths.to_vec() };
-    let mut reached = false;
     // Whether a walk covers the project root, so it saw every file.
     let mut whole = false;
     finder.missing_reasons();
     for root in roots {
         match fs::metadata(&root) {
-            Ok(meta) if !project.reaches(&root, &meta) => finder.warnings.push(format!(
+            Ok(meta) if !project.reaches(&root, &meta) => finder.found.warnings.push(format!(
                 "{}: outside the project root, so no glob matches it and it is not linted",
                 display(&root, finder.current.as_deref())
             )),
             Ok(meta) if meta.is_dir() => {
-                reached = true;
+                finder.found.reached = true;
                 whole |= fs::canonicalize(&root).is_ok_and(|real| project.root().starts_with(real));
                 finder.walk(&root);
             }
             Ok(_) => {
-                reached = true;
+                finder.found.reached = true;
                 finder.file(&root, Arrival::Named);
             }
             Err(error) => {
-                reached = true;
+                finder.found.reached = true;
                 let path = display(&root, finder.current.as_deref());
                 finder
+                    .found
                     .failures
                     .push(Failure::file(&path, error.to_string()));
             }
@@ -497,10 +513,5 @@ pub(crate) fn find<'a>(project: &'a Project, paths: &[PathBuf], options: Options
     if whole {
         finder.unused_patterns();
     }
-    Found {
-        jobs: finder.jobs,
-        failures: finder.failures,
-        warnings: finder.warnings,
-        reached,
-    }
+    finder.found
 }

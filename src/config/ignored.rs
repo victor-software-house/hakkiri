@@ -3,15 +3,18 @@
 //! The gitignore matcher of the `ignore` crate reads the patterns, so their
 //! syntax, their order and a leading `!` mean what they mean to git.
 
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+};
 
 use ctl_core::input::{FieldPath, Input};
-use ignore::Match;
-use ignore::gitignore::{Gitignore, GitignoreBuilder, Glob};
+use ignore::{
+    Match,
+    gitignore::{Gitignore, GitignoreBuilder, Glob},
+};
 
-use super::raw::Ignored;
-use super::{Faults, line_of};
+use super::{Faults, line_of, raw::Ignored};
 
 /// The key of the list, which a fault shows.
 const KEY: &str = "ignore";

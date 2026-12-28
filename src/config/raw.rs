@@ -1,12 +1,142 @@
 //! Zero-buffering serde deserializers for untyped YAML values in
 //! `.config/hakkiri.yaml`.
 
-use std::fmt;
-use std::marker::PhantomData;
+use std::{fmt, marker::PhantomData};
 
-use serde::Deserialize;
-use serde::de::value::MapAccessDeserializer;
-use serde::de::{self, Deserializer, MapAccess, SeqAccess, Visitor};
+use serde::{
+    Deserialize,
+    de::{
+        self, Deserializer, Error as DeError, MapAccess, SeqAccess, Visitor,
+        value::MapAccessDeserializer,
+    },
+};
+
+use super::{Raw, options::RunOptions};
+
+const RAW_FIELDS: &[&str] = &[
+    "level",
+    "packages",
+    "vocab",
+    "files",
+    "code_span_size",
+    "fail_level",
+    "gitignore",
+    "generated",
+    "on_unmatched",
+    "on_unknown",
+    "on_unused_ignore",
+    "on_missing_reason",
+    "ignore",
+    "formats",
+];
+
+#[derive(Deserialize)]
+#[serde(field_identifier, rename_all = "snake_case")]
+enum RawField {
+    Level,
+    Packages,
+    Vocab,
+    Files,
+    CodeSpanSize,
+    FailLevel,
+    Gitignore,
+    Generated,
+    OnUnmatched,
+    OnUnknown,
+    OnUnusedIgnore,
+    OnMissingReason,
+    Ignore,
+    Formats,
+}
+
+fn set_once<'de, T: Deserialize<'de>, A: MapAccess<'de>>(
+    slot: &mut Option<T>,
+    name: &'static str,
+    map: &mut A,
+) -> Result<(), A::Error> {
+    if slot.is_some() {
+        return Err(DeError::duplicate_field(name));
+    }
+    *slot = Some(map.next_value()?);
+    Ok(())
+}
+
+impl<'de> Deserialize<'de> for Raw {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct RawVisitor;
+
+        impl<'de> Visitor<'de> for RawVisitor {
+            type Value = Raw;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("struct Raw")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Raw, A::Error> {
+                let mut level = None;
+                let mut packages = None;
+                let mut vocab = None;
+                let mut files = None;
+                let mut code_span_size = None;
+                let mut fail_level = None;
+                let mut gitignore = None;
+                let mut generated = None;
+                let mut on_unmatched = None;
+                let mut on_unknown = None;
+                let mut on_unused_ignore = None;
+                let mut on_missing_reason = None;
+                let mut ignore = None;
+                let mut formats = None;
+                while let Some(key) = map.next_key::<RawField>()? {
+                    match key {
+                        RawField::Level => set_once(&mut level, "level", &mut map)?,
+                        RawField::Packages => set_once(&mut packages, "packages", &mut map)?,
+                        RawField::Vocab => set_once(&mut vocab, "vocab", &mut map)?,
+                        RawField::Files => set_once(&mut files, "files", &mut map)?,
+                        RawField::CodeSpanSize => {
+                            set_once(&mut code_span_size, "code_span_size", &mut map)?;
+                        }
+                        RawField::FailLevel => set_once(&mut fail_level, "fail_level", &mut map)?,
+                        RawField::Gitignore => set_once(&mut gitignore, "gitignore", &mut map)?,
+                        RawField::Generated => set_once(&mut generated, "generated", &mut map)?,
+                        RawField::OnUnmatched => {
+                            set_once(&mut on_unmatched, "on_unmatched", &mut map)?;
+                        }
+                        RawField::OnUnknown => set_once(&mut on_unknown, "on_unknown", &mut map)?,
+                        RawField::OnUnusedIgnore => {
+                            set_once(&mut on_unused_ignore, "on_unused_ignore", &mut map)?;
+                        }
+                        RawField::OnMissingReason => {
+                            set_once(&mut on_missing_reason, "on_missing_reason", &mut map)?;
+                        }
+                        RawField::Ignore => set_once(&mut ignore, "ignore", &mut map)?,
+                        RawField::Formats => set_once(&mut formats, "formats", &mut map)?,
+                    }
+                }
+                Ok(Raw {
+                    level: level.flatten(),
+                    packages: packages.unwrap_or_default(),
+                    vocab: vocab.flatten(),
+                    files: files.unwrap_or_default(),
+                    code_span_size: code_span_size.flatten(),
+                    options: RunOptions {
+                        fail_level: fail_level.flatten(),
+                        gitignore: gitignore.flatten(),
+                        generated: generated.flatten(),
+                        on_unmatched: on_unmatched.flatten(),
+                        on_unknown: on_unknown.flatten(),
+                        on_unused_ignore: on_unused_ignore.flatten(),
+                        on_missing_reason: on_missing_reason.flatten(),
+                    },
+                    ignore: ignore.flatten(),
+                    formats: formats.unwrap_or_default(),
+                })
+            }
+        }
+
+        deserializer.deserialize_struct("Raw", RAW_FIELDS, RawVisitor)
+    }
+}
 
 /// A mapping read in the order it was written, which the plain map types lose.
 #[derive(Debug)]

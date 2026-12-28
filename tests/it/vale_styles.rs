@@ -7,12 +7,16 @@
 
 mod chains;
 
-use std::error::Error;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::{
+    error::Error,
+    fs,
+    path::{Path, PathBuf},
+};
 
-use ctl_core::fixture::{Root, Suite};
-use ctl_core::{formatdoc, indoc};
+use ctl_core::{
+    fixture::{Root, Suite},
+    formatdoc, indoc,
+};
 use rstest::rstest;
 
 use crate::common::{Run, fixture, run};

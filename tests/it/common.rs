@@ -4,10 +4,7 @@
 pub(crate) mod fixture;
 pub(crate) mod indent;
 
-use std::error::Error;
-use std::path::Path;
-use std::process::Command;
-use std::{env, fs, io};
+use std::{env, error::Error, fs, io, path::Path, process::Command};
 
 /// The variables a caller's shell may set that change what hakkiri prints.
 /// Agent shells export `CLICOLOR_FORCE=1` and `FORCE_COLOR=3`.

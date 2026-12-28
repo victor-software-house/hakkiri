@@ -1,7 +1,6 @@
 //! The document tree: scopes, nodes and spans.
 
-use std::ops::Range;
-use std::{fmt, mem};
+use std::{fmt, mem, ops::Range};
 
 use crate::language::Language;
 

@@ -6,35 +6,51 @@
 
 mod scopes;
 
-use std::error::Error;
-use std::fs;
-use std::path::Path;
-use std::time::{Duration, Instant};
+use std::{
+    error::Error,
+    fs,
+    path::Path,
+    time::{Duration, Instant},
+};
 
 use ctl_core::indoc;
-use hakkiri::scope::Selector;
-use hakkiri::select::{Block, select};
-use hakkiri::words::words;
-use hakkiri::{Language, Scope, parse};
+use hakkiri::{
+    Language, Scope, parse,
+    scope::Selector,
+    select::{Block, select},
+    words::words,
+};
 use rstest::rstest;
 
 use crate::common::fixture;
 
 type TestResult = Result<(), Box<dyn Error>>;
 
-/// The blocks that `scope` reads in `source`, a file named `file`.
-fn blocks(scope: &[&str], file: &str, source: &str) -> Result<Vec<Block>, Box<dyn Error>> {
+/// Runs `check` on the blocks that `scope` reads in `source`, a file named
+/// `file`.
+fn with_blocks<T>(
+    scope: &[&str],
+    file: &str,
+    source: &str,
+    check: impl FnOnce(&[Block<'_>]) -> Result<T, Box<dyn Error>>,
+) -> Result<T, Box<dyn Error>> {
     let path = Path::new(file);
     let language = Language::from_path(path).ok_or("a file with an unknown extension")?;
     let tree = parse(language, source)?;
     let items: Vec<String> = scope.iter().map(|item| (*item).to_owned()).collect();
     let own = langdex::by_path(file);
-    Ok(select(
-        &Selector::parse(&items)?,
-        &tree,
-        source,
-        own.as_slice(),
-    )?)
+    let found = select(&Selector::parse(&items)?, &tree, source, own.as_slice())?;
+    check(&found)
+}
+
+/// The text of every block that `scope` reads in `source`, a file named `file`.
+fn select_texts(scope: &[&str], file: &str, source: &str) -> Result<Vec<String>, Box<dyn Error>> {
+    with_blocks(scope, file, source, |found| {
+        Ok(found
+            .iter()
+            .map(|block| block.text.as_str().to_owned())
+            .collect())
+    })
 }
 
 /// The lines joined with a line feed after each.
@@ -44,7 +60,7 @@ fn concat_lines(lines: &[&str]) -> String {
     text
 }
 
-fn texts(blocks: &[Block]) -> Vec<&str> {
+fn texts<'a>(blocks: &'a [Block<'_>]) -> Vec<&'a str> {
     blocks.iter().map(|block| block.text.as_str()).collect()
 }
 
@@ -60,24 +76,26 @@ fn titled() -> String {
 
 #[test]
 fn heading_selects_every_level() -> TestResult {
-    let found = blocks(
+    with_blocks(
         &["heading"],
         "a.md",
         indoc! {"
-        # A marker
+            # A marker
 
-        ### Another marker
-    "},
-    )?;
-    assert_eq!(texts(&found), ["A marker", "Another marker"]);
-    assert_eq!(found[0].scope, Scope::Heading1);
-    assert_eq!(found[1].scope, Scope::Heading3);
-    Ok(())
+            ### Another marker
+        "},
+        |found| {
+            assert_eq!(texts(found), ["A marker", "Another marker"]);
+            assert_eq!(found[0].node.scope, Scope::Heading1);
+            assert_eq!(found[1].node.scope, Scope::Heading3);
+            Ok(())
+        },
+    )
 }
 
 #[test]
 fn text_comment_selects_every_comment() -> TestResult {
-    let found = blocks(
+    with_blocks(
         &["text.comment"],
         "a.rs",
         indoc! {"
@@ -85,11 +103,13 @@ fn text_comment_selects_every_comment() -> TestResult {
 
             /// Another marker.
         "},
-    )?;
-    assert_eq!(texts(&found), ["A marker.", "Another marker."]);
-    assert_eq!(found[0].scope, Scope::CommentLine);
-    assert_eq!(found[1].scope, Scope::CommentDocLine);
-    Ok(())
+        |found| {
+            assert_eq!(texts(found), ["A marker.", "Another marker."]);
+            assert_eq!(found[0].node.scope, Scope::CommentLine);
+            assert_eq!(found[1].node.scope, Scope::CommentDocLine);
+            Ok(())
+        },
+    )
 }
 
 #[test]
@@ -98,34 +118,35 @@ fn a_comment_reads_without_its_markers() -> TestResult {
         fn f() {}
             /// A marker.
     "};
-    let found = blocks(&["text.comment"], "a.rs", source)?;
-    let block = &found[0];
-    let at = block.text.as_str().find("marker").ok_or("no marker")?;
-    let range = block
-        .text
-        .file_range(at..at + "marker".len())
-        .ok_or("no range")?;
-    assert_eq!(&source[range.clone()], "marker");
-    let line_start = source[..range.start].rfind('\n').map_or(0, |at| at + 1);
-    // Columns 11 to 16 of the line, counted from 1.
-    assert_eq!(range.start - line_start + 1, 11);
-    Ok(())
+    with_blocks(&["text.comment"], "a.rs", source, |found| {
+        let block = &found[0];
+        let at = block.text.as_str().find("marker").ok_or("no marker")?;
+        let range = block
+            .text
+            .file_range(at..at + "marker".len())
+            .ok_or("no range")?;
+        assert_eq!(&source[range.clone()], "marker");
+        let line_start = source[..range.start].rfind('\n').map_or(0, |at| at + 1);
+        // Columns 11 to 16 of the line, counted from 1.
+        assert_eq!(range.start - line_start + 1, 11);
+        Ok(())
+    })
 }
 
 #[test]
 fn text_selects_the_prose_leaves() -> TestResult {
-    let found = blocks(
+    let found = select_texts(
         &["text"],
         "a.md",
         indoc! {"
-        # A marker
+            # A marker
 
-        A marker.
+            A marker.
 
-        - A marker
-    "},
+            - A marker
+        "},
     )?;
-    assert_eq!(texts(&found), ["A marker", "A marker.", "A marker"]);
+    assert_eq!(found, ["A marker", "A marker.", "A marker"]);
     Ok(())
 }
 
@@ -137,10 +158,11 @@ fn title_selects_the_title_of_a_link_an_image_and_a_definition() -> TestResult {
         "[ref]: u.html (a third marker)",
         "",
     ]);
-    let found = blocks(&["title"], "a.md", &source)?;
-    assert_eq!(texts(&found), ["a marker", "an marker", "a third marker"]);
-    assert!(found.iter().all(|block| block.scope == Scope::Title));
-    Ok(())
+    with_blocks(&["title"], "a.md", &source, |found| {
+        assert_eq!(texts(found), ["a marker", "an marker", "a third marker"]);
+        assert!(found.iter().all(|block| block.node.scope == Scope::Title));
+        Ok(())
+    })
 }
 
 #[test]
@@ -148,8 +170,8 @@ fn a_title_of_a_long_run_of_backslashes_costs_its_length() -> TestResult {
     let run = "\\\\".repeat(100_000);
     let source = format!("[a](u.html \"{run}\")\n");
     let started = Instant::now();
-    let found = blocks(&["title"], "a.md", &source)?;
-    assert_eq!(texts(&found), [run.as_str()]);
+    let found = select_texts(&["title"], "a.md", &source)?;
+    assert_eq!(found, [run]);
     assert!(
         started.elapsed() < Duration::from_secs(5),
         "{:?}",
@@ -173,12 +195,7 @@ fn html_titled() -> String {
 #[test]
 fn title_and_link_select_only_the_title_of_a_link() -> TestResult {
     let source = titled();
-    let found = |scope: &str| -> Result<Vec<String>, Box<dyn Error>> {
-        Ok(texts(&blocks(&[scope], "a.md", &source)?)
-            .into_iter()
-            .map(str::to_owned)
-            .collect())
-    };
+    let found = |scope: &str| select_texts(&[scope], "a.md", &source);
     assert_eq!(found("title & link")?, ["a link marker"]);
     assert_eq!(found("title & image")?, ["an image marker"]);
     assert_eq!(
@@ -193,8 +210,7 @@ fn title_and_link_select_only_the_title_of_a_link() -> TestResult {
 #[case::image("image")]
 fn markdown_title_does_not_leak_into_enclosing_scope(#[case] scope: &str) -> TestResult {
     let source = titled();
-    let selected = blocks(&[scope], "a.md", &source)?;
-    let found = texts(&selected);
+    let found = select_texts(&[scope], "a.md", &source)?;
     assert!(
         found.iter().all(|text| !text.contains("marker")),
         "{scope} leaked title text: {found:?}"
@@ -205,12 +221,7 @@ fn markdown_title_does_not_leak_into_enclosing_scope(#[case] scope: &str) -> Tes
 #[test]
 fn a_negated_element_leaves_out_the_titles_it_holds() -> TestResult {
     let source = titled();
-    let found = |scope: &str| -> Result<Vec<String>, Box<dyn Error>> {
-        Ok(texts(&blocks(&[scope], "a.md", &source)?)
-            .into_iter()
-            .map(str::to_owned)
-            .collect())
-    };
+    let found = |scope: &str| select_texts(&[scope], "a.md", &source);
     assert_eq!(
         found("title & ~link")?,
         ["an image marker", "a definition marker"]
@@ -225,13 +236,7 @@ fn a_negated_element_leaves_out_the_titles_it_holds() -> TestResult {
         r#"<img src="i.png" title="an img marker">"#,
         "",
     ]);
-    let html = html.as_str();
-    let in_html = |scope: &str| -> Result<Vec<String>, Box<dyn Error>> {
-        Ok(texts(&blocks(&[scope], "a.md", html)?)
-            .into_iter()
-            .map(str::to_owned)
-            .collect())
-    };
+    let in_html = |scope: &str| select_texts(&[scope], "a.md", &html);
     assert_eq!(in_html("title & ~link")?, ["an img marker"]);
     assert_eq!(in_html("title & ~image")?, ["an a marker"]);
     Ok(())
@@ -239,18 +244,18 @@ fn a_negated_element_leaves_out_the_titles_it_holds() -> TestResult {
 
 #[test]
 fn image_selects_the_alt_text_of_an_image() -> TestResult {
-    let found = blocks(
+    let found = select_texts(
         &["image"],
         "a.md",
         "A ![an alt marker](i.png \"t\") and ![](j.png \"u\").\n",
     )?;
-    assert_eq!(texts(&found), ["an alt marker"]);
-    let found = blocks(
+    assert_eq!(found, ["an alt marker"]);
+    let found = select_texts(
         &["title & image"],
         "a.md",
         "A ![](j.png \"an empty marker\") end.\n",
     )?;
-    assert_eq!(texts(&found), ["an empty marker"]);
+    assert_eq!(found, ["an empty marker"]);
     Ok(())
 }
 
@@ -264,18 +269,19 @@ fn a_title_in_a_heading_and_in_a_table_cell_is_a_link_title() -> TestResult {
         r#"| [cell](u.html "a cell marker") |"#,
         "",
     ]);
-    let found = blocks(&["title & link"], "a.md", &source)?;
-    assert_eq!(texts(&found), ["a heading marker", "a cell marker"]);
+    let found = select_texts(&["title & link"], "a.md", &source)?;
+    assert_eq!(found, ["a heading marker", "a cell marker"]);
     Ok(())
 }
 
 #[test]
 fn title_selects_the_title_attribute_of_an_html_block() -> TestResult {
     let source = "<p title=\"an html marker\">Some text.</p>\n";
-    let found = blocks(&["title"], "a.md", source)?;
-    assert_eq!(texts(&found), ["an html marker"]);
-    let found = blocks(&["text"], "a.md", source)?;
-    assert_eq!(texts(&found), ["Some text."]);
+    assert_eq!(
+        select_texts(&["title"], "a.md", source)?,
+        ["an html marker"]
+    );
+    assert_eq!(select_texts(&["text"], "a.md", source)?, ["Some text."]);
     Ok(())
 }
 
@@ -283,12 +289,7 @@ fn title_selects_the_title_attribute_of_an_html_block() -> TestResult {
 fn title_and_link_select_the_title_of_an_html_a_tag_and_title_and_image_that_of_an_img_tag()
 -> TestResult {
     let source = html_titled();
-    let found = |scope: &str| -> Result<Vec<String>, Box<dyn Error>> {
-        Ok(texts(&blocks(&[scope], "a.md", &source)?)
-            .into_iter()
-            .map(str::to_owned)
-            .collect())
-    };
+    let found = |scope: &str| select_texts(&[scope], "a.md", &source);
     assert_eq!(found("title & link")?, ["an a marker"]);
     assert_eq!(found("title & image")?, ["an img marker"]);
     assert_eq!(
@@ -303,8 +304,7 @@ fn title_and_link_select_the_title_of_an_html_a_tag_and_title_and_image_that_of_
 #[case::image("image")]
 fn html_title_does_not_leak_into_enclosing_scope(#[case] scope: &str) -> TestResult {
     let source = html_titled();
-    let selected = blocks(&[scope], "a.md", &source)?;
-    let found = texts(&selected);
+    let found = select_texts(&[scope], "a.md", &source)?;
     assert!(
         found.iter().all(|text| !text.contains("marker")),
         "{scope} leaked title text: {found:?}"
@@ -317,15 +317,15 @@ fn raw_still_reads_an_html_title_in_a_block_and_in_a_line() -> TestResult {
     let block = "<p title=\"an html marker\">Some text.</p>\n";
     let line = "A <span title=\"a line marker\">word</span> here.\n";
     let raw = |source: &str, marker: &str| -> Result<bool, Box<dyn Error>> {
-        Ok(texts(&blocks(&["raw"], "a.md", source)?)
+        Ok(select_texts(&["raw"], "a.md", source)?
             .iter()
             .any(|text| text.contains(marker)))
     };
     assert!(raw(block, "an html marker")?);
     assert!(raw(line, "a line marker")?);
     // In a line of text, as in Vale, no prose scope reads the attribute.
-    let text = blocks(&["text"], "a.md", line)?;
-    assert!(texts(&text).iter().all(|text| !text.contains("marker")));
+    let text = select_texts(&["text"], "a.md", line)?;
+    assert!(text.iter().all(|text| !text.contains("marker")));
     Ok(())
 }
 
@@ -347,12 +347,7 @@ fn title_selects_the_title_attribute_of_inline_html_and_of_a_jsx_element() -> Te
         r#"> href="u">x</a> here."#,
         "",
     ]);
-    let found = |scope: &str| -> Result<Vec<String>, Box<dyn Error>> {
-        Ok(texts(&blocks(&[scope], "a.md", &source)?)
-            .into_iter()
-            .map(str::to_owned)
-            .collect())
-    };
+    let found = |scope: &str| select_texts(&[scope], "a.md", &source);
     assert_eq!(
         found("title")?,
         [
@@ -369,14 +364,15 @@ fn title_selects_the_title_attribute_of_inline_html_and_of_a_jsx_element() -> Te
     assert_eq!(found("title & image")?, ["an img marker"]);
     assert!(found("text")?.iter().all(|text| !text.contains("marker")));
     let mdx = "A <Foo title=\"a jsx marker\" /> and <Bar title=\"a block marker\">text</Bar>.\n";
-    let found = blocks(&["title"], "a.mdx", mdx)?;
-    assert_eq!(texts(&found), ["a jsx marker", "a block marker"]);
+    assert_eq!(
+        select_texts(&["title"], "a.mdx", mdx)?,
+        ["a jsx marker", "a block marker"]
+    );
     let rust = indoc! {r#"
         /// A <a title="a doc marker" href="u">x</a> here.
         fn f() {}
     "#};
-    let found = blocks(&["title"], "a.rs", rust)?;
-    assert_eq!(texts(&found), ["a doc marker"]);
+    assert_eq!(select_texts(&["title"], "a.rs", rust)?, ["a doc marker"]);
     Ok(())
 }
 
@@ -393,10 +389,7 @@ fn the_title_of_a_tag_in_link_text_is_that_tags_and_not_the_links() -> TestResul
         "",
     ]);
     let found = |scope: &str| -> Result<Vec<String>, Box<dyn Error>> {
-        let mut found: Vec<String> = texts(&blocks(&[scope], "a.md", &source)?)
-            .into_iter()
-            .map(str::to_owned)
-            .collect();
+        let mut found = select_texts(&[scope], "a.md", &source)?;
         found.sort();
         Ok(found)
     };
@@ -434,13 +427,12 @@ fn no_prose_scope_reads_a_title() -> TestResult {
     ]);
     let mut leaked = Vec::new();
     for scope in ["text", "paragraph", "link", "alt", "sentence"] {
-        for block in blocks(&[scope], "a.md", &source)? {
-            let text = block.text.as_str();
+        for text in select_texts(&[scope], "a.md", &source)? {
             if ["title marker", "image marker", "definition marker"]
                 .into_iter()
                 .any(|marker| text.contains(marker))
             {
-                leaked.push((scope, text.to_owned()));
+                leaked.push((scope, text));
             }
         }
     }
@@ -454,37 +446,40 @@ fn a_link_without_a_title_and_an_escaped_quote_give_the_right_title() -> TestRes
         "A [plain](u.html) and [quoted](u.html \"say \\\"hi\\\" marker\") and [empty](u.html \"\") end.",
         "",
     ]);
-    let found = blocks(&["title"], "a.md", &source)?;
-    assert_eq!(texts(&found), ["say \\\"hi\\\" marker"]);
+    assert_eq!(
+        select_texts(&["title"], "a.md", &source)?,
+        ["say \\\"hi\\\" marker"]
+    );
     Ok(())
 }
 
 #[test]
 fn text_reaches_a_paragraph_in_a_comment() -> TestResult {
-    let found = blocks(&["text"], "a.rs", "// A marker.\n")?;
-    assert_eq!(texts(&found), ["A marker."]);
-    assert_eq!(found[0].scope, Scope::Paragraph);
-    Ok(())
+    with_blocks(&["text"], "a.rs", "// A marker.\n", |found| {
+        assert_eq!(texts(found), ["A marker."]);
+        assert_eq!(found[0].node.scope, Scope::Paragraph);
+        Ok(())
+    })
 }
 
 #[test]
 fn an_unset_scope_reads_as_text() -> TestResult {
-    let found = blocks(
+    let found = select_texts(
         &[],
         "a.md",
         indoc! {"
-        | Name |
-        |:--|
-        | marker |
-    "},
+            | Name |
+            |:--|
+            | marker |
+        "},
     )?;
-    assert_eq!(texts(&found), ["Name", "marker"]);
+    assert_eq!(found, ["Name", "marker"]);
     Ok(())
 }
 
 #[test]
 fn paragraph_leaves_out_list_items_and_quotes() -> TestResult {
-    let found = blocks(
+    let found = select_texts(
         &["paragraph"],
         "a.md",
         indoc! {"
@@ -495,7 +490,7 @@ fn paragraph_leaves_out_list_items_and_quotes() -> TestResult {
             > A quoted marker.
         "},
     )?;
-    assert_eq!(texts(&found), ["A marker."]);
+    assert_eq!(found, ["A marker."]);
     Ok(())
 }
 
@@ -506,48 +501,60 @@ fn paragraph_skips_a_heading() -> TestResult {
 
         Another marker.
     "};
-    let found = blocks(&["paragraph"], "a.md", source)?;
-    assert_eq!(texts(&found), ["Another marker."]);
-    let start = found[0].text.file_offset(0).ok_or("no offset")?;
-    assert_eq!(source[..start].matches('\n').count() + 1, 3);
-    Ok(())
+    with_blocks(&["paragraph"], "a.md", source, |found| {
+        assert_eq!(texts(found), ["Another marker."]);
+        let start = found[0].text.file_offset(0).ok_or("no offset")?;
+        assert_eq!(source[..start].matches('\n').count() + 1, 3);
+        Ok(())
+    })
 }
 
 #[test]
 fn sentence_selects_each_sentence() -> TestResult {
-    let found = blocks(&["sentence"], "a.md", "One two. Three four five six.\n")?;
-    assert_eq!(texts(&found), ["One two.", "Three four five six."]);
-    assert!(found.iter().all(|block| block.sentence));
-    Ok(())
+    with_blocks(
+        &["sentence"],
+        "a.md",
+        "One two. Three four five six.\n",
+        |found| {
+            assert_eq!(texts(found), ["One two.", "Three four five six."]);
+            assert!(found.iter().all(|block| block.sentence));
+            Ok(())
+        },
+    )
 }
 
 #[test]
 fn a_part_selects_the_sentences_inside_it() -> TestResult {
-    let found = blocks(
+    let found = select_texts(
         &["sentence & list"],
         "a.md",
         indoc! {"
-        One two.
+            One two.
 
-        - Three four.
-    "},
+            - Three four.
+        "},
     )?;
-    assert_eq!(texts(&found), ["Three four."]);
+    assert_eq!(found, ["Three four."]);
     Ok(())
 }
 
 #[test]
 fn a_heading_rule_reads_the_whole_heading() -> TestResult {
-    let found = blocks(&["heading"], "a.md", "# One two. Three four.\n")?;
-    assert_eq!(texts(&found), ["One two. Three four."]);
+    let found = select_texts(&["heading"], "a.md", "# One two. Three four.\n")?;
+    assert_eq!(found, ["One two. Three four."]);
     Ok(())
 }
 
 #[test]
 fn raw_rs_in_two_files() -> TestResult {
-    assert_eq!(blocks(&["raw.rs"], "a.md", "A marker.\n")?, Vec::new());
-    let found = blocks(&["raw.rs"], "a.rs", "// A marker.\n")?;
-    assert_eq!(found.len(), 1);
+    assert_eq!(
+        select_texts(&["raw.rs"], "a.md", "A marker.\n")?,
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        select_texts(&["raw.rs"], "a.rs", "// A marker.\n")?.len(),
+        1
+    );
     Ok(())
 }
 
@@ -557,7 +564,10 @@ fn raw_rs_in_two_files() -> TestResult {
 #[case::mjs("a.mjs")]
 #[case::cjs("a.cjs")]
 fn one_language_several_extensions(#[case] file: &str) -> TestResult {
-    let found = blocks(&["text.comment.js"], file, "// A marker.\n")?;
-    assert_eq!(found.len(), 1, "{file}");
+    assert_eq!(
+        select_texts(&["text.comment.js"], file, "// A marker.\n")?.len(),
+        1,
+        "{file}"
+    );
     Ok(())
 }

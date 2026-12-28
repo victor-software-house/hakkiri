@@ -1,17 +1,15 @@
 //! Selection: the blocks of text a rule's scope reads in one file.
 
-use std::borrow::Cow;
 #[cfg(test)]
 use std::cell::Cell;
-use std::cmp::Reverse;
-use std::error::Error;
-use std::ops::Range;
-use std::{fmt, slice};
+use std::{borrow::Cow, cmp::Reverse, error::Error, fmt, ops::Range, slice};
 
-use crate::scope::{Inline, Selector, Unit};
-use crate::splitter::{FormatError, Model};
-use crate::text::{Decode, Parts, Replace, Text};
-use crate::tree::{Node, Reading, Scope, Tree};
+use crate::{
+    scope::{Inline, Selector, Unit},
+    splitter::{FormatError, Model},
+    text::{Decode, Parts, Replace, Text},
+    tree::{Node, Reading, Scope, Tree},
+};
 
 #[cfg(test)]
 thread_local! {
@@ -22,28 +20,25 @@ thread_local! {
 
 /// One piece of text a rule reads.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Block {
-    /// The scope of the node the text comes from.
-    pub scope: Scope,
+pub struct Block<'a> {
+    /// The node the text comes from.
+    pub node: &'a Node,
     /// Whether the text is one sentence of that node.
     pub sentence: bool,
     /// The text, and where each byte of it lies in the file.
     pub text: Text,
-    /// The byte where the element that contains the text ends.
-    pub closes: usize,
-    /// The bytes where a tag inside the element flushes the text before it.
-    pub flushes: Vec<usize>,
 }
 
-impl Block {
+impl Block<'_> {
     /// The byte where the text that contains the byte `at` is read: the first
     /// tag after it that flushes it, or the end of the element.
     pub(crate) fn closes_for(&self, at: usize) -> usize {
-        self.flushes
+        self.node
+            .flushes
             .iter()
             .copied()
             .find(|flush| *flush > at)
-            .unwrap_or(self.closes)
+            .unwrap_or(self.node.closes)
     }
 }
 
@@ -480,12 +475,12 @@ fn context(node: &Node, parent: Option<Scope>) -> Vec<&'static str> {
 ///
 /// Returns a [`SelectError`] when the sentence model does not load, or when a
 /// segment of `tree` is not a slice of `source`.
-pub fn select(
+pub fn select<'a>(
     selector: &Selector,
-    tree: &Tree,
+    tree: &'a Tree,
     source: &str,
     languages: &[&'static langdex::Language],
-) -> Result<Vec<Block>, SelectError> {
+) -> Result<Vec<Block<'a>>, SelectError> {
     #[cfg(test)]
     SELECTIONS.with(|count| count.set(count.get() + 1));
     let model = if selector.wants_sentences() {
@@ -554,11 +549,9 @@ pub fn select(
                 && !text.as_str().is_empty()
             {
                 blocks.push(Block {
-                    scope: node.scope,
+                    node,
                     sentence: false,
                     text: text.clone(),
-                    closes: node.closes,
-                    flushes: node.flushes.clone(),
                 });
             }
             if let (Some(blank), Some(model)) = (&sentences, model) {
@@ -569,11 +562,9 @@ pub fn select(
                 for range in model.split_code(built.as_str(), built.code_ranges()) {
                     if let Some(text) = built.slice(range) {
                         blocks.push(Block {
-                            scope: node.scope,
+                            node,
                             sentence: true,
                             text,
-                            closes: node.closes,
-                            flushes: node.flushes.clone(),
                         });
                     }
                 }

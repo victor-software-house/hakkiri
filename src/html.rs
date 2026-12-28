@@ -38,12 +38,12 @@
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashMap;
-use std::mem;
-use std::ops::Range;
+use std::{collections::HashMap, mem, ops::Range};
 
-use crate::entity::{self, Context};
-use crate::tree::{Join, Reading, Scope};
+use crate::{
+    entity::{self, Context},
+    tree::{Join, Reading, Scope},
+};
 
 /// The inline tags: an end tag of one resets nothing.
 const INLINE_TAGS: [&str; 23] = [
@@ -200,13 +200,13 @@ impl<'a> Tokenizer<'a> {
     fn read_token(&mut self) -> Token {
         let start = self.at;
         if let Some(raw) = self.raw_tag.take() {
-            if raw == "plaintext" {
-                self.at = self.bytes.len();
-                self.eof = true;
-            } else if raw == "script" {
-                self.read_script();
-            } else {
-                self.read_raw_text(raw);
+            match raw {
+                "plaintext" => {
+                    self.at = self.bytes.len();
+                    self.eof = true;
+                }
+                "script" => self.read_script(),
+                _ => self.read_raw_text(raw),
             }
             if self.at > start {
                 return Token::Text(start..self.at);
@@ -227,29 +227,31 @@ impl<'a> Tokenizer<'a> {
                 self.at = lt;
                 return Token::Text(start..lt);
             }
-            if opens_tag {
-                return self.read_start_tag();
-            }
-            if c == b'/' {
-                let Some(c) = self.read() else { break };
-                if c == b'>' {
-                    return Token::Comment(lt..self.at);
+            return match c {
+                _ if opens_tag => self.read_start_tag(),
+                b'/' => match self.read() {
+                    None => break,
+                    Some(b'>') => Token::Comment(lt..self.at),
+                    Some(letter) if letter.is_ascii_alphabetic() => {
+                        let tag = self.read_tag(Attributes::Discard);
+                        if self.eof { Token::Eof } else { Token::End(tag) }
+                    }
+                    Some(_) => {
+                        self.back();
+                        self.read_until_close_angle();
+                        Token::Comment(lt..self.at)
+                    }
+                },
+                b'!' => {
+                    self.read_markup_declaration();
+                    Token::Comment(lt..self.at)
                 }
-                if c.is_ascii_alphabetic() {
-                    let tag = self.read_tag(Attributes::Discard);
-                    return if self.eof { Token::Eof } else { Token::End(tag) };
+                _ => {
+                    self.back();
+                    self.read_until_close_angle();
+                    Token::Comment(lt..self.at)
                 }
-                self.back();
-                self.read_until_close_angle();
-                return Token::Comment(lt..self.at);
-            }
-            if c == b'!' {
-                self.read_markup_declaration();
-            } else {
-                self.back();
-                self.read_until_close_angle();
-            }
-            return Token::Comment(lt..self.at);
+            };
         }
         if start < self.at {
             return Token::Text(start..self.at);
@@ -259,18 +261,15 @@ impl<'a> Tokenizer<'a> {
 
     /// Reads up to the end tag of `raw`, which is not consumed.
     fn read_raw_text(&mut self, raw: &str) {
-        loop {
-            let Some(c) = self.read() else { return };
+        while let Some(c) = self.read() {
             if c != b'<' {
                 continue;
             }
-            let Some(c) = self.read() else { return };
-            if c != b'/' {
-                self.back();
-                continue;
-            }
-            if self.read_raw_end_tag(raw) || self.eof {
-                return;
+            match self.read() {
+                None => return,
+                Some(b'/') if self.read_raw_end_tag(raw) || self.eof => return,
+                Some(b'/') => {}
+                Some(_) => self.back(),
             }
         }
     }
@@ -327,12 +326,10 @@ impl<'a> Tokenizer<'a> {
             DoubleEscapeEnd => {
                 if self.read_raw_end_tag("script") {
                     self.at += "</script>".len();
-                    return Some(Escaped);
+                    Some(Escaped)
+                } else {
+                    (!self.eof).then_some(DoubleEscaped)
                 }
-                if self.eof {
-                    return None;
-                }
-                Some(DoubleEscaped)
             }
             Text
             | LessThan
@@ -392,19 +389,24 @@ impl<'a> Tokenizer<'a> {
     /// are an end tag. The `</` is read.
     fn read_raw_end_tag(&mut self, raw: &str) -> bool {
         for letter in raw.bytes() {
-            let Some(c) = self.read() else { return false };
-            if !c.eq_ignore_ascii_case(&letter) {
-                self.back();
-                return false;
+            match self.read() {
+                Some(c) if c.eq_ignore_ascii_case(&letter) => {}
+                Some(_) => {
+                    self.back();
+                    return false;
+                }
+                None => return false,
             }
         }
-        let Some(c) = self.read() else { return false };
-        if is_blank(c) || c == b'/' || c == b'>' {
-            self.at -= 3 + raw.len();
-            return true;
-        }
-        self.back();
-        false
+        self.read().is_some_and(|c| {
+            if is_blank(c) || c == b'/' || c == b'>' {
+                self.at -= 3 + raw.len();
+                true
+            } else {
+                self.back();
+                false
+            }
+        })
     }
 
     /// Reads a start tag whose `<` and first letter are read.
@@ -448,14 +450,10 @@ impl<'a> Tokenizer<'a> {
             name,
             attributes: Vec::new(),
         };
-        if self.eof {
-            return tag;
+        if !self.eof {
+            self.skip_blanks();
         }
-        self.skip_blanks();
-        if self.eof {
-            return tag;
-        }
-        loop {
+        while !self.eof {
             match self.read() {
                 None | Some(b'>') => break,
                 Some(_) => self.back(),
@@ -469,9 +467,6 @@ impl<'a> Tokenizer<'a> {
                 tag.attributes.push(Attribute { key, span });
             }
             self.skip_blanks();
-            if self.eof {
-                break;
-            }
         }
         tag
     }
@@ -491,61 +486,52 @@ impl<'a> Tokenizer<'a> {
     }
 
     fn read_attribute_span(&mut self) -> Range<usize> {
-        let mut value = self.at..self.at;
+        let empty = self.at..self.at;
         self.skip_blanks();
-        if self.eof {
-            return value;
-        }
-        let Some(c) = self.read() else { return value };
-        if c == b'/' {
-            return value;
-        }
-        if c != b'=' {
-            self.back();
-            return value;
+        match (!self.eof).then(|| self.read()).flatten() {
+            None | Some(b'/') => return empty,
+            Some(b'=') => {}
+            Some(_) => {
+                self.back();
+                return empty;
+            }
         }
         self.skip_blanks();
-        if self.eof {
-            return value;
-        }
-        let Some(quote) = self.read() else {
-            return value;
+        let Some(quote) = (!self.eof).then(|| self.read()).flatten() else {
+            return empty;
         };
         match quote {
-            b'>' => self.back(),
+            b'>' => {
+                self.back();
+                empty
+            }
             b'\'' | b'"' => {
-                value = self.at..self.at;
-                loop {
-                    let Some(c) = self.read() else {
-                        value.end = self.at;
-                        return value;
-                    };
-                    if c == quote {
-                        value.end = self.at - 1;
-                        return value;
+                let start = self.at;
+                let end = loop {
+                    match self.read() {
+                        None => break self.at,
+                        Some(c) if c == quote => break self.at - 1,
+                        Some(_) => {}
                     }
-                }
+                };
+                start..end
             }
             _ => {
-                value = self.at - 1..self.at - 1;
-                loop {
-                    let Some(c) = self.read() else {
-                        value.end = self.at;
-                        return value;
-                    };
-                    if is_blank(c) {
-                        value.end = self.at - 1;
-                        return value;
+                let start = self.at - 1;
+                let end = loop {
+                    match self.read() {
+                        None => break self.at,
+                        Some(c) if is_blank(c) => break self.at - 1,
+                        Some(b'>') => {
+                            self.back();
+                            break self.at;
+                        }
+                        Some(_) => {}
                     }
-                    if c == b'>' {
-                        self.back();
-                        value.end = self.at;
-                        return value;
-                    }
-                }
+                };
+                start..end
             }
         }
-        value
     }
 
     /// Reads past the next `>`, or to the end.
@@ -1036,21 +1022,7 @@ pub(crate) fn flushes_at(html: &str) -> Option<usize> {
         match tokenizer.read_token() {
             Token::Eof => return None,
             Token::Start(tag) => {
-                let skipped = SKIP_TAGS.contains(&tag.name.as_str()) || tag.skipped_class(html);
-                let name = tag.name;
-                if INLINE_TAGS.contains(&name.as_str()) {
-                    history.push(name);
-                } else if VOID_TAGS.contains(&name.as_str()) {
-                    // A void tag does not flush, and it stays out of the
-                    // history.
-                } else if history
-                    .iter()
-                    .any(|open| INLINE_TAGS.contains(&open.as_str()))
-                {
-                    *promoted.entry(name).or_default() += 1;
-                } else if skipped {
-                    // Vale flushes a skipped element at its end tag.
-                } else {
+                if start_tag_flushes(tag, html, &mut history, &mut promoted).is_some() {
                     return Some(at);
                 }
             }
@@ -1071,6 +1043,35 @@ pub(crate) fn flushes_at(html: &str) -> Option<usize> {
     }
 }
 
+/// Updates inline/promoted tag state for a start tag and returns its name when
+/// it flushes the enclosing text.
+fn start_tag_flushes(
+    tag: Tag,
+    html: &str,
+    history: &mut Vec<String>,
+    promoted: &mut HashMap<String, usize>,
+) -> Option<String> {
+    let skipped = SKIP_TAGS.contains(&tag.name.as_str()) || tag.skipped_class(html);
+    let name = tag.name;
+    let is_inline = INLINE_TAGS.contains(&name.as_str());
+    let is_void = VOID_TAGS.contains(&name.as_str());
+    let inside_inline = history
+        .iter()
+        .any(|open| INLINE_TAGS.contains(&open.as_str()));
+    match (is_inline, is_void, inside_inline, skipped) {
+        (true, _, _, _) => {
+            history.push(name);
+            None
+        }
+        (false, true, _, _) | (false, false, false, true) => None,
+        (false, false, true, _) => {
+            *promoted.entry(name).or_default() += 1;
+            None
+        }
+        (false, false, false, false) => Some(name),
+    }
+}
+
 /// The bytes of `source` where a tag among the `tags` of a paragraph flushes
 /// the text before it, as Vale's walk does.
 ///
@@ -1087,21 +1088,7 @@ pub(crate) fn flush_tags(source: &str, tags: &[Range<usize>]) -> Vec<usize> {
         };
         match Tokenizer::new(html).read_token() {
             Token::Start(tag) => {
-                let skipped = SKIP_TAGS.contains(&tag.name.as_str()) || tag.skipped_class(html);
-                let name = tag.name;
-                if INLINE_TAGS.contains(&name.as_str()) {
-                    history.push(name);
-                } else if VOID_TAGS.contains(&name.as_str()) {
-                    // A void tag does not flush, and it stays out of the
-                    // history.
-                } else if history
-                    .iter()
-                    .any(|open| INLINE_TAGS.contains(&open.as_str()))
-                {
-                    *promoted.entry(name).or_default() += 1;
-                } else if skipped {
-                    // Vale flushes a skipped element at its end tag.
-                } else {
+                if let Some(name) = start_tag_flushes(tag, html, &mut history, &mut promoted) {
                     found.push(range.start);
                     history.clear();
                     history.push(name);
@@ -1221,23 +1208,29 @@ impl Walker {
         }
         let block_skip = skipped_class && !inline;
         let skips = SKIP_TAGS.contains(&name);
-        if form == TagForm::Start && !inline && (skips || block_skip) {
-            if block_skip {
-                self.class_block = Some((tag.name.clone(), 1, 0));
+        match form {
+            TagForm::Start if !inline && (skips || block_skip) => {
+                if block_skip {
+                    self.class_block = Some((tag.name.clone(), 1, 0));
+                }
+                self.in_block = true;
             }
-            self.in_block = true;
-        } else if self.in_block && (closes_class || form == TagForm::End && !inline && skips) {
-            self.in_block = false;
-            if closes_class {
-                self.class_block = None;
+            TagForm::Start | TagForm::End | TagForm::SelfClosing
+                if self.in_block
+                    && (closes_class || (form == TagForm::End && !inline && skips)) =>
+            {
+                self.in_block = false;
+                if closes_class {
+                    self.class_block = None;
+                }
             }
-        } else if form == TagForm::Start {
-            let flow = if inline || void { Flow::Inline } else { Flow::Block };
-            self.start(tag, flow);
-        } else if form == TagForm::End && inline {
-            self.end_inline(name);
-        } else if form == TagForm::SelfClosing && inline {
-            self.spacer.self_closing_inline();
+            TagForm::Start => {
+                let flow = if inline || void { Flow::Inline } else { Flow::Block };
+                self.start(tag, flow);
+            }
+            TagForm::End if inline => self.end_inline(name),
+            TagForm::SelfClosing if inline => self.spacer.self_closing_inline(),
+            TagForm::End | TagForm::SelfClosing => {}
         }
         if form == TagForm::End && !inline {
             self.walk.resets = true;
@@ -1355,22 +1348,21 @@ impl Walker {
         } else {
             Masking::None
         };
-        let Some(reading) = self.spacer.text(&decoded, self.last, masking) else {
-            return;
-        };
-        let code = mem::take(&mut self.code_next);
-        self.walk.resets = true;
-        self.nonblank |= reading.masked || body.chars().any(|c| !c.is_whitespace());
-        self.last = if reading.masked { Some('*') } else { body.chars().next_back() };
-        let kept = trim_blank(raw);
-        self.pieces.push(Piece {
-            range: range.start + kept.start..range.start + kept.end,
-            // The text of a code span reads as `x`, and not as `*`.
-            reading: Reading {
-                masked: reading.masked && !code,
-                ..reading
-            },
-        });
+        if let Some(reading) = self.spacer.text(&decoded, self.last, masking) {
+            let code = mem::take(&mut self.code_next);
+            self.walk.resets = true;
+            self.nonblank |= reading.masked || body.chars().any(|c| !c.is_whitespace());
+            self.last = if reading.masked { Some('*') } else { body.chars().next_back() };
+            let kept = trim_blank(raw);
+            self.pieces.push(Piece {
+                range: range.start + kept.start..range.start + kept.end,
+                // The text of a code span reads as `x`, and not as `*`.
+                reading: Reading {
+                    masked: reading.masked && !code,
+                    ..reading
+                },
+            });
+        }
     }
 
     /// Gives the text so far to the walk, under the tags that are open.

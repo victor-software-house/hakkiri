@@ -3,14 +3,13 @@
 //! Each test loads one `sequence` rule, lints Markdown input, and checks the
 //! alerts or the refusal.
 
-use std::error::Error;
-use std::time::{Duration, Instant};
+use std::{
+    error::Error,
+    time::{Duration, Instant},
+};
 
 use ctl_core::{formatdoc, indoc};
-use hakkiri::alert::Alert;
-use hakkiri::engine::lint;
-use hakkiri::rule::Rule;
-use hakkiri::{Language, parse};
+use hakkiri::{Language, alert::Alert, engine::lint, parse, rule::Rule};
 
 type TestResult = Result<(), Box<dyn Error>>;
 

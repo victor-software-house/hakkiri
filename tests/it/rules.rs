@@ -5,8 +5,7 @@
 
 use std::error::Error;
 
-use ctl_core::fixture::Suite;
-use ctl_core::{formatdoc, indoc};
+use ctl_core::{fixture::Suite, formatdoc, indoc};
 use hakkiri::rule::{Check, Level, LoadError, Rule, load_style};
 use rstest::rstest;
 
@@ -24,7 +23,11 @@ fn refused(text: &str) -> Result<(String, Option<usize>, String), Box<dyn Error>
         return Err(format!("expected one problem: {error}").into());
     };
     assert_eq!(problem.file, "Team/Rule.yml");
-    Ok((problem.field.clone(), problem.line, error.to_string()))
+    Ok((
+        problem.problem.field.clone(),
+        problem.problem.line,
+        error.to_string(),
+    ))
 }
 
 #[test]
@@ -43,7 +46,7 @@ fn a_folder_with_a_rule_and_a_readme() -> TestResult {
     root.file("Team/Other.yaml", "extends: grammar\n");
     let rules = load_style(&root.path().join("Team"))?;
     assert_eq!(rules.len(), 1);
-    assert_eq!(rules[0].name, "Team.Filler");
+    assert_eq!(rules[0].header.name, "Team.Filler");
     Ok(())
 }
 
@@ -178,7 +181,7 @@ fn a_rule_with_no_level() -> TestResult {
         message: m
         tokens: [very]
     "})?;
-    assert_eq!(rule.level, Level::Warning);
+    assert_eq!(rule.header.level, Level::Warning);
     Ok(())
 }
 
@@ -195,7 +198,7 @@ fn each_level_loads(#[case] name: &str, #[case] level: Level) -> TestResult {
             tokens: [a]
         "
     ))?;
-    assert_eq!(rule.level, level);
+    assert_eq!(rule.header.level, level);
     Ok(())
 }
 
@@ -256,7 +259,7 @@ fn a_tab_in_the_indentation() -> TestResult {
         return Err(format!("expected one problem: {error}").into());
     };
     assert_eq!(problem.file, "Team/Rule.yml");
-    assert_eq!(problem.line, Some(5), "{error}");
+    assert_eq!(problem.problem.line, Some(5), "{error}");
     Ok(())
 }
 
@@ -284,7 +287,7 @@ fn an_action_loads() -> TestResult {
         action:
           name: remove
     "})?;
-    let action = rule.action.ok_or("no action")?;
+    let action = rule.header.action.ok_or("no action")?;
     assert_eq!(action.name, "remove");
     assert_eq!(action.params, Vec::<String>::new());
     Ok(())
@@ -464,7 +467,7 @@ fn numeric_scalars_load_in_number_fields(#[case] grade: &str) -> TestResult {
         grade: {grade}
     "};
     let rule = load(&source)?;
-    assert_eq!(rule.name, "Team.Rule");
+    assert_eq!(rule.header.name, "Team.Rule");
     Ok(())
 }
 

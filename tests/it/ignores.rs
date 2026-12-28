@@ -25,13 +25,17 @@
 //! The comparison maps hakkiri's end to Vale's count for such a match.
 //! It compares the single-line ends as they are.
 
-use std::collections::BTreeSet;
-use std::error::Error;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeSet,
+    error::Error,
+    fs,
+    path::{Path, PathBuf},
+};
 
-use ctl_core::fixture::{Root, Suite};
-use ctl_core::indoc;
+use ctl_core::{
+    fixture::{Root, Suite},
+    indoc,
+};
 use rstest::rstest;
 use serde_json::Value;
 

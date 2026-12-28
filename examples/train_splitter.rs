@@ -14,15 +14,20 @@
 //! paragraphs. A `--text` file contains plain text.
 //! `mise run splitter:train` runs this after `mise run splitter:fetch`.
 
-use std::error::Error;
-use std::fmt::Write as _;
-use std::path::{Path, PathBuf};
-use std::time::Instant;
-use std::{env, fs};
+use std::{
+    env,
+    error::Error,
+    fmt::Write as _,
+    fs,
+    path::{Path, PathBuf},
+    time::Instant,
+};
 
 use ctl_core::indoc;
-use hakkiri::splitter::{Summary, train};
-use hakkiri::{Language, Node, Scope, Tree, parse};
+use hakkiri::{
+    Language, Node, Scope, Tree, parse,
+    splitter::{Summary, train},
+};
 
 type Outcome<T> = Result<T, Box<dyn Error>>;
 

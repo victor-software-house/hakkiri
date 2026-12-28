@@ -12,10 +12,12 @@
 //! | `starter` | word | A word that starts sentences. |
 //! | `orthography` | word, bits | How the word was capitalized where it was seen. |
 
-use std::collections::{HashMap, HashSet};
-use std::error::Error;
-use std::fmt;
-use std::sync::LazyLock;
+use std::{
+    collections::{HashMap, HashSet},
+    error::Error,
+    fmt,
+    sync::LazyLock,
+};
 
 use crate::assets::SPLITTER_MODEL;
 

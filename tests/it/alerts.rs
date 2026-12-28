@@ -6,15 +6,20 @@
 mod formats;
 mod rules;
 
-use std::error::Error;
-use std::path::Path;
-use std::time::{Duration, Instant};
+use std::{
+    error::Error,
+    path::Path,
+    time::{Duration, Instant},
+};
 
 use ctl_core::{formatdoc, indoc};
-use hakkiri::alert::Alert;
-use hakkiri::engine::lint;
-use hakkiri::rule::{Level, Rule};
-use hakkiri::{Language, parse};
+use hakkiri::{
+    Language,
+    alert::Alert,
+    engine::lint,
+    parse,
+    rule::{Level, Rule},
+};
 
 type TestResult = Result<(), Box<dyn Error>>;
 
@@ -142,7 +147,10 @@ fn per_rule(found: &[Alert]) -> Vec<(&str, usize)> {
         .map(|(name, _)| {
             (
                 *name,
-                found.iter().filter(|alert| alert.rule == *name).count(),
+                found
+                    .iter()
+                    .filter(|alert| alert.header.name == *name)
+                    .count(),
             )
         })
         .collect()
@@ -184,8 +192,8 @@ fn a_word_in_a_sentence() -> TestResult {
     let [alert] = found.as_slice() else {
         return Err(format!("expected one alert: {found:?}").into());
     };
-    assert_eq!(alert.rule, "Team.Very");
-    assert_eq!(alert.level, Level::Error);
+    assert_eq!(alert.header.name, "Team.Very");
+    assert_eq!(alert.header.level, Level::Error);
     assert_eq!(alert.message, "Drop 'very'.");
     assert_eq!(place(alert), (1, 7, 10));
     assert_eq!(alert.matched, "very");
@@ -208,7 +216,7 @@ fn a_rule_sets_a_link_and_a_description() -> TestResult {
         return Err(format!("expected one alert: {found:?}").into());
     };
     assert_eq!(alert.description, "Drop 'very' for a plainer word.");
-    assert_eq!(alert.link, "https://example.test/very");
+    assert_eq!(alert.header.link, "https://example.test/very");
     Ok(())
 }
 
@@ -514,7 +522,7 @@ fn two_rules_on_one_line() -> TestResult {
     assert_eq!(
         found
             .iter()
-            .map(|alert| (alert.rule.as_str(), alert.first_column))
+            .map(|alert| (alert.header.name.as_str(), alert.first_column))
             .collect::<Vec<_>>(),
         [("Team.A", 7), ("Team.B", 12)]
     );

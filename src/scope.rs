@@ -8,11 +8,9 @@
 //! Its last piece can be a language, by any name, alias or extension in
 //! langdex. The language limits the part to nodes in that language.
 
-use std::error::Error;
-use std::fmt;
+use std::{error::Error, fmt};
 
-use crate::language::Language as Reader;
-use crate::tree::Scope as NodeScope;
+use crate::{language::Language as Reader, tree::Scope as NodeScope};
 
 /// A language a scope part names.
 type Language = &'static langdex::Language;
@@ -100,15 +98,14 @@ pub struct Selector {
 /// `text` alone is the prose leaves.
 /// It does not reach the scopes below it, which are the comments.
 fn named(part: &str, name: &str) -> bool {
-    if part == "text" {
-        return name == "text";
+    match part {
+        "text" => name == "text",
+        // Vale's `table` is the cells, and has no scope for a row.
+        "table" if name == "table.row" => false,
+        _ => name
+            .strip_prefix(part)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('.')),
     }
-    // Vale's `table` is the cells, and has no scope for a row.
-    if part == "table" && name == "table.row" {
-        return false;
-    }
-    name.strip_prefix(part)
-        .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
 }
 
 /// Whether a scope part is positive or negated with `~`.
@@ -151,6 +148,29 @@ fn is_scope(name: &str) -> bool {
         || NodeScope::ALL.iter().any(|scope| named(name, scope.name()))
 }
 
+/// Splits one trimmed scope part into its scope names and optional trailing
+/// language.
+fn parse_part(written: &str, polarity: Polarity) -> Option<(Vec<&str>, Option<Language>)> {
+    let front = written.starts_with("frontmatter.") || written.starts_with("text.frontmatter.");
+    let front_lang = front
+        .then(|| {
+            let (rest, piece) = written.rsplit_once('.')?;
+            let named_parts = scope_names(rest, polarity)?;
+            let language = langdex::by_extension(piece).or_else(|| langdex::by_name(piece))?;
+            matches!(Reader::of(language), Some(Reader::Markdown | Reader::Mdx))
+                .then_some((named_parts, Some(language)))
+        })
+        .flatten();
+    front_lang
+        .or_else(|| scope_names(written, polarity).map(|parts| (parts, None)))
+        .or_else(|| {
+            let (rest, piece) = written.rsplit_once('.')?;
+            let named_parts = scope_names(rest, polarity)?;
+            let language = langdex::by_name(piece)?;
+            Some((named_parts, Some(language)))
+        })
+}
+
 impl Selector {
     /// Parses the items of a rule's `scope`. No item reads as `text`.
     ///
@@ -182,26 +202,8 @@ impl Selector {
                 //
                 // Any other part ends in a language only when the whole part is
                 // not a scope, and the rest of it is one.
-                let front =
-                    written.starts_with("frontmatter.") || written.starts_with("text.frontmatter.");
-                let (named_parts, language) = if front
-                    && let Some((rest, piece)) = written.rsplit_once('.')
-                    && let Some(named_parts) = scope_names(rest, polarity)
-                    && let Some(language) =
-                        langdex::by_extension(piece).or_else(|| langdex::by_name(piece))
-                    && matches!(Reader::of(language), Some(Reader::Markdown | Reader::Mdx))
-                {
-                    (named_parts, Some(language))
-                } else if let Some(named_parts) = scope_names(written, polarity) {
-                    (named_parts, None)
-                } else if let Some((rest, piece)) = written.rsplit_once('.')
-                    && let Some(named_parts) = scope_names(rest, polarity)
-                    && let Some(language) = langdex::by_name(piece)
-                {
-                    (named_parts, Some(language))
-                } else {
-                    return Err(refuse("is not a scope hakkiri defines"));
-                };
+                let (named_parts, language) = parse_part(written, polarity)
+                    .ok_or_else(|| refuse("is not a scope hakkiri defines"))?;
                 let last = named_parts.len();
                 for (index, name) in named_parts.into_iter().enumerate() {
                     parts.push(Part {
@@ -291,44 +293,41 @@ impl Alternative {
             .any(|part| !part.negated && part.name == "sentence")
     }
 
-    fn selects(&self, names: &[&str], around: &[&str], languages: &[Language], unit: Unit) -> bool {
-        // A sentence is read for an item that names sentences, and only that
-        // one: an item such as `heading` reads the whole heading.
-        if unit == Unit::Sentence && !self.wants_sentences() {
-            return false;
-        }
-        // An item whose every part names another language selects nothing,
-        // whether its parts are negated or not.
-        if self.parts.iter().all(|part| !part.applies_to(languages)) {
-            return false;
-        }
+    fn matches_positive(
+        &self,
+        names: &[&str],
+        around: &[&str],
+        languages: &[Language],
+        unit: Unit,
+    ) -> bool {
         let mut has_positive = false;
         let mut names_the_block = false;
-        for part in &self.parts {
-            if part.negated {
-                continue;
-            }
+        for part in self.parts.iter().filter(|part| !part.negated) {
             has_positive = true;
-            if part.name == "sentence" {
-                if unit != Unit::Sentence {
-                    return false;
-                }
-                names_the_block = true;
-            } else if names.iter().any(|name| named(&part.name, name)) {
-                names_the_block = true;
-            } else if !around.iter().any(|name| named(&part.name, name)) {
-                return false;
-            }
             if !part.applies_to(languages) {
                 return false;
             }
+            match (
+                part.name == "sentence",
+                names.iter().any(|name| named(&part.name, name)),
+                around.iter().any(|name| named(&part.name, name)),
+            ) {
+                (true, _, _) if unit == Unit::Sentence => names_the_block = true,
+                (true, _, _) | (false, false, false) => return false,
+                (false, true, _) => names_the_block = true,
+                (false, false, true) => {}
+            }
         }
-        if !has_positive && !names.contains(&"text") {
-            return false;
-        }
-        if has_positive && !names_the_block {
-            return false;
-        }
+        if has_positive { names_the_block } else { names.contains(&"text") }
+    }
+
+    fn selects(&self, names: &[&str], around: &[&str], languages: &[Language], unit: Unit) -> bool {
+        // A sentence is read for an item that names sentences, and only that
+        // one: an item such as `heading` reads the whole heading.
+        // An item whose every part names another language selects nothing,
+        // whether its parts are negated or not.
+        let unit_ok = unit != Unit::Sentence || self.wants_sentences();
+        let any_language = self.parts.iter().any(|part| part.applies_to(languages));
         // A negated part that names the element around the block leaves the
         // block out, so `title & ~link` selects no title of a link.
         // The names of inline elements are read as blank in a block that has
@@ -338,7 +337,10 @@ impl Alternative {
                 && part.applies_to(languages)
                 && around.iter().any(|name| named(&part.name, name))
         });
-        !excluded_by_around
+        unit_ok
+            && any_language
+            && self.matches_positive(names, around, languages, unit)
+            && !excluded_by_around
             && self
                 .parts
                 .iter()

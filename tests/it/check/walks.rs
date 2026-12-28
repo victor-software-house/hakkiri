@@ -260,8 +260,7 @@ fn a_file_named_two_ways_is_linted_once() -> TestResult {
 #[cfg(unix)]
 #[test]
 fn a_walk_from_a_folder_that_holds_the_root_leaves_the_siblings_alone() -> TestResult {
-    use std::fs::Permissions;
-    use std::os::unix::fs::PermissionsExt;
+    use std::{fs::Permissions, os::unix::fs::PermissionsExt};
 
     let suite = Suite::new("check-prune");
     let root = nested(&suite, "prune");

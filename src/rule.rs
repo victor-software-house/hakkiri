@@ -23,30 +23,37 @@ mod inherit;
 mod package;
 mod schema;
 
-use std::collections::HashMap;
-use std::error::Error;
-use std::fs::{self, DirEntry};
-use std::ops::Range;
-use std::path::{Path, PathBuf};
-use std::{fmt, io};
+use std::{
+    collections::HashMap,
+    error::Error,
+    fmt,
+    fs::{self, DirEntry},
+    io,
+    ops::Range,
+    path::{Path, PathBuf},
+};
 
-use ctl_core::input::{Input, InputError};
+use ctl_core::input::{Input, InputError, Problem};
 use serde::de::DeserializeOwned;
 
-use self::build::Source;
 pub(crate) use self::build::term_pattern;
 pub use self::cases::{TestCase, alert_lines, cases_from_text};
-use self::schema::{
-    CapitalizationFields, ConditionalFields, ConsistencyFields, ExistenceFields, MetricFields,
-    OccurrenceFields, Probe, ReadabilityFields, RepetitionFields, ScopeProbe, SequenceFields,
-    SpellingFields, SubstitutionFields,
+use self::{
+    build::Source,
+    schema::{
+        CapitalizationFields, ConditionalFields, ConsistencyFields, ExistenceFields, MetricFields,
+        OccurrenceFields, Probe, ReadabilityFields, RepetitionFields, ScopeProbe, SequenceFields,
+        SpellingFields, SubstitutionFields,
+    },
 };
-use crate::assets::{VALE_REPETITION, VALE_SPELLING};
-use crate::dictionary::Speller;
-use crate::formula::Formula;
-use crate::pattern::{Pattern, PatternError};
-use crate::scope::Selector;
-use crate::strcase::{Sentence, Title};
+use crate::{
+    assets::{VALE_REPETITION, VALE_SPELLING},
+    dictionary::Speller,
+    formula::Formula,
+    pattern::{Pattern, PatternError},
+    scope::Selector,
+    strcase::{Sentence, Title},
+};
 
 /// How serious an alert is.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -146,26 +153,33 @@ enum Recipe {
     Fixed,
 }
 
-/// One rule: a check, what it reports, and the text it reads.
-#[derive(Debug)]
-pub struct Rule {
+/// The identity and guidance a rule stamps onto each of its alerts.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Header {
     /// The style folder, a dot, and the file name without its extension, such
     /// as `Team.Filler`.
     pub name: String,
     /// The level of the rule's alerts.
     pub level: Level,
+    /// A link to more about the rule, empty when the rule has none.
+    pub link: String,
+    /// The rule's `action`. Nothing applies it.
+    pub action: Option<Action>,
+}
+
+/// One rule: a check, what it reports, and the text it reads.
+#[derive(Debug)]
+pub struct Rule {
+    /// The rule's name, default level, link and suggested action.
+    pub header: Header,
     /// The message of the rule's alerts, with `%s` for what the check gives.
     pub message: String,
     /// A longer message, empty when the rule has none.
     pub description: String,
-    /// A link to more about the rule, empty when the rule has none.
-    pub link: String,
     /// The most alerts the rule reports in one file, or 0 for no limit.
     pub limit: usize,
     /// The text the rule reads, from its `scope`.
     pub scope: Selector,
-    /// The rule's `action`.
-    pub action: Option<Action>,
     /// The test cases of the rule file, which `check` loads and never runs.
     pub tests: Vec<TestCase>,
     /// What the rule checks.
@@ -605,17 +619,38 @@ pub struct Spelling {
 pub struct LoadProblem {
     /// The rule file, or the style folder when it could not be read.
     pub file: String,
-    /// The 1-based line, when known.
-    pub line: Option<usize>,
-    /// The 1-based column, when known.
-    pub column: Option<usize>,
-    /// The field it concerns, empty for a problem with the whole file.
-    pub field: String,
-    /// What a person changes to fix it.
-    pub message: String,
+    /// Where the fault sits and what a person changes to fix it.
+    pub problem: Problem,
     /// Whether the rule is valid Vale that hakkiri cannot run, such as a
     /// `script` rule. A config turns such a rule `off` to leave it out.
     pub unrunnable: bool,
+}
+
+impl LoadProblem {
+    /// A problem in `file`, placed at `line` and `column` when known.
+    #[must_use]
+    pub fn at(
+        file: impl Into<String>,
+        line: Option<usize>,
+        column: Option<usize>,
+        field: impl Into<String>,
+        message: impl Into<String>,
+    ) -> Self {
+        Self {
+            file: file.into(),
+            problem: Problem::new(message)
+                .field(field)
+                .maybe_line(line)
+                .maybe_column(column),
+            unrunnable: false,
+        }
+    }
+
+    /// A problem with the whole `file`, on no line and no field.
+    #[must_use]
+    pub fn whole(file: impl Into<String>, message: impl Into<String>) -> Self {
+        Self::at(file, None, None, String::new(), message)
+    }
 }
 
 /// Why rules did not load: every problem found.
@@ -627,21 +662,21 @@ pub struct LoadError {
 
 impl fmt::Display for LoadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for (index, problem) in self.problems.iter().enumerate() {
+        for (index, item) in self.problems.iter().enumerate() {
             if index > 0 {
                 writeln!(f)?;
             }
-            write!(f, "{}", problem.file)?;
-            if let Some(line) = problem.line {
+            write!(f, "{}", item.file)?;
+            if let Some(line) = item.problem.line {
                 write!(f, ":{line}")?;
-                if let Some(column) = problem.column {
+                if let Some(column) = item.problem.column {
                     write!(f, ":{column}")?;
                 }
             }
-            if problem.field.is_empty() {
-                write!(f, ": {}", problem.message)?;
+            if item.problem.field.is_empty() {
+                write!(f, ": {}", item.problem.message)?;
             } else {
-                write!(f, ": {}: {}", problem.field, problem.message)?;
+                write!(f, ": {}: {}", item.problem.field, item.problem.message)?;
             }
         }
         Ok(())
@@ -667,10 +702,7 @@ impl From<InputError> for LoadError {
                 .into_iter()
                 .map(|problem| LoadProblem {
                     file: error.name.clone(),
-                    line: problem.line,
-                    column: problem.column,
-                    field: problem.field,
-                    message: problem.message,
+                    problem,
                     unrunnable: false,
                 })
                 .collect(),
@@ -789,13 +821,8 @@ impl Rule {
         accepted: &[String],
         params: &[(String, Param)],
     ) -> Result<Self, LoadError> {
-        let refuse = |field: &str, message: String| LoadProblem {
-            file: self.name.clone(),
-            line: None,
-            column: None,
-            field: field.to_owned(),
-            message,
-            unrunnable: false,
+        let refuse = |field: &str, message: String| {
+            LoadProblem::at(self.header.name.as_str(), None, None, field, message)
         };
         let problems: Vec<LoadProblem> = params
             .iter()
@@ -805,7 +832,7 @@ impl Rule {
                         field,
                         format!(
                             "is not a parameter: set the level with the rule's own setting, such as `{}: warning`",
-                            self.name
+                            self.header.name
                         ),
                     ))
                 } else if NOT_PARAMETERS.contains(&field.as_str()) {
@@ -813,7 +840,7 @@ impl Rule {
                         field,
                         format!(
                             "is not adjustable as a parameter: extend `{}` in a style instead",
-                            self.name
+                            self.header.name
                         ),
                     ))
                 } else {
@@ -830,7 +857,7 @@ impl Rule {
                 text,
                 package,
             } => Self::read(
-                &self.name,
+                &self.header.name,
                 file,
                 text,
                 package.as_deref(),
@@ -902,12 +929,8 @@ impl Rule {
         if let Some(reason) = unrunnable(probe, input)? {
             return Err(LoadError {
                 problems: vec![LoadProblem {
-                    file: file.to_owned(),
-                    line: None,
-                    column: None,
-                    field: reason.0.to_owned(),
-                    message: reason.1,
                     unrunnable: true,
+                    ..LoadProblem::at(file, None, None, reason.0, reason.1)
                 }],
             });
         }
@@ -962,9 +985,9 @@ fn unrunnable(probe: &Probe, input: &Input) -> Result<Option<(&'static str, Stri
 /// `error` with the lines and columns it names taken out, for a rule read
 /// from merged text, whose lines nobody wrote.
 fn unplaced(mut error: LoadError) -> LoadError {
-    for problem in &mut error.problems {
-        problem.line = None;
-        problem.column = None;
+    for item in &mut error.problems {
+        item.problem.line = None;
+        item.problem.column = None;
     }
     error
 }
@@ -1103,23 +1126,8 @@ pub struct Style {
 pub struct Unrunnable {
     /// The rule's name, such as `Readability.Polysyllables`.
     pub name: String,
-    /// The rule file.
-    pub file: String,
-    /// The field that makes it so, such as `extends`.
-    pub field: String,
-    /// What hakkiri does not run.
-    pub message: String,
-}
-
-fn problem(file: &str, message: String) -> LoadProblem {
-    LoadProblem {
-        file: file.to_owned(),
-        line: None,
-        column: None,
-        field: String::new(),
-        message,
-        unrunnable: false,
-    }
+    /// The problem that makes the rule unrunnable.
+    pub problem: LoadProblem,
 }
 
 /// Reads every rule file under the style folder `folder`.
@@ -1150,7 +1158,7 @@ pub fn read_style(
     accepted: &[String],
 ) -> Result<Style, LoadError> {
     let unread = |file: &Path, message: String| LoadError {
-        problems: vec![problem(&file.display().to_string(), message)],
+        problems: vec![LoadProblem::whole(file.display().to_string(), message)],
     };
     if folder.file_name().and_then(|name| name.to_str()).is_none() {
         return Err(unread(folder, "the style folder has no name".to_owned()));
@@ -1171,12 +1179,12 @@ pub fn read_style(
         let name = match rule_name(folder, &path) {
             Ok(name) => name,
             Err(message) => {
-                names.push(problem(&file, message));
+                names.push(LoadProblem::whole(&file, message));
                 continue;
             }
         };
         if let Some(first) = by_name.get(&name) {
-            names.push(problem(
+            names.push(LoadProblem::whole(
                 &file,
                 format!(
                     "the rule `{name}` is also the name of `{}`: a rule name ends at the first dot of the file name, so rename one file",
@@ -1188,7 +1196,7 @@ pub fn read_style(
         }
         let read = fs::read_to_string(&path)
             .map_err(|error| LoadError {
-                problems: vec![problem(&file, error.to_string())],
+                problems: vec![LoadProblem::whole(&file, error.to_string())],
             })
             .and_then(|text| {
                 Rule::from_text_searching(&name, &file, &text, package, search, accepted)
@@ -1197,20 +1205,21 @@ pub fn read_style(
             Ok(rule) => {
                 // The later file wins, as in Vale: it replaces an earlier
                 // rule of the name, runnable or not.
-                unrunnable.retain(|earlier: &Unrunnable| earlier.name != rule.name);
-                match rules.iter_mut().find(|earlier| earlier.name == rule.name) {
+                unrunnable.retain(|earlier: &Unrunnable| earlier.name != rule.header.name);
+                match rules
+                    .iter_mut()
+                    .find(|earlier| earlier.header.name == rule.header.name)
+                {
                     Some(slot) => *slot = rule,
                     None => rules.push(rule),
                 }
             }
             Err(error) if error.is_unrunnable() => {
-                rules.retain(|earlier| earlier.name != name);
+                rules.retain(|earlier| earlier.header.name != name);
                 unrunnable.retain(|earlier| earlier.name != name);
                 unrunnable.extend(error.problems.into_iter().map(|problem| Unrunnable {
                     name: name.clone(),
-                    file: problem.file,
-                    field: problem.field,
-                    message: problem.message,
+                    problem,
                 }));
             }
             Err(error) => problems.extend(error.problems),
@@ -1241,14 +1250,7 @@ pub fn load_style(folder: &Path) -> Result<Vec<Rule>, LoadError> {
         .unwrap_or_else(|| Path::new("."));
     let style = read_style(folder, &[package.to_path_buf()], &[])?;
     let mut problems = style.names;
-    problems.extend(style.unrunnable.into_iter().map(|rule| LoadProblem {
-        file: rule.file,
-        line: None,
-        column: None,
-        field: rule.field,
-        message: rule.message,
-        unrunnable: true,
-    }));
+    problems.extend(style.unrunnable.into_iter().map(|rule| rule.problem));
     if problems.is_empty() { Ok(style.rules) } else { Err(LoadError { problems }) }
 }
 

@@ -4,14 +4,10 @@
 //! Each test loads one `consistency` rule, lints Markdown input, and checks the
 //! alerts.
 
-use std::error::Error;
-use std::fs;
+use std::{error::Error, fs};
 
 use ctl_core::{formatdoc, indoc};
-use hakkiri::alert::Alert;
-use hakkiri::engine::lint;
-use hakkiri::rule::Rule;
-use hakkiri::{Language, parse};
+use hakkiri::{Language, alert::Alert, engine::lint, parse, rule::Rule};
 
 use crate::common::fixture;
 
@@ -92,7 +88,7 @@ fn two_pairs_one_mixed() -> TestResult {
         "The advisor likes color. The adviser likes color.\n",
     )?;
     assert_eq!(found.len(), 1);
-    assert_eq!(found[0].rule, "Team.Spelling");
+    assert_eq!(found[0].header.name, "Team.Spelling");
     assert_eq!(found[0].matched, "adviser");
     Ok(())
 }

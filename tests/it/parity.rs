@@ -10,13 +10,10 @@
 //! Vale prints no value for them.
 //! hakkiri measures the prose of a code file's comments.
 
-use std::error::Error;
-use std::fs;
+use std::{error::Error, fs};
 
 use ctl_core::formatdoc;
-use hakkiri::engine::lint;
-use hakkiri::rule::Rule;
-use hakkiri::{Language, parse};
+use hakkiri::{Language, engine::lint, parse, rule::Rule};
 
 use crate::common::fixture;
 
@@ -54,8 +51,8 @@ fn measure(source: &str) -> Result<[f64; 4], Box<dyn Error>> {
     for (slot, rule) in values.iter_mut().zip(&rules) {
         let alert = alerts
             .iter()
-            .find(|alert| alert.rule == rule.name)
-            .ok_or_else(|| format!("no value for {}", rule.name))?;
+            .find(|alert| alert.header.name == rule.header.name)
+            .ok_or_else(|| format!("no value for {}", rule.header.name))?;
         *slot = alert.message.parse()?;
     }
     values[0] /= 1_000_000.0;
@@ -81,10 +78,9 @@ fn flesch_kincaid_matches_vale() -> TestResult {
         let extension = if *format == "txt" { "md" } else { *format };
         let source = fs::read_to_string(root.join(format!("inputs/{id}.{extension}")))?;
         let [got_score, got_words, got_sentences, got_syllables] = measure(&source)?;
-        let vale = [words, sentences, syllables].map(|cell| cell.parse::<f64>());
-        let [Ok(vale_words), Ok(vale_sentences), Ok(vale_syllables)] = vale else {
-            return Err(format!("a bad count in {row}").into());
-        };
+        let vale_words: f64 = words.parse()?;
+        let vale_sentences: f64 = sentences.parse()?;
+        let vale_syllables: f64 = syllables.parse()?;
         let vale_score: f64 = score.parse()?;
         let same_counts = (got_words - vale_words).abs() < 0.5
             && (got_sentences - vale_sentences).abs() < 0.5

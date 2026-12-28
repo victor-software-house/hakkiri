@@ -15,14 +15,18 @@
 //! file. It lays a config's parameters over the fields last, as a bare key
 //! replaces a field of a rule.
 
-use std::collections::BTreeMap;
-use std::fmt::Write as _;
-use std::path::PathBuf;
-use std::{fmt, fs};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Write as _},
+    fs,
+    path::PathBuf,
+};
 
 use ctl_core::input::Input;
-use serde::Deserialize;
-use serde::de::{self, Deserializer, MapAccess, SeqAccess, Visitor};
+use serde::{
+    Deserialize,
+    de::{self, Deserializer, MapAccess, SeqAccess, Visitor},
+};
 
 use super::{LoadError, LoadProblem, Param};
 
@@ -190,33 +194,20 @@ fn write_map(map: &Fields, out: &mut String) -> Result<(), String> {
 
 /// A problem with a rule file, with the field it concerns and no line: the
 /// merged text has none a person wrote.
-fn problem(file: &str, field: &str, message: impl Into<String>) -> LoadProblem {
-    LoadProblem {
-        file: file.to_owned(),
-        line: None,
-        column: None,
-        field: field.to_owned(),
-        message: message.into(),
-        unrunnable: false,
-    }
+fn problem(file: &str, field: &str, message: impl Into<String>) -> Box<LoadProblem> {
+    Box::new(LoadProblem::at(file, None, None, field, message))
 }
 
 /// The fields of the rule file `text`, called `file` in errors.
-fn parse(file: &str, text: &str) -> Result<Fields, LoadProblem> {
+fn parse(file: &str, text: &str) -> Result<Fields, Box<LoadProblem>> {
     match Input::new(file, text).parse::<Node>() {
         Ok(Node::Map(fields)) => Ok(fields),
         Ok(_) => Err(problem(file, "", "a rule file is a mapping of fields")),
-        Err(error) => Err(error.problems.into_iter().next().map_or_else(
-            || problem(file, "", "is not YAML"),
-            |first| LoadProblem {
-                file: file.to_owned(),
-                line: first.line,
-                column: first.column,
-                field: first.field,
-                message: first.message,
-                unrunnable: false,
-            },
-        )),
+        Err(error) => Err(LoadError::from(error)
+            .problems
+            .into_iter()
+            .next()
+            .map_or_else(|| problem(file, "", "is not YAML"), Box::new)),
     }
 }
 
@@ -277,8 +268,8 @@ pub(super) fn merged(
     search: &[PathBuf],
     params: &[(String, Param)],
 ) -> Result<String, LoadError> {
-    let fail = |problem| LoadError {
-        problems: vec![problem],
+    let fail = |problem: Box<LoadProblem>| LoadError {
+        problems: vec![*problem],
     };
     let child = parse(file, text).map_err(fail)?;
     let mut fields = flatten(child, file, &mut Vec::new(), search).map_err(fail)?;
@@ -290,6 +281,37 @@ pub(super) fn merged(
     Ok(out)
 }
 
+/// Rejects a parent reference that is built-in, exceeds the depth limit, or
+/// forms a cycle.
+fn check_parent(extends: &str, seen: &[String], file: &str) -> Result<(), Box<LoadProblem>> {
+    match (
+        extends.starts_with("Vale."),
+        seen.len() >= MAX_DEPTH,
+        seen.iter().any(|item| item == extends),
+    ) {
+        (true, _, _) => Err(problem(
+            file,
+            "extends",
+            format!(
+                "`{extends}` is a built-in rule generated at runtime; it has no file to extend"
+            ),
+        )),
+        (false, true, _) => Err(problem(
+            file,
+            "extends",
+            format!(
+                "the inheritance chain is over {MAX_DEPTH} rules deep at `{extends}`; is there a cycle?"
+            ),
+        )),
+        (false, false, true) => Err(problem(
+            file,
+            "extends",
+            format!("inheritance cycle: `{extends}` is already in this chain"),
+        )),
+        (false, false, false) => Ok(()),
+    }
+}
+
 /// `fields`, the rule file `file`, with the parent it extends laid underneath,
 /// and that parent's own.
 fn flatten(
@@ -297,47 +319,21 @@ fn flatten(
     file: &str,
     seen: &mut Vec<String>,
     search: &[PathBuf],
-) -> Result<Fields, LoadProblem> {
+) -> Result<Fields, Box<LoadProblem>> {
     let extends = match fields.get("extends") {
         Some(Node::Text(value)) if is_rule_ref(value) => value.clone(),
         _ => {
-            for key in fields.keys() {
-                if key.ends_with(['+', '-']) {
-                    return Err(problem(
-                        file,
-                        key,
-                        "needs a parent: only a rule that extends another rule can use `+` or `-`",
-                    ));
-                }
+            if let Some(key) = fields.keys().find(|key| key.ends_with(['+', '-'])) {
+                return Err(problem(
+                    file,
+                    key,
+                    "needs a parent: only a rule that extends another rule can use `+` or `-`",
+                ));
             }
             return Ok(fields);
         }
     };
-    if extends.starts_with("Vale.") {
-        return Err(problem(
-            file,
-            "extends",
-            format!(
-                "`{extends}` is a built-in rule generated at runtime; it has no file to extend"
-            ),
-        ));
-    }
-    if seen.len() >= MAX_DEPTH {
-        return Err(problem(
-            file,
-            "extends",
-            format!(
-                "the inheritance chain is over {MAX_DEPTH} rules deep at `{extends}`; is there a cycle?"
-            ),
-        ));
-    }
-    if seen.contains(&extends) {
-        return Err(problem(
-            file,
-            "extends",
-            format!("inheritance cycle: `{extends}` is already in this chain"),
-        ));
-    }
+    check_parent(&extends, seen, file)?;
     let path = resolve(&extends, search).map_err(|message| problem(file, "extends", message))?;
     let shown = path.display().to_string();
     let text = fs::read_to_string(&path).map_err(|error| problem(&shown, "", error.to_string()))?;
@@ -352,7 +348,7 @@ fn flatten(
 }
 
 /// `child` laid over `parent`.
-fn overlay(parent: Fields, child: &Fields, file: &str) -> Result<Fields, LoadProblem> {
+fn overlay(parent: Fields, child: &Fields, file: &str) -> Result<Fields, Box<LoadProblem>> {
     let mut out = parent;
     for (key, value) in child {
         let base = key.trim_end_matches(['+', '-']);
@@ -374,54 +370,57 @@ fn overlay(parent: Fields, child: &Fields, file: &str) -> Result<Fields, LoadPro
     Ok(out)
 }
 
+#[derive(Clone, Copy)]
+enum EditOp {
+    Add,
+    Remove,
+}
+
 /// The value a `key+` or `key-` edit of `parent` gives.
 fn edit(parent: Option<&Node>, value: &Node, key: &str, base: &str) -> Result<Node, String> {
-    let add = key.ends_with('+');
-    match parent {
-        Some(Node::List(have)) => {
-            let Node::List(entries) = value else {
-                return Err("needs a list".to_owned());
-            };
-            if add {
-                let mut out = have.clone();
-                out.extend(entries.iter().cloned());
-                return Ok(Node::List(out));
-            }
+    let op = if key.ends_with('+') { EditOp::Add } else { EditOp::Remove };
+    match (parent, op, value) {
+        (Some(Node::List(have)), EditOp::Add, Node::List(entries)) => {
+            let mut out = have.clone();
+            out.extend(entries.iter().cloned());
+            Ok(Node::List(out))
+        }
+        (Some(Node::List(have)), EditOp::Remove, Node::List(entries)) => {
             let mut out = have.clone();
             for entry in entries {
-                let Some(at) = out.iter().position(|existing| existing == entry) else {
-                    return Err(format!(
-                        "the parent has no entry `{}` to remove",
-                        entry.shown()
-                    ));
-                };
+                let at = out
+                    .iter()
+                    .position(|existing| existing == entry)
+                    .ok_or_else(|| {
+                        format!("the parent has no entry `{}` to remove", entry.shown())
+                    })?;
                 out.remove(at);
             }
             Ok(Node::List(out))
         }
-        Some(Node::Map(have)) => {
-            if add {
-                let Node::Map(entries) = value else {
-                    return Err("needs a mapping".to_owned());
-                };
-                let mut out = have.clone();
-                out.extend(entries.iter().map(|(k, v)| (k.clone(), v.clone())));
-                return Ok(Node::Map(out));
-            }
-            let Node::List(names) = value else {
-                return Err("needs a list of keys to remove".to_owned());
-            };
+        (Some(Node::List(_)), EditOp::Add | EditOp::Remove, _) => Err("needs a list".to_owned()),
+        (Some(Node::Map(have)), EditOp::Add, Node::Map(entries)) => {
+            let mut out = have.clone();
+            out.extend(entries.iter().map(|(k, v)| (k.clone(), v.clone())));
+            Ok(Node::Map(out))
+        }
+        (Some(Node::Map(_)), EditOp::Add, _) => Err("needs a mapping".to_owned()),
+        (Some(Node::Map(have)), EditOp::Remove, Node::List(names)) => {
             let mut out = have.clone();
             for name in names {
                 let shown = name.shown();
-                if out.remove(&shown).is_none() {
-                    return Err(format!("the parent has no entry `{shown}` to remove"));
-                }
+                out.remove(&shown)
+                    .ok_or_else(|| format!("the parent has no entry `{shown}` to remove"))?;
             }
             Ok(Node::Map(out))
         }
-        None => Err("the parent has no such field".to_owned()),
-        Some(_) => Err(format!(
+        (Some(Node::Map(_)), EditOp::Remove, _) => Err("needs a list of keys to remove".to_owned()),
+        (None, EditOp::Add | EditOp::Remove, _) => Err("the parent has no such field".to_owned()),
+        (
+            Some(Node::Null(()) | Node::Bool(_) | Node::Int(_) | Node::Float(_) | Node::Text(_)),
+            EditOp::Add | EditOp::Remove,
+            _,
+        ) => Err(format!(
             "`{base}` is a single value; assign it directly instead"
         )),
     }

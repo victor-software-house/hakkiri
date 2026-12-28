@@ -8,9 +8,7 @@
     reason = "A test reads its model with `?` and fails through an assertion."
 )]
 
-use std::error::Error;
-use std::fmt::Write as _;
-use std::time::Instant;
+use std::{error::Error, fmt::Write as _, time::Instant};
 
 use ctl_core::indoc;
 use rstest::rstest;

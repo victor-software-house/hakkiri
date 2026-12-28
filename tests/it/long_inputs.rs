@@ -21,16 +21,15 @@
 //! That rule reached the backtrack limit at 1:1 under hakkiri 0.0.6 with the
 //! rule of `ProseStyle` v0.0.14.
 
-use std::error::Error;
-use std::fmt::Write as _;
-use std::slice;
-use std::time::{Duration, Instant};
+use std::{
+    error::Error,
+    fmt::Write as _,
+    slice,
+    time::{Duration, Instant},
+};
 
 use ctl_core::indoc;
-use hakkiri::alert::Alert;
-use hakkiri::engine::lint;
-use hakkiri::rule::Rule;
-use hakkiri::{Language, parse};
+use hakkiri::{Language, alert::Alert, engine::lint, parse, rule::Rule};
 use rstest::rstest;
 
 type TestResult = Result<(), Box<dyn Error>>;
@@ -79,7 +78,12 @@ const RULES: [(&str, &str); 4] = [
 fn per_rule(alerts: &[Alert]) -> Vec<usize> {
     RULES
         .iter()
-        .map(|(name, _)| alerts.iter().filter(|alert| alert.rule == *name).count())
+        .map(|(name, _)| {
+            alerts
+                .iter()
+                .filter(|alert| alert.header.name == *name)
+                .count()
+        })
         .collect()
 }
 
@@ -141,7 +145,10 @@ const CASE_RULES: [(&str, &str); 2] = [
 
 /// How many alerts `rule` gave.
 fn count(alerts: &[Alert], rule: &str) -> usize {
-    alerts.iter().filter(|alert| alert.rule == rule).count()
+    alerts
+        .iter()
+        .filter(|alert| alert.header.name == rule)
+        .count()
 }
 
 /// The alerts of `rules` in `source`, and the time the lint took.
@@ -305,7 +312,7 @@ fn a_long_file_with_bare_urls_lints_each_one() -> TestResult {
     assert!(
         alerts
             .iter()
-            .all(|alert| alert.rule == "ProseStyle.BareURL" && alert.line > 0)
+            .all(|alert| alert.header.name == "ProseStyle.BareURL" && alert.line > 0)
     );
     Ok(())
 }

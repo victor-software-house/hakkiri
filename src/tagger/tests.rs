@@ -19,15 +19,20 @@
     reason = "A test reads its tagger with `?` and fails through an assertion."
 )]
 
-use std::error::Error;
-use std::fs;
-use std::time::{Duration, Instant};
+use std::{
+    error::Error,
+    fs,
+    time::{Duration, Instant},
+};
 
 use regex::Regex;
 use rstest::rstest;
 
-use super::tokens::{CONTRACTIONS, Contractions, is_emoticon, is_special, tokens};
-use super::{FormatError, Tagger, treebank};
+use super::{
+    FormatError, Tagger,
+    tokens::{CONTRACTIONS, Contractions, is_emoticon, is_special, tokens},
+    treebank,
+};
 use crate::{assets, fixture};
 
 type TestResult = Result<(), Box<dyn Error>>;

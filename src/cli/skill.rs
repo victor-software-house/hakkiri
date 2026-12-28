@@ -3,8 +3,10 @@
 mod config_topic;
 mod topics;
 
-use ctl_core::catalog::{CommandHints, CommandMeta, ErrorKindDoc};
-use ctl_core::prelude::*;
+use ctl_core::{
+    catalog::{CommandHints, CommandMeta, ErrorKindDoc},
+    prelude::*,
+};
 
 /// Builds the skill document for `hakkiri skill`.
 pub(super) fn doc() -> SkillDoc {

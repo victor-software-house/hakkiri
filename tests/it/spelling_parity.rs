@@ -19,15 +19,16 @@
 //! The test fails on any difference that file does not list.
 //! It also fails on a row that lists a difference that has gone.
 
-use std::collections::BTreeSet;
-use std::error::Error;
-use std::path::{Path, PathBuf};
-use std::{fs, slice};
+use std::{
+    collections::BTreeSet,
+    error::Error,
+    fs,
+    path::{Path, PathBuf},
+    slice,
+};
 
 use ctl_core::indoc;
-use hakkiri::engine::lint;
-use hakkiri::rule::load_style;
-use hakkiri::{Language, parse};
+use hakkiri::{Language, engine::lint, parse, rule::load_style};
 
 use crate::common::fixture;
 
@@ -95,7 +96,7 @@ fn compare(style: &str, root: &str) -> TestResult {
                 tree.language.langdex().as_slice(),
             )? {
                 hakkiri.insert((
-                    alert.rule,
+                    alert.header.name,
                     file.to_owned(),
                     alert.line,
                     alert.first_column,

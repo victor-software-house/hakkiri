@@ -7,9 +7,11 @@
 use garde::{Error, Validate};
 use serde::Deserialize;
 
-use super::cases::{CaseFields, unique};
-use super::field::{Count, Flag, Number, Pairs, Text, Texts, valid};
-use super::inherit::is_rule_ref;
+use super::{
+    cases::{CaseFields, unique},
+    field::{Count, Flag, Number, Pairs, Text, Texts, valid},
+    inherit::is_rule_ref,
+};
 
 /// The check types of Vale 3.26.0 that hakkiri runs.
 pub(super) const RUNNABLE: [&str; 11] = [

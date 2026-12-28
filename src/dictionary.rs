@@ -25,19 +25,22 @@ mod words;
 #[cfg(test)]
 mod tests;
 
-use std::collections::{HashMap, HashSet};
-use std::error::Error;
-use std::fmt;
-use std::sync::LazyLock;
+use std::{
+    collections::{HashMap, HashSet},
+    error::Error,
+    fmt,
+    sync::LazyLock,
+};
 
 pub(crate) use affix::AffixFile;
 use affix::{CompoundToken, Flag, has_flag};
 use regex::{Regex, RegexBuilder};
 pub use speller::{Book, Speller};
 
-use crate::assets::{EN_US_AFF, EN_US_DIC};
-use crate::case;
-use crate::case::{lower_str, upper_str};
+use crate::{
+    assets::{EN_US_AFF, EN_US_DIC},
+    case::{self, lower_str, upper_str},
+};
 
 /// The parsed English dictionary, read once per process.
 static ENGLISH: LazyLock<Result<Dictionary, DictionaryError>> =
@@ -218,16 +221,12 @@ fn capitals(word: &str) -> Capitals {
             }
         }
     }
-    if uppers == 0 {
-        Capitals::None
-    } else if uppers == letters {
-        Capitals::All
-    } else if uppers == 1 && first_upper {
-        Capitals::Initial
-    } else if first_upper {
-        Capitals::InitialMixed
-    } else {
-        Capitals::Mixed
+    match (uppers, first_upper) {
+        (0, _) => Capitals::None,
+        (count, _) if count == letters => Capitals::All,
+        (1, true) => Capitals::Initial,
+        (_, true) => Capitals::InitialMixed,
+        (_, false) => Capitals::Mixed,
     }
 }
 
@@ -528,27 +527,53 @@ impl Dictionary {
         listed: &HashSet<String>,
         memo: &mut Memo<'a>,
     ) -> bool {
-        if self.is_forbidden(word) {
-            return false;
-        }
-        // A trailing period is an abbreviation's, or the sentence's.
-        if word.ends_with('.') {
+        !self.is_forbidden(word)
+            && (self.is_trimmed_word(word, depth, listed, memo)
+                || listed.contains(word)
+                || self.is_word(word, WordCase::Exact)
+                || self.spell_folded(word, depth, listed, memo))
+    }
+
+    /// A trailing period is an abbreviation's, or the sentence's.
+    fn is_trimmed_word<'a>(
+        &self,
+        word: &'a str,
+        depth: usize,
+        listed: &HashSet<String>,
+        memo: &mut Memo<'a>,
+    ) -> bool {
+        word.ends_with('.') && {
             let trimmed = word.trim_end_matches('.');
-            if !trimmed.is_empty() && self.spell_depth(trimmed, depth, listed, memo) {
-                return true;
-            }
+            !trimmed.is_empty() && self.spell_depth(trimmed, depth, listed, memo)
         }
-        if listed.contains(word) || self.is_word(word, WordCase::Exact) {
-            return true;
-        }
+    }
+
+    /// Checks `word` after case folding against the dictionary, number shapes,
+    /// compound rules, unit suffixes, and break splits.
+    fn spell_folded<'a>(
+        &self,
+        word: &'a str,
+        depth: usize,
+        listed: &HashSet<String>,
+        memo: &mut Memo<'a>,
+    ) -> bool {
         let folded = lower_str(word);
-        if listed.contains(&folded) {
-            return true;
-        }
-        let accepted = match capitals(word) {
+        listed.contains(&folded)
+            || self.is_accepted_case(word, &folded)
+            || words::is_number(word)
+            || words::is_hex(word)
+            || words::is_binary(word)
+            || words::is_hash(word)
+            || self.is_compound(word, &folded)
+            || words::units(word).is_some_and(|units| self.is_word(units, WordCase::Exact))
+            || self.spell_parts(word, depth, listed, memo)
+    }
+
+    fn is_accepted_case(&self, word: &str, folded: &str) -> bool {
+        match capitals(word) {
             Capitals::None | Capitals::Mixed => false,
-            Capitals::Initial => !dotted_first(word) && self.is_word(&folded, WordCase::Folded),
-            Capitals::All => self.is_word_upper(word) || self.is_folded_word(word, &folded),
+            Capitals::Initial => !dotted_first(word) && self.is_word(folded, WordCase::Folded),
+            Capitals::All => self.is_word_upper(word) || self.is_folded_word(word, folded),
             Capitals::InitialMixed => {
                 let first = word.chars().next().map_or(0, char::len_utf8);
                 !dotted_first(word)
@@ -557,39 +582,19 @@ impl Dictionary {
                         self.is_word(&format!("{head}{rest}"), WordCase::Folded)
                     })
             }
-        };
-        if accepted
-            || words::is_number(word)
-            || words::is_hex(word)
-            || words::is_binary(word)
-            || words::is_hash(word)
-        {
-            return true;
         }
-        // A compound rule reads the word as written.
-        // For a capitalized or all-caps word, it also reads the word in lower
-        // case.
-        // So an ordinal in capitals reads as one in lower case.
-        // An entry on its own is not a compound.
-        for pattern in &self.compounds {
-            if !self.roots.contains(word) && pattern.is_match(word) {
-                return true;
-            }
-            if !self.roots.contains(&folded)
-                && folded != word
-                && capitals(word) != Capitals::Mixed
-                && pattern.is_match(&folded)
-            {
-                return true;
-            }
-        }
-        // A number with units, such as `100GB`.
-        if let Some(units) = words::units(word)
-            && self.is_word(units, WordCase::Exact)
-        {
-            return true;
-        }
-        self.spell_parts(word, depth, listed, memo)
+    }
+
+    /// A compound rule reads the word as written, and in lower case when
+    /// capitalized or all-caps. An entry on its own is not a compound.
+    fn is_compound(&self, word: &str, folded: &str) -> bool {
+        self.compounds.iter().any(|pattern| {
+            (!self.roots.contains(word) && pattern.is_match(word))
+                || (!self.roots.contains(folded)
+                    && folded != word
+                    && capitals(word) != Capitals::Mixed
+                    && pattern.is_match(folded))
+        })
     }
 
     /// Whether an all-caps word is a word in lower case or capitalized, which

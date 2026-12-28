@@ -5,15 +5,12 @@
     reason = "A test returns Result for `?` and fails through an assertion."
 )]
 
-use std::cell::Cell;
-use std::error::Error;
+use std::{cell::Cell, error::Error};
 
 use ctl_core::{formatdoc, indoc};
 
 use super::lint;
-use crate::rule::Rule;
-use crate::select::SELECTIONS;
-use crate::{Language, parse};
+use crate::{Language, parse, rule::Rule, select::SELECTIONS};
 
 /// A rule that flags the word `needle`, in `scope`.
 fn rule(name: &str, scope: &str) -> Result<Rule, Box<dyn Error>> {

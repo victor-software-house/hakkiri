@@ -6,8 +6,7 @@ mod skill;
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use ctl_core::prelude::App;
-use ctl_core::{ColorLong, EnvPrefix, FormatLong};
+use ctl_core::{ColorLong, EnvPrefix, FormatLong, prelude::App};
 use serde::Deserialize;
 
 use crate::rule::Level;

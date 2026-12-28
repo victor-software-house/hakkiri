@@ -14,10 +14,7 @@
 //! Every record from the Manually Annotated Sub-Corpus (MASC) has exactly
 //! four sentences.
 
-use std::collections::HashSet;
-use std::error::Error;
-use std::fs;
-use std::path::PathBuf;
+use std::{collections::HashSet, error::Error, fs, path::PathBuf};
 
 use hakkiri::splitter::Model;
 

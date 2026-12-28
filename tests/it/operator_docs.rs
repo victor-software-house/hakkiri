@@ -1,8 +1,6 @@
 //! Tests for `hakkiri skill` and `hakkiri describe`.
 
-use std::collections::BTreeSet;
-use std::error::Error;
-use std::process::Command;
+use std::{collections::BTreeSet, error::Error, process::Command};
 
 use regex::Regex;
 use rstest::rstest;

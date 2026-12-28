@@ -15,31 +15,38 @@ mod ignored;
 mod options;
 mod raw;
 
-use std::cmp::Reverse;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::io::{self, Error as IoError};
-use std::path::{Component, Path, PathBuf};
-use std::{fs, mem, path, slice};
+use std::{
+    cmp::Reverse,
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
+    fs,
+    io::{self, Error as IoError},
+    mem,
+    path::{self, Component, Path, PathBuf},
+    slice,
+};
 
 use ctl_core::input::{CONFIG_DIR, ConfigSearch, FieldPath, Input, Tagged, project_root_of};
 use garde::{Error as GardeError, Validate};
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
-use hakkiri::Language;
-use hakkiri::engine::DEFAULT_CODE_SPAN_SIZE;
-use hakkiri::pattern::Pattern;
-use hakkiri::rule::{
-    Exceptions, Level, LoadError, LoadProblem, Param, Rule, Unrunnable, read_style,
-    vale_repetition, vale_spelling, vocabulary_rules,
+use hakkiri::{
+    Language,
+    engine::DEFAULT_CODE_SPAN_SIZE,
+    pattern::Pattern,
+    rule::{
+        Exceptions, Level, LoadError, LoadProblem, Param, Rule, Unrunnable, read_style,
+        vale_repetition, vale_spelling, vocabulary_rules,
+    },
 };
 use ignored::IgnoreList;
 use options::RunOptions;
 use raw::{Ignored, Ordered, RawParam, Setting};
 use serde::Deserialize;
 
-use crate::cli::{FailLevel, OnUnknown, Reaction};
-use crate::formats::Formats;
-use crate::package;
-use crate::vocabulary::{self, SETTINGS_FOLDER, Vocabulary};
+use crate::{
+    formats::Formats,
+    package,
+    vocabulary::{self, SETTINGS_FOLDER, Vocabulary},
+};
 
 /// File stem of the project config under `.config/`.
 pub(crate) const STEM: &str = "hakkiri";
@@ -91,54 +98,27 @@ struct Known {
 }
 
 /// The file as written.
-#[derive(Debug, Deserialize, Validate)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Validate)]
 #[garde(context(Known))]
 struct Raw {
-    #[serde(default)]
     #[garde(custom(level_ok))]
     level: Option<String>,
-    #[serde(default)]
     #[garde(dive)]
     packages: Vec<Entry>,
-    #[serde(default)]
     #[garde(inner(inner(custom(vocab_known))))]
     vocab: Option<Vec<String>>,
-    #[serde(default)]
     #[garde(skip)]
     files: Ordered<Ordered<Tagged<Setting>>>,
     /// How many words a code span counts as in a word count.
-    #[serde(default)]
     #[garde(custom(words_ok))]
     code_span_size: Option<Tagged<u64>>,
     /// The options of a run, which only the project's config sets.
-    #[serde(default)]
     #[garde(skip)]
-    fail_level: Option<FailLevel>,
-    #[serde(default)]
-    #[garde(skip)]
-    gitignore: Option<bool>,
-    #[serde(default)]
-    #[garde(skip)]
-    generated: Option<bool>,
-    #[serde(default)]
-    #[garde(skip)]
-    on_unmatched: Option<Reaction>,
-    #[serde(default)]
-    #[garde(skip)]
-    on_unknown: Option<OnUnknown>,
-    #[serde(default)]
-    #[garde(skip)]
-    on_unused_ignore: Option<Reaction>,
-    #[serde(default)]
-    #[garde(skip)]
-    on_missing_reason: Option<Reaction>,
+    options: RunOptions,
     /// The files no rule reads, which only the project's config lists.
-    #[serde(default)]
     #[garde(skip)]
     ignore: Option<Vec<Ignored>>,
     /// The reader of each extension, file name or glob.
-    #[serde(default)]
     #[garde(skip)]
     formats: BTreeMap<String, String>,
 }
@@ -219,19 +199,18 @@ fn vocab_known(name: &str, known: &Known) -> garde::Result {
 
 /// Whether a package `url` and its `sha256` have the shape a fetch needs.
 fn url_ok(url: &str, sha256: &str) -> garde::Result {
-    if !(url.starts_with("https://") || url.starts_with("http://")) {
-        return Err(GardeError::new(
-            "a package `url` starts with `https://` or `http://`",
-        ));
-    }
-    if sha256.len() != 64
-        || !sha256
+    let valid_scheme = url.starts_with("https://") || url.starts_with("http://");
+    let valid_sha = sha256.len() == 64
+        && sha256
             .bytes()
-            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
-    {
-        return Err(GardeError::new("`sha256` is 64 lowercase hex digits"));
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'));
+    match (valid_scheme, valid_sha) {
+        (false, _) => Err(GardeError::new(
+            "a package `url` starts with `https://` or `http://`",
+        )),
+        (true, false) => Err(GardeError::new("`sha256` is 64 lowercase hex digits")),
+        (true, true) => Ok(()),
     }
-    Ok(())
 }
 
 /// What a rule key under a glob does to the rule.
@@ -495,12 +474,8 @@ struct Glob {
 /// A config with its packages loaded.
 #[derive(Debug)]
 pub(crate) struct Project {
-    /// Every rule of every style, in package order and then file name order.
-    rules: Vec<Rule>,
-    /// Where each style's rules are in `rules`.
-    styles: BTreeMap<String, Vec<usize>>,
-    /// The rules that are valid Vale and that hakkiri cannot run.
-    unrunnable: Vec<Held>,
+    /// The loaded packages, rules, vocabularies and warnings.
+    catalog: Catalog,
     /// Every glob of the packages and the project, and where each of their
     /// alternatives ranks.
     ranking: Ranking,
@@ -509,8 +484,6 @@ pub(crate) struct Project {
     /// There is one for every set that the globs matching some file can add up
     /// to.
     variants: HashMap<(usize, String), Rule>,
-    /// The vocabularies the config names, by name.
-    vocabularies: BTreeMap<String, Vocabulary>,
     /// The lowest level an alert reports at.
     pub(crate) level: Option<Level>,
     /// The top-level `code_span_size` without a tag of the last config file
@@ -529,11 +502,6 @@ pub(crate) struct Project {
     /// The `formats` of the packages and the project, a later one winning for
     /// the same key.
     formats: Formats,
-    /// The package folders, which a walk leaves alone.
-    pub(crate) packages: Vec<PathBuf>,
-    /// What the load skipped, such as a package style folder named for a
-    /// built-in style.
-    pub(crate) warnings: Vec<String>,
     /// The project root: the folder that has the `.config` folder of the
     /// config, with symlinks resolved.
     root: PathBuf,
@@ -779,30 +747,31 @@ impl Project {
         let mut listed = HashSet::new();
         for index in styles
             .iter()
-            .filter_map(|style| self.styles.get(style))
+            .filter_map(|style| self.catalog.styles.get(style))
             .flatten()
         {
             listed.insert(*index);
             let rule = self.rule_for(*index, &set_params)?;
-            if switches.get(rule.name.as_str()) != Some(&false) {
+            if switches.get(rule.header.name.as_str()) != Some(&false) {
                 rules.push(rule);
-                if let Some(level) = set_levels.get(rule.name.as_str()) {
-                    levels.insert(rule.name.as_str(), *level);
+                if let Some(level) = set_levels.get(rule.header.name.as_str()) {
+                    levels.insert(rule.header.name.as_str(), *level);
                 }
             }
         }
-        for (index, rule) in self.rules.iter().enumerate() {
+        for (index, rule) in self.catalog.rules.iter().enumerate() {
             if listed.contains(&index) {
                 continue;
             }
-            if switches.get(rule.name.as_str()) == Some(&true) {
+            if switches.get(rule.header.name.as_str()) == Some(&true) {
                 rules.push(self.rule_for(index, &set_params)?);
-                if let Some(level) = set_levels.get(rule.name.as_str()) {
-                    levels.insert(rule.name.as_str(), *level);
+                if let Some(level) = set_levels.get(rule.header.name.as_str()) {
+                    levels.insert(rule.header.name.as_str(), *level);
                 }
             }
         }
         let unrunnable: Vec<&Unrunnable> = self
+            .catalog
             .unrunnable
             .iter()
             .filter(|held| {
@@ -817,7 +786,7 @@ impl Project {
             .collect();
         let accepted = named
             .iter()
-            .filter_map(|name| self.vocabularies.get(*name))
+            .filter_map(|name| self.catalog.vocabularies.get(*name))
             .map(|vocabulary| &vocabulary.exceptions)
             .collect();
         (!rules.is_empty() || !unrunnable.is_empty()).then_some(Plan {
@@ -954,6 +923,17 @@ impl<'a> Fold<'a> {
 }
 
 impl Project {
+    /// The package folders, which a walk leaves alone.
+    pub(crate) fn packages(&self) -> &[PathBuf] {
+        &self.catalog.packages
+    }
+
+    /// What the load skipped, such as a package style folder named for a
+    /// built-in style.
+    pub(crate) fn warnings(&self) -> &[String] {
+        &self.catalog.warnings
+    }
+
     /// The rule at `index`, read with the parameters `set` has for its name
     /// when it has any.
     fn rule_for(
@@ -961,8 +941,8 @@ impl Project {
         index: usize,
         set: &HashMap<&str, BTreeMap<&str, &Written>>,
     ) -> Option<&Rule> {
-        let rule = self.rules.get(index)?;
-        set.get(rule.name.as_str())
+        let rule = self.catalog.rules.get(index)?;
+        set.get(rule.header.name.as_str())
             .filter(|params| !params.is_empty())
             .map_or(Some(rule), |params| {
                 let key = variant_key(params.iter().map(|(name, w)| (*name, &w.param)));
@@ -1007,43 +987,43 @@ struct Faults<'a> {
 
 impl Faults<'_> {
     fn add(&mut self, line: Option<usize>, field: &str, message: String) {
-        self.problems.push(LoadProblem {
-            file: self.file.to_owned(),
-            line,
-            column: None,
-            field: field.to_owned(),
-            message,
-            unrunnable: false,
-        });
+        self.problems
+            .push(LoadProblem::at(self.file, line, None, field, message));
     }
 }
 
-/// The rules of every package, found by style.
-#[derive(Default)]
-struct Loaded {
+/// The loaded packages, rules, vocabularies and warnings kept on a [`Project`].
+#[derive(Debug, Default)]
+struct Catalog {
     /// Every rule of every style, in package order and then file name order.
     rules: Vec<Rule>,
     /// Where each style's rules are in `rules`.
     styles: BTreeMap<String, Vec<usize>>,
     /// The real path of each package folder.
     packages: Vec<PathBuf>,
-    /// The faults in the rule names of each style, which are errors only once
-    /// a glob enables the style.
-    names: BTreeMap<String, Vec<LoadProblem>>,
     /// The rules that are valid Vale and that hakkiri cannot run, with the
     /// style that contains each.
     unrunnable: Vec<Held>,
     /// The vocabularies the config names, by name.
     vocabularies: BTreeMap<String, Vocabulary>,
+    /// What the load skipped, each with the config file and line that led to
+    /// it.
+    warnings: Vec<String>,
+}
+
+/// The rules of every package, found by style.
+#[derive(Default)]
+struct Loaded {
+    catalog: Catalog,
+    /// The faults in the rule names of each style, which are errors only once
+    /// a glob enables the style.
+    names: BTreeMap<String, Vec<LoadProblem>>,
     /// The folders that hold each vocabulary the config names, as the config
     /// writes them.
     holders: BTreeMap<String, Vec<PathBuf>>,
     /// The accepted terms of the project's vocabularies, which the rules read
     /// as exceptions.
     accepted: Vec<String>,
-    /// What the load skipped, each with the config file and line that led to
-    /// it.
-    warnings: Vec<String>,
 }
 
 /// A package folder that was found, and where its entry is written.
@@ -1102,23 +1082,25 @@ pub(crate) fn resolve(explicit: Option<&Path>) -> Result<PathBuf, LoadError> {
 /// Formats a discovered config path relative to the current directory when
 /// it lives inside `cwd` or an ancestor project root.
 fn display_path(path: &Path, root: &Path) -> PathBuf {
-    let Ok(cwd) = fs::canonicalize(".") else {
-        return path.to_path_buf();
-    };
-    if let Ok(rel) = path.strip_prefix(&cwd) {
-        return rel.to_path_buf();
-    }
-    if let (Ok(up), Ok(rel)) = (cwd.strip_prefix(root), path.strip_prefix(root)) {
-        let mut out = PathBuf::new();
-        for part in up.components() {
-            if matches!(part, Component::Normal(_)) {
-                out.push("..");
-            }
-        }
-        out.push(rel);
-        return out;
-    }
-    path.to_path_buf()
+    fs::canonicalize(".")
+        .ok()
+        .and_then(|cwd| {
+            path.strip_prefix(&cwd)
+                .ok()
+                .map(Path::to_path_buf)
+                .or_else(|| {
+                    let up = cwd.strip_prefix(root).ok()?;
+                    let rel = path.strip_prefix(root).ok()?;
+                    let out = up
+                        .components()
+                        .filter(|part| matches!(part, Component::Normal(_)))
+                        .map(|_| "..")
+                        .collect::<PathBuf>()
+                        .join(rel);
+                    Some(out)
+                })
+        })
+        .unwrap_or_else(|| path.to_path_buf())
 }
 
 /// One config file whose settings apply: a package's, or the project's.
@@ -1254,56 +1236,55 @@ impl<'a> Walk<'a> {
             .then(|| top.to_path_buf())
     }
 
+    /// Reads the settings layer of the package whose styles folder is `styles`,
+    /// when its top folder has one.
+    fn read_layer(&mut self, styles: &Path, shown: &Path) -> Option<Layer> {
+        let top = self.top_of(styles)?;
+        let path = match Input::discover_config(&top, STEM) {
+            Ok(path) => path?,
+            Err(error) => {
+                self.problems.extend(LoadError::from(error).problems);
+                return None;
+            }
+        };
+        let name = shown
+            .join(CONFIG_DIR)
+            .join(path.file_name()?)
+            .display()
+            .to_string();
+        let text = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(error) => {
+                self.problems
+                    .push(LoadProblem::whole(name, error.to_string()));
+                return None;
+            }
+        };
+        let input = Input::new(&name, &text);
+        match input.load() {
+            Ok(raw) => Some(Layer { name, input, raw }),
+            Err(error) => {
+                self.problems.extend(LoadError::from(error).problems);
+                None
+            }
+        }
+    }
+
     /// Reads the settings file of the package whose styles folder is `styles`,
     /// when its top folder has one, and walks the packages it lists.
     ///
     /// `shown` is the top folder as the config writes it.
     fn settings(&mut self, styles: &Path, shown: &Path, depth: usize) {
-        let Some(top) = self.top_of(styles) else {
-            return;
-        };
-        let path = match Input::discover_config(&top, STEM) {
-            Ok(Some(path)) => path,
-            Ok(None) => return,
-            Err(error) => {
-                self.problems.extend(LoadError::from(error).problems);
-                return;
-            }
-        };
-        let Some(file_name) = path.file_name() else {
-            return;
-        };
-        let name = shown.join(CONFIG_DIR).join(file_name).display().to_string();
-        let text = match fs::read_to_string(&path) {
-            Ok(text) => text,
-            Err(error) => {
-                self.problems.push(LoadProblem {
-                    file: name,
-                    line: None,
-                    column: None,
-                    field: String::new(),
-                    message: error.to_string(),
-                    unrunnable: false,
-                });
-                return;
-            }
-        };
-        let input = Input::new(&name, &text);
-        let raw: Raw = match input.load() {
-            Ok(raw) => raw,
-            Err(error) => {
-                self.problems.extend(LoadError::from(error).problems);
-                return;
-            }
-        };
-        let mut faults = Faults {
-            file: &name,
-            problems: Vec::new(),
-        };
-        options::refuse_in_package(&raw, &input, &mut faults);
-        self.problems.append(&mut faults.problems);
-        self.entries(&raw.packages, &input, &name, depth + 1);
-        self.layers.push(Layer { name, input, raw });
+        if let Some(layer) = self.read_layer(styles, shown) {
+            let mut faults = Faults {
+                file: &layer.name,
+                problems: Vec::new(),
+            };
+            options::refuse_in_package(&layer.raw, &layer.input, &mut faults);
+            self.problems.append(&mut faults.problems);
+            self.entries(&layer.raw.packages, &layer.input, &layer.name, depth + 1);
+            self.layers.push(layer);
+        }
     }
 }
 
@@ -1330,7 +1311,7 @@ impl<'a> Walk<'a> {
 pub(crate) fn load(path: &Path, cache_dir: Option<&Path>) -> Result<Project, LoadError> {
     let input = Input::read(path).map_err(LoadError::from)?;
     let raw: Raw = input.load().map_err(LoadError::from)?;
-    let options = RunOptions::of(&raw);
+    let options = raw.options;
     let name = input.name().to_owned();
     let mut faults = Faults {
         file: &name,
@@ -1405,12 +1386,9 @@ pub(crate) fn load(path: &Path, cache_dir: Option<&Path>) -> Result<Project, Loa
         });
     }
     Ok(Project {
-        rules: loaded.rules,
-        styles: loaded.styles,
-        unrunnable: loaded.unrunnable,
+        catalog: loaded.catalog,
         ranking,
         variants,
-        vocabularies: loaded.vocabularies,
         level,
         code_span_size,
         forced_code_span_size,
@@ -1418,8 +1396,6 @@ pub(crate) fn load(path: &Path, cache_dir: Option<&Path>) -> Result<Project, Loa
         options,
         ignore,
         formats,
-        packages: loaded.packages,
-        warnings: loaded.warnings,
         root,
     })
 }
@@ -1519,13 +1495,13 @@ fn load_packages(
     let mut folders: BTreeMap<String, PathBuf> = BTreeMap::new();
     // A rule may extend a rule in any package, so every package is on the
     // search path before the first style is read.
-    loaded.packages = packages;
-    let search = loaded.packages.clone();
+    loaded.catalog.packages = packages;
+    let search = loaded.catalog.packages.clone();
     read_vocabularies(&found, vocab, &mut loaded, faults);
     let top: Vec<&Vocabulary> = vocab
         .top
         .iter()
-        .filter_map(|name| loaded.vocabularies.get(name))
+        .filter_map(|name| loaded.catalog.vocabularies.get(name))
         .collect();
     let accepted: Vec<String> = top
         .iter()
@@ -1556,7 +1532,7 @@ fn load_packages(
             let shown = written.join(&name);
             // Vale reads its own style first and passes over a folder of the
             // same name, so the folder's rules never run.
-            if loaded.styles.contains_key(&name) && !folders.contains_key(&name) {
+            if loaded.catalog.styles.contains_key(&name) && !folders.contains_key(&name) {
                 let mut skipped = Faults {
                     file: &origin,
                     problems: Vec::new(),
@@ -1569,7 +1545,7 @@ fn load_packages(
                         shown.display()
                     ),
                 );
-                loaded.warnings.push(
+                loaded.catalog.warnings.push(
                     LoadError {
                         problems: skipped.problems,
                     }
@@ -1591,15 +1567,17 @@ fn load_packages(
             }
             match read_style(&style, &search, &accepted) {
                 Ok(read) => {
-                    let first = loaded.rules.len();
-                    loaded.rules.extend(read.rules);
+                    let first = loaded.catalog.rules.len();
+                    loaded.catalog.rules.extend(read.rules);
                     loaded
+                        .catalog
                         .styles
-                        .insert(name.clone(), (first..loaded.rules.len()).collect());
+                        .insert(name.clone(), (first..loaded.catalog.rules.len()).collect());
                     if !read.names.is_empty() {
                         loaded.names.insert(name.clone(), read.names);
                     }
                     loaded
+                        .catalog
                         .unrunnable
                         .extend(read.unrunnable.into_iter().map(|rule| Held {
                             style: name.clone(),
@@ -1639,6 +1617,22 @@ fn forces(tag: &str, source: LayerSource) -> Result<bool, String> {
 /// - any tag in a package's settings file.
 ///
 /// `origin` is the place of the config file among the layers, and `source`
+fn known_rule_names(loaded: &Loaded) -> HashSet<&str> {
+    loaded
+        .catalog
+        .rules
+        .iter()
+        .map(|rule| rule.header.name.as_str())
+        .chain(
+            loaded
+                .catalog
+                .unrunnable
+                .iter()
+                .map(|held| held.rule.name.as_str()),
+        )
+        .collect()
+}
+
 /// whether it is the project's.
 fn read_globs(
     files: Ordered<Ordered<Tagged<Setting>>>,
@@ -1648,12 +1642,7 @@ fn read_globs(
     origin: usize,
     source: LayerSource,
 ) -> Vec<Glob> {
-    let known: HashSet<&str> = loaded
-        .rules
-        .iter()
-        .map(|rule| rule.name.as_str())
-        .chain(loaded.unrunnable.iter().map(|held| held.rule.name.as_str()))
-        .collect();
+    let known = known_rule_names(loaded);
     let mut globs = Vec::new();
     for (pattern, settings) in files.0 {
         // One key of the path, whatever dots, stars and slashes the glob has.
@@ -1776,7 +1765,7 @@ fn refuse_unknown_styles(
 ) {
     let list = glob.clone().key("styles");
     for (index, name) in names.iter().enumerate() {
-        if !loaded.styles.contains_key(name) {
+        if !loaded.catalog.styles.contains_key(name) {
             faults.add(
                 line_of(input, &list.clone().index(index)),
                 "styles",
@@ -1963,10 +1952,11 @@ fn build_variants(
     let halves: [fn(&Glob) -> &Sets; 2] = [|glob| &glob.normal, |glob| &glob.forced];
     for name in names {
         let Some((index, base)) = loaded
+            .catalog
             .rules
             .iter()
             .enumerate()
-            .find(|(_, rule)| rule.name == name)
+            .find(|(_, rule)| rule.header.name == name)
         else {
             continue;
         };
@@ -1995,7 +1985,7 @@ fn build_variants(
                 .map(|(name, written)| (name.clone(), written.param.clone()))
                 .collect();
             let key = variant_key(set.iter().map(|(k, w)| (k.as_str(), &w.param)));
-            match base.with_params(&loaded.packages, &loaded.accepted, &params) {
+            match base.with_params(&loaded.catalog.packages, &loaded.accepted, &params) {
                 Ok(rule) => {
                     variants.insert((index, key), rule);
                 }
@@ -2008,7 +1998,7 @@ fn build_variants(
                             .iter()
                             .filter_map(|one| {
                                 base.with_params(
-                                    &loaded.packages,
+                                    &loaded.catalog.packages,
                                     &loaded.accepted,
                                     slice::from_ref(one),
                                 )
@@ -2020,21 +2010,20 @@ fn build_variants(
                         Vec::new()
                     };
                     let problems = if alone.is_empty() { error.problems } else { alone };
-                    for problem in problems {
-                        let at = set.get(&problem.field).or_else(|| set.values().next());
-                        let message = if problem.message.starts_with("rule `") {
-                            problem.message
+                    for item in problems {
+                        let at = set.get(&item.problem.field).or_else(|| set.values().next());
+                        let message = if item.problem.message.starts_with("rule `") {
+                            item.problem.message
                         } else {
-                            format!("rule `{name}`: {}", problem.message)
+                            format!("rule `{name}`: {}", item.problem.message)
                         };
-                        let fault = LoadProblem {
-                            file: at.map_or_else(String::new, |written| written.file.clone()),
-                            line: at.and_then(|written| written.line),
-                            column: None,
-                            field: problem.field,
+                        let fault = LoadProblem::at(
+                            at.map_or_else(String::new, |written| written.file.clone()),
+                            at.and_then(|written| written.line),
+                            None,
+                            item.problem.field,
                             message,
-                            unrunnable: false,
-                        };
+                        );
                         if !faults.problems.contains(&fault) {
                             faults.problems.push(fault);
                         }
@@ -2168,7 +2157,7 @@ fn read_vocabularies(found: &[Found], vocab: &Named, loaded: &mut Loaded, faults
             [(folder, shown)] => match vocabulary::read(folder, shown, &affix_folders(found, name))
             {
                 Ok(read) => {
-                    loaded.vocabularies.insert(name.clone(), read);
+                    loaded.catalog.vocabularies.insert(name.clone(), read);
                 }
                 Err(problems) => at.problems.extend(problems),
             },
@@ -2208,7 +2197,7 @@ fn build_vocabulary_rules(
         true,
     )];
     for name in &vocab.globs {
-        if let Some(vocabulary) = loaded.vocabularies.get(name) {
+        if let Some(vocabulary) = loaded.catalog.vocabularies.get(name) {
             built.push((
                 format!("Vale.{name}"),
                 vocabulary.accepted.clone(),
@@ -2224,7 +2213,7 @@ fn build_vocabulary_rules(
             vale_repetition(accepted).and_then(|repetition| {
                 let mut rules = vec![repetition];
                 if vocab.uses_vale {
-                    rules.push(vale_spelling(&loaded.packages, accepted)?);
+                    rules.push(vale_spelling(&loaded.catalog.packages, accepted)?);
                 }
                 Ok(rules)
             })
@@ -2242,12 +2231,13 @@ fn build_vocabulary_rules(
         });
         match rules {
             Ok(rules) if style || !rules.is_empty() => {
-                let first = loaded.rules.len();
-                loaded.rules.extend(rules);
+                let first = loaded.catalog.rules.len();
+                loaded.catalog.rules.extend(rules);
                 if style {
                     loaded
+                        .catalog
                         .styles
-                        .insert(prefix, (first..loaded.rules.len()).collect());
+                        .insert(prefix, (first..loaded.catalog.rules.len()).collect());
                 }
             }
             Ok(_) => {}

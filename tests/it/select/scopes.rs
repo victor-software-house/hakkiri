@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn a_name_of_the_language() -> TestResult {
-    let found = blocks(&["text.comment.rust"], "a.rs", "// A marker.\n")?;
+    let found = select_texts(&["text.comment.rust"], "a.rs", "// A marker.\n")?;
     assert_eq!(found.len(), 1);
     Ok(())
 }
@@ -13,7 +13,7 @@ fn a_name_of_the_language() -> TestResult {
 #[case::rust("a.rs")]
 #[case::js("a.js")]
 fn a_scope_name_that_ends_like_a_language(#[case] file: &str) -> TestResult {
-    let found = blocks(&["text.comment.line"], file, "// A marker.\n")?;
+    let found = select_texts(&["text.comment.line"], file, "// A marker.\n")?;
     assert_eq!(found.len(), 1, "{file}");
     Ok(())
 }
@@ -30,61 +30,65 @@ fn a_piece_that_names_no_language() {
 #[test]
 fn an_inline_exclusion_blanks_the_element() -> TestResult {
     let source = "See marker and [marker](https://x.example).\n";
-    let found = blocks(&["text & ~link"], "a.md", source)?;
-    assert_eq!(texts(&found), ["See marker and       ."]);
-    let text = &found[0].text;
-    let first = text.as_str().find("marker").ok_or("no marker")?;
-    // Line 1, column 5: the offset is 4.
-    assert_eq!(text.file_offset(first), Some(4));
-    assert_eq!(text.as_str().matches("marker").count(), 1);
-    Ok(())
+    with_blocks(&["text & ~link"], "a.md", source, |found| {
+        assert_eq!(texts(found), ["See marker and       ."]);
+        let text = &found[0].text;
+        let first = text.as_str().find("marker").ok_or("no marker")?;
+        // Line 1, column 5: the offset is 4.
+        assert_eq!(text.file_offset(first), Some(4));
+        assert_eq!(text.as_str().matches("marker").count(), 1);
+        Ok(())
+    })
 }
 
 #[test]
 fn a_phrase_reads_across_markup() -> TestResult {
-    let found = blocks(
+    with_blocks(
         &["text"],
         "a.md",
         "A **bold** [link](https://a.example) here.\n",
-    )?;
-    let text = &found[0].text;
-    assert_eq!(text.as_str(), "A bold link here.");
-    let at = text.as_str().find("bold link").ok_or("no phrase")?;
-    assert_eq!(text.file_offset(at), Some(4));
-    Ok(())
+        |found| {
+            let text = &found[0].text;
+            assert_eq!(text.as_str(), "A bold link here.");
+            let at = text.as_str().find("bold link").ok_or("no phrase")?;
+            assert_eq!(text.file_offset(at), Some(4));
+            Ok(())
+        },
+    )
 }
 
 #[test]
 fn a_code_span_reads_as_one_word() -> TestResult {
-    let found = blocks(&["text"], "a.md", "Then run `cargo test` now.\n")?;
-    let text = &found[0].text;
-    assert_eq!(text.as_str(), "Then run x now.");
-    assert!(text.overlaps_code(&(5..10)));
-    assert!(!text.overlaps_code(&(0..4)));
-    Ok(())
+    with_blocks(&["text"], "a.md", "Then run `cargo test` now.\n", |found| {
+        let text = &found[0].text;
+        assert_eq!(text.as_str(), "Then run x now.");
+        assert!(text.overlaps_code(&(5..10)));
+        assert!(!text.overlaps_code(&(0..4)));
+        Ok(())
+    })
 }
 
 #[test]
 fn a_word_count_with_a_code_span() -> TestResult {
-    let found = blocks(
+    let found = select_texts(
         &["sentence"],
         "a.md",
         "One two `alpha beta gamma delta` five.\n",
     )?;
-    assert_eq!(texts(&found), ["One two x five."]);
-    assert_eq!(words(found[0].text.as_str()).len(), 4);
+    assert_eq!(found, ["One two x five."]);
+    assert_eq!(words(&found[0]).len(), 4);
     Ok(())
 }
 
 #[test]
 fn a_word_count_with_a_link() -> TestResult {
-    let found = blocks(
+    let found = select_texts(
         &["sentence"],
         "a.md",
         "One two [three](https://example.com/a/b/c) four five.\n",
     )?;
-    assert_eq!(texts(&found), ["One two three four five."]);
-    assert_eq!(words(found[0].text.as_str()).len(), 5);
+    assert_eq!(found, ["One two three four five."]);
+    assert_eq!(words(&found[0]).len(), 5);
     Ok(())
 }
 
@@ -99,14 +103,14 @@ fn a_list_of_scopes() -> TestResult {
 
         A marker.
     "};
-    let found = blocks(&["heading", "table.header"], "a.md", source)?;
-    assert_eq!(texts(&found), ["A marker heading", "marker"]);
+    let found = select_texts(&["heading", "table.header"], "a.md", source)?;
+    assert_eq!(found, ["A marker heading", "marker"]);
     Ok(())
 }
 
 #[test]
 fn an_exclusion_leaves_out_blocks_of_that_scope() -> TestResult {
-    let found = blocks(
+    let found = select_texts(
         &["sentence & ~blockquote"],
         "a.md",
         indoc! {"
@@ -115,8 +119,8 @@ fn an_exclusion_leaves_out_blocks_of_that_scope() -> TestResult {
             > - A marker in a list.
         "},
     )?;
-    assert_eq!(texts(&found), ["A marker here."]);
-    let found = blocks(
+    assert_eq!(found, ["A marker here."]);
+    let found = select_texts(
         &["sentence & ~blockquote"],
         "a.md",
         indoc! {"
@@ -127,15 +131,15 @@ fn an_exclusion_leaves_out_blocks_of_that_scope() -> TestResult {
             > - A marker in a list.
         "},
     )?;
-    assert_eq!(texts(&found), ["A marker here.", "A marker in a list."]);
+    assert_eq!(found, ["A marker here.", "A marker in a list."]);
     Ok(())
 }
 
 #[test]
 fn a_block_comment_and_a_doc_comment() -> TestResult {
-    let found = blocks(&["text.comment.block"], "a.rs", "/* A marker here. */\n")?;
-    assert_eq!(texts(&found), ["A marker here."]);
-    let found = blocks(
+    let found = select_texts(&["text.comment.block"], "a.rs", "/* A marker here. */\n")?;
+    assert_eq!(found, ["A marker here."]);
+    let found = select_texts(
         &["text.comment.doc"],
         "a.rs",
         indoc! {"
@@ -143,21 +147,21 @@ fn a_block_comment_and_a_doc_comment() -> TestResult {
             /// A marker there.
         "},
     )?;
-    assert_eq!(texts(&found), ["A marker there."]);
+    assert_eq!(found, ["A marker there."]);
     Ok(())
 }
 
 #[test]
 fn a_url_in_a_comment_is_a_link() -> TestResult {
     let source = fs::read_to_string(fixture::path("tests/fixtures/url-comments.rs"))?;
-    let found = blocks(&["link"], "a.rs", &source)?;
-    assert_eq!(texts(&found), ["https://bare.example"]);
+    let found = select_texts(&["link"], "a.rs", &source)?;
+    assert_eq!(found, ["https://bare.example"]);
     Ok(())
 }
 
 #[test]
 fn a_string_literal_is_never_prose() -> TestResult {
-    let found = blocks(
+    let found = select_texts(
         &["raw"],
         "a.rs",
         indoc! {r#"
@@ -165,7 +169,7 @@ fn a_string_literal_is_never_prose() -> TestResult {
             // basically fine
         "#},
     )?;
-    assert_eq!(texts(&found), ["// basically fine"]);
+    assert_eq!(found, ["// basically fine"]);
     Ok(())
 }
 
@@ -204,12 +208,12 @@ fn a_combining_mark_ends_a_word() {
 
 #[test]
 fn a_pipe_in_a_link_destination_outside_a_table_reads_as_nothing() -> TestResult {
-    let found = blocks(
+    let found = select_texts(
         &["paragraph"],
         "a.md",
         "Open [the page](https://x.example/a|b) now.\n",
     )?;
-    assert_eq!(texts(&found), ["Open the page now."]);
+    assert_eq!(found, ["Open the page now."]);
     Ok(())
 }
 
@@ -220,10 +224,14 @@ fn a_negated_part_for_another_language() -> TestResult {
 
         Body.
     "};
-    let found = blocks(&["text & ~heading.rs"], "a.md", source)?;
-    assert_eq!(texts(&found), ["Head", "Body."]);
-    let found = blocks(&["text & ~heading.md"], "a.md", source)?;
-    assert_eq!(texts(&found), ["Body."]);
+    assert_eq!(
+        select_texts(&["text & ~heading.rs"], "a.md", source)?,
+        ["Head", "Body."]
+    );
+    assert_eq!(
+        select_texts(&["text & ~heading.md"], "a.md", source)?,
+        ["Body."]
+    );
     Ok(())
 }
 
@@ -234,10 +242,11 @@ fn an_item_that_names_only_another_language() -> TestResult {
 
         Body.
     "};
-    let found = blocks(&["~heading.rs"], "a.md", source)?;
-    assert_eq!(texts(&found), Vec::<&str>::new());
-    let found = blocks(&["~heading.md"], "a.md", source)?;
-    assert_eq!(texts(&found), ["Body."]);
+    assert_eq!(
+        select_texts(&["~heading.rs"], "a.md", source)?,
+        Vec::<String>::new()
+    );
+    assert_eq!(select_texts(&["~heading.md"], "a.md", source)?, ["Body."]);
     Ok(())
 }
 
@@ -248,8 +257,10 @@ fn an_exclusion_belongs_to_its_item() -> TestResult {
 
         See [the guide](u.md) now.
     "};
-    let found = blocks(&["heading", "paragraph & ~link"], "a.md", source)?;
-    assert_eq!(texts(&found), ["See the guide now", "See           now."]);
+    assert_eq!(
+        select_texts(&["heading", "paragraph & ~link"], "a.md", source)?,
+        ["See the guide now", "See           now."]
+    );
     Ok(())
 }
 
@@ -260,10 +271,11 @@ fn a_later_paragraph_of_an_item_is_a_paragraph() -> TestResult {
 
           A marker here.
     "};
-    let found = blocks(&["list"], "a.md", source)?;
-    assert_eq!(texts(&found), ["First."]);
-    let found = blocks(&["paragraph"], "a.md", source)?;
-    assert_eq!(texts(&found), ["A marker here."]);
+    assert_eq!(select_texts(&["list"], "a.md", source)?, ["First."]);
+    assert_eq!(
+        select_texts(&["paragraph"], "a.md", source)?,
+        ["A marker here."]
+    );
     Ok(())
 }
 
@@ -274,10 +286,8 @@ fn a_heading_inside_a_quote_is_a_heading() -> TestResult {
         >
         > # A heading
     "};
-    let found = blocks(&["blockquote"], "a.md", source)?;
-    assert_eq!(texts(&found), ["A quote."]);
-    let found = blocks(&["heading"], "a.md", source)?;
-    assert_eq!(texts(&found), ["A heading"]);
+    assert_eq!(select_texts(&["blockquote"], "a.md", source)?, ["A quote."]);
+    assert_eq!(select_texts(&["heading"], "a.md", source)?, ["A heading"]);
     Ok(())
 }
 
@@ -290,10 +300,14 @@ fn a_quote_that_opens_an_item_is_the_item() -> TestResult {
 
           > Second quote.
     "};
-    let found = blocks(&["list"], "a.md", source)?;
-    assert_eq!(texts(&found), ["Opens the item.", "First."]);
-    let found = blocks(&["blockquote"], "a.md", source)?;
-    assert_eq!(texts(&found), ["Second quote."]);
+    assert_eq!(
+        select_texts(&["list"], "a.md", source)?,
+        ["Opens the item.", "First."]
+    );
+    assert_eq!(
+        select_texts(&["blockquote"], "a.md", source)?,
+        ["Second quote."]
+    );
     Ok(())
 }
 
@@ -304,8 +318,10 @@ fn a_dotted_sentence_is_a_sentence_in_the_scope() -> TestResult {
 
         - An item.
     "};
-    let found = blocks(&["sentence.list"], "a.md", source)?;
-    assert_eq!(texts(&found), ["An item."]);
+    assert_eq!(
+        select_texts(&["sentence.list"], "a.md", source)?,
+        ["An item."]
+    );
     Ok(())
 }
 
@@ -316,10 +332,11 @@ fn table_selects_cells_and_not_rows() -> TestResult {
         |:--|:--|
         | B1 | B2 |
     "};
-    let found = blocks(&["table"], "a.md", source)?;
-    assert_eq!(texts(&found), ["H1", "H2", "B1", "B2"]);
-    let found = blocks(&["table.row"], "a.md", source)?;
-    assert_eq!(found.len(), 2);
+    assert_eq!(
+        select_texts(&["table"], "a.md", source)?,
+        ["H1", "H2", "B1", "B2"]
+    );
+    assert_eq!(select_texts(&["table.row"], "a.md", source)?.len(), 2);
     Ok(())
 }
 
@@ -332,10 +349,14 @@ fn a_paragraph_after_a_fenced_block_in_an_item_is_a_paragraph() -> TestResult {
 
           After the fence.
     "};
-    let found = blocks(&["paragraph"], "a.md", source)?;
-    assert_eq!(texts(&found), ["After the fence."]);
-    let found = blocks(&["list"], "a.md", source)?;
-    assert_eq!(texts(&found), Vec::<&str>::new());
+    assert_eq!(
+        select_texts(&["paragraph"], "a.md", source)?,
+        ["After the fence."]
+    );
+    assert_eq!(
+        select_texts(&["list"], "a.md", source)?,
+        Vec::<String>::new()
+    );
     Ok(())
 }
 
@@ -348,10 +369,14 @@ fn a_paragraph_after_a_fenced_block_in_a_quote_is_a_paragraph() -> TestResult {
         >
         > After the fence.
     "};
-    let found = blocks(&["paragraph"], "a.md", source)?;
-    assert_eq!(texts(&found), ["After the fence."]);
-    let found = blocks(&["blockquote"], "a.md", source)?;
-    assert_eq!(texts(&found), Vec::<&str>::new());
+    assert_eq!(
+        select_texts(&["paragraph"], "a.md", source)?,
+        ["After the fence."]
+    );
+    assert_eq!(
+        select_texts(&["blockquote"], "a.md", source)?,
+        Vec::<String>::new()
+    );
     Ok(())
 }
 
@@ -362,12 +387,12 @@ fn a_quote_in_a_list_item_gives_its_first_paragraph_to_the_item() -> TestResult 
           >
           > Para two.
     "};
-    let found = blocks(&["list"], "a.md", source)?;
-    assert_eq!(texts(&found), ["Para one."]);
-    let found = blocks(&["paragraph"], "a.md", source)?;
-    assert_eq!(texts(&found), ["Para two."]);
-    let found = blocks(&["blockquote"], "a.md", source)?;
-    assert_eq!(texts(&found), Vec::<&str>::new());
+    assert_eq!(select_texts(&["list"], "a.md", source)?, ["Para one."]);
+    assert_eq!(select_texts(&["paragraph"], "a.md", source)?, ["Para two."]);
+    assert_eq!(
+        select_texts(&["blockquote"], "a.md", source)?,
+        Vec::<String>::new()
+    );
     Ok(())
 }
 
@@ -380,9 +405,9 @@ fn a_front_matter_part_ends_in_the_extension_of_a_language() -> TestResult {
 
         Body.
     "};
-    let markdown = blocks(&["frontmatter.title.md"], "a.md", source)?;
-    let mdx = blocks(&["frontmatter.title.md"], "a.mdx", source)?;
-    let named = blocks(&["frontmatter.title.markdown"], "a.md", source)?;
+    let markdown = select_texts(&["frontmatter.title.md"], "a.md", source)?;
+    let mdx = select_texts(&["frontmatter.title.md"], "a.mdx", source)?;
+    let named = select_texts(&["frontmatter.title.markdown"], "a.md", source)?;
     assert_eq!(named.len(), 1, "a name of Markdown ends the part too");
     assert_eq!(markdown.len(), 1, "the title of the Markdown file");
     assert_eq!(mdx.len(), 0, "no block of an MDX file");
@@ -399,8 +424,8 @@ fn a_front_matter_part_that_names_markdown_limits_every_value() -> TestResult {
 
         Body.
     "};
-    let markdown = blocks(&["frontmatter.md"], "a.md", source)?;
-    let mdx = blocks(&["frontmatter.md"], "a.mdx", source)?;
+    let markdown = select_texts(&["frontmatter.md"], "a.md", source)?;
+    let mdx = select_texts(&["frontmatter.md"], "a.mdx", source)?;
     assert_eq!(markdown.len(), 2, "every value of the Markdown file");
     assert_eq!(mdx.len(), 0, "no value of an MDX file");
     Ok(())
@@ -415,7 +440,7 @@ fn a_front_matter_key_that_is_an_extension_stays_a_key() -> TestResult {
 
         Body.
     "};
-    let found = blocks(&["frontmatter.toc"], "a.md", source)?;
+    let found = select_texts(&["frontmatter.toc"], "a.md", source)?;
     assert_eq!(found.len(), 1, "the value of the key toc");
     Ok(())
 }
@@ -441,30 +466,34 @@ fn the_alt_text_of_an_inline_img_is_an_alt_block(
         "",
         r#"[link <img src="x" alt="a badge"> here](u) end."#,
     ]);
-    let alts = blocks(&["alt"], "a.md", &source)?;
-    assert_eq!(texts(&alts), ["the badge", "our logo", "a badge"]);
-    // Vale's columns for the last word of each, counted from 1.
-    let block = &alts[index];
-    let at = block.text.as_str().find(word).ok_or("no word")?;
-    let range = block
-        .text
-        .file_range(at..at + word.len())
-        .ok_or("no range")?;
-    let line_start = source
-        .split_inclusive('\n')
-        .take(line)
-        .map(str::len)
-        .sum::<usize>();
-    assert_eq!(range.start - line_start + 1, column, "{word}");
-    let links = blocks(&["link"], "a.md", &source)?;
-    let link_leaks: Vec<&str> = texts(&links)
-        .into_iter()
+    with_blocks(&["alt"], "a.md", &source, |alts| {
+        assert_eq!(texts(alts), ["the badge", "our logo", "a badge"]);
+        // Vale's columns for the last word of each, counted from 1.
+        let block = &alts[index];
+        let at = block.text.as_str().find(word).ok_or("no word")?;
+        let range = block
+            .text
+            .file_range(at..at + word.len())
+            .ok_or("no range")?;
+        let line_start = source
+            .split_inclusive('\n')
+            .take(line)
+            .map(str::len)
+            .sum::<usize>();
+        assert_eq!(range.start - line_start + 1, column, "{word}");
+        Ok(())
+    })?;
+    let links = select_texts(&["link"], "a.md", &source)?;
+    let link_leaks: Vec<&str> = links
+        .iter()
+        .map(String::as_str)
         .filter(|text| text.contains("badge"))
         .collect();
     assert_eq!(link_leaks, Vec::<&str>::new());
-    let sentences = blocks(&["sentence"], "a.md", &source)?;
-    let sentence_leaks: Vec<&str> = texts(&sentences)
-        .into_iter()
+    let sentences = select_texts(&["sentence"], "a.md", &source)?;
+    let sentence_leaks: Vec<&str> = sentences
+        .iter()
+        .map(String::as_str)
         .filter(|text| text.contains("badge") || text.contains("logo"))
         .collect();
     assert_eq!(sentence_leaks, Vec::<&str>::new());

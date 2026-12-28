@@ -33,12 +33,13 @@
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashMap;
-use std::ops::Range;
+use std::{collections::HashMap, ops::Range};
 
-use crate::alert::{Alert, Locator};
-use crate::rule::Level;
-use crate::tree::{Comment, Node, Tree, remap_nodes};
+use crate::{
+    alert::{Alert, Locator},
+    rule::Level,
+    tree::{Comment, Node, Tree, remap_nodes},
+};
 
 /// What a comment sets.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -460,8 +461,8 @@ pub fn apply_levels(tree: &Tree, source: &str, alerts: &mut [Alert]) {
     }
     let controls = Controls::new(&tree.comments, source, &[]);
     for alert in alerts.iter_mut().filter(|alert| !alert.fault) {
-        if let Some(level) = controls.level(&alert.rule, (alert.line, alert.first_column)) {
-            alert.level = level;
+        if let Some(level) = controls.level(&alert.header.name, (alert.line, alert.first_column)) {
+            alert.header.level = level;
         }
     }
 }

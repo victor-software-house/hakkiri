@@ -5,17 +5,16 @@
 //!
 //! [Vale]: https://github.com/vale-cli/vale/tree/66bbb85a1a78a5b5497331e04d4033357caced4d/internal
 
-use std::borrow::Cow;
-use std::iter;
-use std::ops::Range;
-use std::sync::LazyLock;
+use std::{borrow::Cow, iter, ops::Range, sync::LazyLock};
 
 use regex::Regex;
 
-use crate::case;
-use crate::check::{Hit, accepted_hold, accepted_spans};
-use crate::rule::{Exceptions, Spelling};
-use crate::text::Text;
+use crate::{
+    case,
+    check::{Hit, accepted_hold, accepted_spans},
+    rule::{Exceptions, Spelling},
+    text::Text,
+};
 
 #[cfg(test)]
 mod tests;
@@ -382,17 +381,18 @@ fn split_identifier(word: &str) -> Vec<Part<'_>> {
     for (index, (at, c)) in chars.iter().enumerate() {
         let before = index.checked_sub(1).and_then(|i| chars.get(i)).map(|p| p.1);
         let after = chars.get(index + 1).map(|p| p.1);
-        if !is(Category::Letter, *c) {
-            flush(word, &mut start, *at, &mut parts);
-        } else if start.is_none() {
-            start = Some(*at);
-        } else if is(Category::Upper, *c)
+        let split_case = is(Category::Upper, *c)
             && (before.is_some_and(|b| is(Category::Lower, b))
                 || (after.is_some_and(|a| is(Category::Lower, a))
-                    && before.is_some_and(|b| is(Category::Upper, b))))
-        {
-            flush(word, &mut start, *at, &mut parts);
-            start = Some(*at);
+                    && before.is_some_and(|b| is(Category::Upper, b))));
+        match (is(Category::Letter, *c), start.is_none(), split_case) {
+            (false, _, _) => flush(word, &mut start, *at, &mut parts),
+            (true, true, _) => start = Some(*at),
+            (true, false, true) => {
+                flush(word, &mut start, *at, &mut parts);
+                start = Some(*at);
+            }
+            (true, false, false) => {}
         }
     }
     flush(word, &mut start, word.len(), &mut parts);
@@ -427,15 +427,14 @@ fn accepts_word(spelling: &Spelling, word: &str) -> bool {
 /// `content` with each accepted phrase blanked, so its words are not read one
 /// by one and the offsets of the other words stay where they were.
 fn masked<'a>(spelling: &Spelling, content: &'a str) -> Cow<'a, str> {
-    let Some(masks) = &spelling.masks else {
+    let Some(found) = spelling
+        .masks
+        .as_ref()
+        .and_then(|masks| masks.find_all(content).ok())
+        .filter(|found| !found.is_empty())
+    else {
         return Cow::Borrowed(content);
     };
-    let Ok(found) = masks.find_all(content) else {
-        return Cow::Borrowed(content);
-    };
-    if found.is_empty() {
-        return Cow::Borrowed(content);
-    }
     let mut out = String::with_capacity(content.len());
     let mut at = 0;
     for range in found {
@@ -471,15 +470,15 @@ fn certain_recase(word: &str, cased: &str) -> bool {
 /// The dictionary spells `word` in another case, or `found` is shaped like an
 /// identifier in a file with inline code.
 fn explain(spelling: &Spelling, word: &str, found: &str, extension: &str) -> Option<String> {
-    if let Some(cased) = spelling.speller.recase(word)
-        && certain_recase(word, &cased)
-    {
-        return Some(format!("Use '{cased}' instead of '{found}'."));
-    }
-    if spelling.split || !matches!(extension, "md" | "mdx") || !IDENTIFIER.is_match(found) {
-        return None;
-    }
-    Some(format!("'{found}' looks like code; format it as code."))
+    spelling
+        .speller
+        .recase(word)
+        .filter(|cased| certain_recase(word, cased))
+        .map(|cased| format!("Use '{cased}' instead of '{found}'."))
+        .or_else(|| {
+            (!spelling.split && matches!(extension, "md" | "mdx") && IDENTIFIER.is_match(found))
+                .then(|| format!("'{found}' looks like code; format it as code."))
+        })
 }
 
 /// Each word of `text` that no dictionary of the rule has.

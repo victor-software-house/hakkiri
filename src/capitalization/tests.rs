@@ -18,15 +18,15 @@
     reason = "A test reads its rules with `?` and fails through an assertion."
 )]
 
-use std::collections::HashMap;
-use std::error::Error;
-use std::fs;
+use std::{collections::HashMap, error::Error, fs};
 
 use ctl_core::{formatdoc, indoc};
 
 use super::evaluate;
-use crate::fixture;
-use crate::rule::{Capitalization, Check, Rule};
+use crate::{
+    fixture,
+    rule::{Capitalization, Check, Rule},
+};
 
 type TestResult = Result<(), Box<dyn Error>>;
 

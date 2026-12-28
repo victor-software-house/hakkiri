@@ -3,14 +3,10 @@
 //! Each test loads one `spelling` rule in the package under
 //! `tests/fixtures/spelling`, lints Markdown input, and checks the alerts.
 
-use std::error::Error;
-use std::path::PathBuf;
+use std::{error::Error, path::PathBuf};
 
 use ctl_core::{formatdoc, indoc};
-use hakkiri::alert::Alert;
-use hakkiri::engine::lint;
-use hakkiri::rule::Rule;
-use hakkiri::{Language, parse};
+use hakkiri::{Language, alert::Alert, engine::lint, parse, rule::Rule};
 use rstest::rstest;
 
 use crate::common::fixture;

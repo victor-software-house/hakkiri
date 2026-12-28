@@ -32,8 +32,7 @@ mod treebank;
 #[cfg(test)]
 mod tests;
 
-use std::ops::Range;
-use std::sync::LazyLock;
+use std::{ops::Range, sync::LazyLock};
 
 pub use model::FormatError;
 use model::Model;

@@ -462,8 +462,7 @@ fn a_named_file_that_a_walk_reached_first_still_draws_the_warning() -> TestResul
 #[cfg(unix)]
 #[test]
 fn an_unreadable_folder_is_a_failure_that_names_it() -> TestResult {
-    use std::fs::Permissions;
-    use std::os::unix::fs::PermissionsExt;
+    use std::{fs::Permissions, os::unix::fs::PermissionsExt};
 
     let suite = Suite::new("check-unreadable");
     let root = project(&suite, "unreadable", CONFIG);
