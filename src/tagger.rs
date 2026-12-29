@@ -237,11 +237,8 @@ impl Tagger {
         previous: &str,
         before: &str,
     ) -> &'a str {
-        if let Some(fixed) = Self::fixed(word) {
-            return fixed;
-        }
-        if let Some(listed) = self.model.tag_for(word) {
-            return listed;
+        if let Some(tag) = Self::fixed(word).or_else(|| self.model.tag_for(word)) {
+            return tag;
         }
         let mut scores = vec![0.0_f32; self.model.class_count()];
         for feature in features::build(context, at, word, previous, before) {
@@ -253,18 +250,13 @@ impl Tagger {
     /// The tag of a word the model never decides: a hyphen, an emoticon, a
     /// handle, a trace mark or a bracket.
     fn fixed(word: &str) -> Option<&str> {
-        if word == "-" {
-            Some("-")
-        } else if tokens::is_emoticon(word) {
-            Some("SYM")
-        } else if word.starts_with('@') {
-            Some("NN")
-        } else if TRACE.is_match(word) {
-            Some("-NONE-")
-        } else if BRACKET.is_match(word) {
-            Some(word)
-        } else {
-            None
+        match word {
+            "-" => Some("-"),
+            _ if tokens::is_emoticon(word) => Some("SYM"),
+            _ if word.starts_with('@') => Some("NN"),
+            _ if TRACE.is_match(word) => Some("-NONE-"),
+            _ if BRACKET.is_match(word) => Some(word),
+            _ => None,
         }
     }
 }

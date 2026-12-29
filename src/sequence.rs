@@ -252,18 +252,16 @@ pub(crate) fn sentence_scope(declared: &[String]) -> Vec<String> {
     }
     declared
         .iter()
-        .map(|item| {
-            if item == "sentence" || item.starts_with("sentence.") {
-                item.clone()
-            } else if item.starts_with('~') {
-                format!("sentence&{item}")
-            } else if let Some(rest) = item.strip_prefix("paragraph")
-                && (rest.is_empty() || rest.starts_with('.'))
-            {
-                format!("sentence{rest}")
-            } else {
-                format!("sentence & {item}")
-            }
+        .map(|item| match item.as_str() {
+            "sentence" => item.clone(),
+            text if text.starts_with("sentence.") => item.clone(),
+            text if text.starts_with('~') => format!("sentence&{text}"),
+            text => match text.strip_prefix("paragraph") {
+                Some(rest) if rest.is_empty() || rest.starts_with('.') => {
+                    format!("sentence{rest}")
+                }
+                _ => format!("sentence & {text}"),
+            },
         })
         .collect()
 }
