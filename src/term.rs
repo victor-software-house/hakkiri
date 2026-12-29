@@ -65,30 +65,37 @@ fn group(chars: &mut Peekable<Chars<'_>>, out: &mut String) {
         return;
     }
     let rest: String = chars.clone().take(4).collect();
-    if rest.starts_with("?P<") {
-        out.extend(chars.by_ref().take(3));
-        copy_until(chars, out, '>');
-    } else if rest.starts_with("?P=") {
-        out.extend(chars.by_ref().take(3));
-        copy_until(chars, out, ')');
-    } else if rest.starts_with("?<") && !rest.starts_with("?<=") && !rest.starts_with("?<!") {
-        out.extend(chars.by_ref().take(2));
-        copy_until(chars, out, '>');
-    } else if rest.starts_with("?'") {
-        out.extend(chars.by_ref().take(2));
-        copy_until(chars, out, '\'');
-    } else if rest
-        .chars()
-        .nth(1)
-        .is_some_and(|flag| flag.is_ascii_alphabetic() || flag == '-')
-    {
-        out.extend(chars.by_ref().take(1));
-        while let Some(&flag) = chars.peek() {
-            if !(flag.is_ascii_alphabetic() || flag == '-') {
-                break;
-            }
-            out.extend(chars.next());
+    match rest.as_str() {
+        text if text.starts_with("?P<") => {
+            out.extend(chars.by_ref().take(3));
+            copy_until(chars, out, '>');
         }
+        text if text.starts_with("?P=") => {
+            out.extend(chars.by_ref().take(3));
+            copy_until(chars, out, ')');
+        }
+        text if text.starts_with("?<") && !text.starts_with("?<=") && !text.starts_with("?<!") => {
+            out.extend(chars.by_ref().take(2));
+            copy_until(chars, out, '>');
+        }
+        text if text.starts_with("?'") => {
+            out.extend(chars.by_ref().take(2));
+            copy_until(chars, out, '\'');
+        }
+        text if text
+            .chars()
+            .nth(1)
+            .is_some_and(|flag| flag.is_ascii_alphabetic() || flag == '-') =>
+        {
+            out.extend(chars.by_ref().take(1));
+            while let Some(&flag) = chars.peek() {
+                if !(flag.is_ascii_alphabetic() || flag == '-') {
+                    break;
+                }
+                out.extend(chars.next());
+            }
+        }
+        _ => {}
     }
 }
 

@@ -45,6 +45,17 @@ deny = [
     { crate = "color-eyre", reason = "use ctl-core and annotate-snippets" },
     { crate = "ariadne", reason = "use annotate-snippets (shares anstyle)" },
     { crate = "codespan-reporting", reason = "use annotate-snippets (shares anstyle)" },
+    { crate = "bon", reason = "use bok (builder feature, syn 3)" },
+    { crate = "typed-builder", reason = "use bok (builder feature, syn 3)" },
+    { crate = "derive_builder", reason = "use bok (builder feature, syn 3)" },
+    { crate = "getset", reason = "use bok (getter feature, syn 3)" },
+    { crate = "derive-getters", reason = "use bok (getter feature, syn 3)" },
+    { crate = "o2o", reason = "compose structs or use bok::Partial instead of shadow DTO mappers" },
+    { crate = "structural-convert", reason = "compose structs or use bok::Partial instead of shadow DTO mappers" },
+    { crate = "struct-mapper", reason = "compose structs or use bok::Partial instead of shadow DTO mappers" },
+    { crate = "frunk", reason = "compose structs or use bok::Partial instead of shadow DTO mappers" },
+    { crate = "strum", wrappers = ["struson"], reason = "struson 0.7.2 via front-matter pulls strum; hakkiri itself does not depend on strum" },
+    { crate = "strum_macros", wrappers = ["strum"], reason = "strum 0.27.2 via struson pulls strum_macros; hakkiri itself does not depend on strum_macros" },
 ]
 skip = [
     { crate = "getrandom@0.2", reason = "ring 0.17.14, the latest, requires getrandom 0.2" },
