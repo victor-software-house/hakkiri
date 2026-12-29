@@ -187,7 +187,7 @@ ctl-core = { version = "=0.9.0-rc.28", default-features = false, features = [
   "skill",
   "validate",
 ] }
-fancy-regex = "0.20.1"
+fancy-regex = "0.22.0"
 # The front matter of a Markdown file: its block and its top-level values, one
 # parser per format.
 front-matter = "0.0.2"
