@@ -1,5 +1,10 @@
 # Changelog
 
+## hakkiri [0.2.5](https://github.com/victor-software-house/hakkiri/compare/v0.2.4...v0.2.5) - 2026-12-29
+
+- Upgrade `ctl-core` to `0.9.0-rc.19` ([`356091e`](https://github.com/victor-software-house/hakkiri/commit/356091e8d8d6920eb604bbb2be6041e47357af3e)).
+- Upgrade `ctl-core` to `0.9.0-rc.16`, dropping `bon` and `darling` from the build graph ([`ee1ca1e`](https://github.com/victor-software-house/hakkiri/commit/ee1ca1e89e6b971c7711525da5a567aebce32c02)).
+
 ## hakkiri [0.2.4](https://github.com/victor-software-house/hakkiri/compare/v0.2.3...v0.2.4) - 2026-12-24
 
 - Upgrade `ctl-core` to `0.9.0-rc.13`.
