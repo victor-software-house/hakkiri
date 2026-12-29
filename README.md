@@ -58,7 +58,7 @@ The Linux binaries are static, so they need no system loader, NixOS included.
 mise installs it with the `github:` backend, pinned to the version:
 
 ```sh
-mise use github:victor-software-house/hakkiri@0.2.4
+mise use github:victor-software-house/hakkiri@0.2.5
 ```
 
 ## Use
