@@ -32,7 +32,7 @@ mod treebank;
 #[cfg(test)]
 mod tests;
 
-use std::{ops::Range, sync::LazyLock};
+use std::{borrow::Cow, ops::Range, sync::LazyLock};
 
 pub use model::FormatError;
 use model::Model;
@@ -60,13 +60,23 @@ static TRACE: LazyLock<Regex> = LazyLock::new(|| {
         .expect("the trace pattern compiles")
 });
 
-/// Corpus brackets such as `-LRB-`, which are their own tag.
-#[expect(
-    clippy::expect_used,
-    reason = "The pattern is a constant that compiles."
-)]
-static BRACKET: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^-[A-Z]{3}-$").expect("the bracket pattern compiles"));
+/// Reusable per-sentence buffers for scoring words without per-word heap
+/// allocations.
+#[derive(Default)]
+struct ScoreBuffers {
+    /// Accumulated class scores for the current word.
+    scores: Vec<f32>,
+    /// Encoded feature key reused across all twenty features of each word.
+    feature: Vec<u8>,
+}
+
+/// Whether `word` is a corpus bracket such as `-LRB-`, which is its own tag.
+fn is_bracket(word: &str) -> bool {
+    matches!(
+        word.as_bytes(),
+        [b'-', b'A'..=b'Z', b'A'..=b'Z', b'A'..=b'Z', b'-']
+    )
+}
 
 /// A token of a sentence and its tag.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -212,15 +222,27 @@ impl Tagger {
 
     /// The tag the model gives each of `words`, which are already cut.
     fn model_tags<'a>(&'a self, words: &[&'a str]) -> Vec<&'a str> {
-        let mut context = vec![features::START.to_owned(), features::START2.to_owned()];
-        context.extend(words.iter().map(|word| features::normalize(word)));
-        context.push(features::END.to_owned());
-        context.push(features::END2.to_owned());
+        let context: Vec<Cow<'_, str>> = [
+            Cow::Borrowed(features::START),
+            Cow::Borrowed(features::START2),
+        ]
+        .into_iter()
+        .chain(words.iter().map(|word| features::normalize(word)))
+        .chain([Cow::Borrowed(features::END), Cow::Borrowed(features::END2)])
+        .collect();
         let mut previous = features::START;
         let mut before = features::START2;
+        let mut buffers = ScoreBuffers::default();
         let mut tags = Vec::with_capacity(words.len());
         for (index, word) in words.iter().enumerate() {
-            let tag = self.tag_one(&context, index + 2, word, previous, before);
+            let window = features::Window {
+                context: &context,
+                at: index + 2,
+                word,
+                previous,
+                before,
+            };
+            let tag = self.tag_one(&window, &mut buffers);
             tags.push(tag);
             before = previous;
             previous = tag;
@@ -231,20 +253,21 @@ impl Tagger {
     /// The tag of one word.
     fn tag_one<'a>(
         &'a self,
-        context: &[String],
-        at: usize,
-        word: &'a str,
-        previous: &str,
-        before: &str,
+        window: &features::Window<'_, 'a>,
+        buffers: &mut ScoreBuffers,
     ) -> &'a str {
-        if let Some(tag) = Self::fixed(word).or_else(|| self.model.tag_for(word)) {
+        if let Some(tag) = Self::fixed(window.word).or_else(|| self.model.tag_for(window.word)) {
             return tag;
         }
-        let mut scores = vec![0.0_f32; self.model.class_count()];
-        for feature in features::build(context, at, word, previous, before) {
-            self.model.accumulate(feature.as_bytes(), &mut scores);
+        if buffers.scores.is_empty() {
+            buffers.scores.resize(self.model.class_count(), 0.0_f32);
+        } else {
+            buffers.scores.fill(0.0_f32);
         }
-        self.model.best(&scores).unwrap_or("")
+        features::for_each(window, &mut buffers.feature, |feature| {
+            self.model.accumulate(feature, &mut buffers.scores);
+        });
+        self.model.best(&buffers.scores).unwrap_or("")
     }
 
     /// The tag of a word the model never decides: a hyphen, an emoticon, a
@@ -255,7 +278,7 @@ impl Tagger {
             _ if tokens::is_emoticon(word) => Some("SYM"),
             _ if word.starts_with('@') => Some("NN"),
             _ if TRACE.is_match(word) => Some("-NONE-"),
-            _ if BRACKET.is_match(word) => Some(word),
+            _ if is_bracket(word) => Some(word),
             _ => None,
         }
     }
