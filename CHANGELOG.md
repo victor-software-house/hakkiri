@@ -1,5 +1,10 @@
 # Changelog
 
+## hakkiri [0.2.6](https://github.com/victor-software-house/hakkiri/compare/v0.2.5...v0.2.6) - 2026-12-30
+
+- Reuse the tagger's score and key buffers in each sentence to cut heap work per word.
+  Update `ctl-core` to `0.9.0-rc.31` to drop the repeated skill text ([`8da61e5`](https://github.com/victor-software-house/hakkiri/commit/8da61e5869c2570035ed38309fd1230a7e54c6bd)).
+
 ## hakkiri [0.2.5](https://github.com/victor-software-house/hakkiri/compare/v0.2.4...v0.2.5) - 2026-12-29
 
 - Upgrade `ctl-core` to `0.9.0-rc.19` ([`356091e`](https://github.com/victor-software-house/hakkiri/commit/356091e8d8d6920eb604bbb2be6041e47357af3e)).
