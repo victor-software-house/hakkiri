@@ -4,6 +4,8 @@
 //! [prose] at `b33e60d`, the template the English model was trained with.
 //!
 //! [prose]: https://github.com/jdkato/prose/blob/b33e60dbff0492289b227f3681120ac057d8131b/internal/perceptron/features.go
+use std::borrow::Cow;
+
 use crate::case;
 
 /// The context word before the first word of a sentence.
@@ -21,19 +23,26 @@ pub(super) const END2: &str = "-END2-";
 /// A number of four digits is `!YEAR`.
 /// Any other word that starts with a digit is `!DIGITS`.
 /// Every other word is in lower case.
-pub(super) fn normalize(word: &str) -> String {
+pub(super) fn normalize(word: &str) -> Cow<'_, str> {
     let Some(first) = word.chars().next() else {
-        return String::new();
+        return Cow::Borrowed("");
     };
     match (
         first != '-' && word.contains('-'),
         word.len() == 4 && is_decimal_integer(word),
         first.is_ascii_digit(),
     ) {
-        (true, _, _) => "!HYPHEN".to_owned(),
-        (false, true, _) => "!YEAR".to_owned(),
-        (false, false, true) => "!DIGITS".to_owned(),
-        (false, false, false) => case::lower_str(word),
+        (true, _, _) => Cow::Borrowed("!HYPHEN"),
+        (false, true, _) => Cow::Borrowed("!YEAR"),
+        (false, false, true) => Cow::Borrowed("!DIGITS"),
+        (false, false, false)
+            if word
+                .bytes()
+                .all(|byte| byte.is_ascii() && !byte.is_ascii_uppercase()) =>
+        {
+            Cow::Borrowed(word)
+        }
+        (false, false, false) => Cow::Owned(case::lower_str(word)),
     }
 }
 
@@ -73,11 +82,14 @@ fn shape(word: &str) -> &'static str {
 
 /// The last `count` characters of `word`.
 fn suffix(word: &str, count: usize) -> &str {
-    let skip = word.chars().count().saturating_sub(count);
+    let Some(back) = count.checked_sub(1) else {
+        return "";
+    };
     word.char_indices()
-        .nth(skip)
+        .rev()
+        .nth(back)
         .and_then(|(at, _)| word.get(at..))
-        .unwrap_or("")
+        .unwrap_or(word)
 }
 
 /// The first `count` characters of `word`.
@@ -89,46 +101,75 @@ fn prefix(word: &str, count: usize) -> &str {
 }
 
 /// The context word `offset` places from the one at `at`.
-fn around(context: &[String], at: usize, offset: isize) -> &str {
+fn around<'a>(context: &'a [Cow<'_, str>], at: usize, offset: isize) -> &'a str {
     at.checked_add_signed(offset)
         .and_then(|index| context.get(index))
-        .map_or("", String::as_str)
+        .map_or("", AsRef::as_ref)
 }
 
-/// The features of the word at `at` in `context`, which has every word of
-/// the sentence in its normal form and two padding words at each end.
-///
-/// `word` is the word as written, and `previous` and `before` are the tags of
-/// the two words before it.
-pub(super) fn build(
-    context: &[String],
-    at: usize,
-    word: &str,
-    previous: &str,
-    before: &str,
-) -> Vec<String> {
-    let around = |offset: isize| around(context, at, offset);
+/// The sentence context and prior tags around one word to score.
+pub(super) struct Window<'c, 'w> {
+    /// Every word of the sentence in normal form, padded with two sentinels at
+    /// each end.
+    pub(super) context: &'c [Cow<'w, str>],
+    /// The index of the word in `context`.
+    pub(super) at: usize,
+    /// The word as written.
+    pub(super) word: &'w str,
+    /// The tag of the word before it.
+    pub(super) previous: &'w str,
+    /// The tag of the word two before it.
+    pub(super) before: &'w str,
+}
+
+/// Writes `<tag><part>` into `buf` and passes the slice to `visit`.
+fn emit_one(buf: &mut Vec<u8>, tag: u8, part: &str, visit: &mut impl FnMut(&[u8])) {
+    buf.clear();
+    buf.push(tag);
+    buf.extend_from_slice(part.as_bytes());
+    visit(buf);
+}
+
+/// Writes `<tag><first> <second>` into `buf` and passes the slice to `visit`.
+fn emit_pair(buf: &mut Vec<u8>, tag: u8, first: &str, second: &str, visit: &mut impl FnMut(&[u8])) {
+    buf.clear();
+    buf.push(tag);
+    buf.extend_from_slice(first.as_bytes());
+    buf.push(b' ');
+    buf.extend_from_slice(second.as_bytes());
+    visit(buf);
+}
+
+/// Streams the twenty `runes` features for `window` into `buf` and passes each
+/// feature key to `visit`.
+pub(super) fn for_each(window: &Window<'_, '_>, buf: &mut Vec<u8>, mut visit: impl FnMut(&[u8])) {
+    let around = |offset: isize| around(window.context, window.at, offset);
+    let word = window.word;
+    let previous = window.previous;
+    let before = window.before;
     let ending = suffix(word, 3);
-    vec![
-        "a".to_owned(),
-        format!("b{ending}"),
-        format!("c{}", prefix(word, 1)),
-        format!("d{previous}"),
-        format!("e{before}"),
-        format!("f{previous} {before}"),
-        format!("g{}", around(0)),
-        format!("h{previous} {}", around(0)),
-        format!("i{}", around(-1)),
-        format!("j{}", suffix(around(-1), 3)),
-        format!("k{}", around(-2)),
-        format!("l{}", around(1)),
-        format!("m{}", suffix(around(1), 3)),
-        format!("n{}", around(2)),
-        format!("o{}", suffix(word, 2)),
-        format!("p{}", suffix(word, 4)),
-        format!("q{}", prefix(word, 2)),
-        format!("r{}", prefix(word, 3)),
-        format!("s{}", shape(word)),
-        format!("t{previous} {ending}"),
-    ]
+    let current = around(0);
+    let prev_word = around(-1);
+    let next_word = around(1);
+
+    visit(b"a");
+    emit_one(buf, b'b', ending, &mut visit);
+    emit_one(buf, b'c', prefix(word, 1), &mut visit);
+    emit_one(buf, b'd', previous, &mut visit);
+    emit_one(buf, b'e', before, &mut visit);
+    emit_pair(buf, b'f', previous, before, &mut visit);
+    emit_one(buf, b'g', current, &mut visit);
+    emit_pair(buf, b'h', previous, current, &mut visit);
+    emit_one(buf, b'i', prev_word, &mut visit);
+    emit_one(buf, b'j', suffix(prev_word, 3), &mut visit);
+    emit_one(buf, b'k', around(-2), &mut visit);
+    emit_one(buf, b'l', next_word, &mut visit);
+    emit_one(buf, b'm', suffix(next_word, 3), &mut visit);
+    emit_one(buf, b'n', around(2), &mut visit);
+    emit_one(buf, b'o', suffix(word, 2), &mut visit);
+    emit_one(buf, b'p', suffix(word, 4), &mut visit);
+    emit_one(buf, b'q', prefix(word, 2), &mut visit);
+    emit_one(buf, b'r', prefix(word, 3), &mut visit);
+    emit_one(buf, b's', shape(word), &mut visit);
+    emit_pair(buf, b't', previous, ending, &mut visit);
 }

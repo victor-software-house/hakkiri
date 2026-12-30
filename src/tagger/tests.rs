@@ -20,6 +20,7 @@
 )]
 
 use std::{
+    borrow::Cow,
     error::Error,
     fs,
     time::{Duration, Instant},
@@ -29,7 +30,7 @@ use regex::Regex;
 use rstest::rstest;
 
 use super::{
-    FormatError, Tagger,
+    FormatError, Tagger, features, is_bracket,
     tokens::{CONTRACTIONS, Contractions, is_emoticon, is_special, tokens},
     treebank,
 };
@@ -668,5 +669,80 @@ fn the_treebank_words_equal_prose() -> TestResult {
     }
     assert!(checked > 600, "{checked} texts");
     assert_eq!(wrong, Vec::<String>::new());
+    Ok(())
+}
+
+#[test]
+fn streaming_features_match_runes_keys_without_reallocating() {
+    let words = ["In", "2026", "well-known", "R\u{e9}sum\u{e9}s", "42"];
+    let context: Vec<Cow<'_, str>> = [
+        Cow::Borrowed(features::START),
+        Cow::Borrowed(features::START2),
+    ]
+    .into_iter()
+    .chain(words.iter().map(|word| features::normalize(word)))
+    .chain([Cow::Borrowed(features::END), Cow::Borrowed(features::END2)])
+    .collect();
+    let mut buf = Vec::with_capacity(128);
+    let ptr = buf.as_ptr();
+    let cap = buf.capacity();
+    let mut emitted = Vec::new();
+    let window = features::Window {
+        context: &context,
+        at: 5,
+        word: "R\u{e9}sum\u{e9}s",
+        previous: "JJ",
+        before: "CD",
+    };
+    features::for_each(&window, &mut buf, |key| {
+        emitted.push(String::from_utf8_lossy(key).into_owned());
+    });
+    assert_eq!(
+        emitted,
+        [
+            "a",
+            "bm\u{e9}s",
+            "cR",
+            "dJJ",
+            "eCD",
+            "fJJ CD",
+            "gr\u{e9}sum\u{e9}s",
+            "hJJ r\u{e9}sum\u{e9}s",
+            "i!HYPHEN",
+            "jHEN",
+            "k!YEAR",
+            "l!DIGITS",
+            "mITS",
+            "n-END-",
+            "o\u{e9}s",
+            "pum\u{e9}s",
+            "qR\u{e9}",
+            "rR\u{e9}s",
+            "sXx",
+            "tJJ m\u{e9}s",
+        ]
+    );
+    assert_eq!(buf.as_ptr(), ptr);
+    assert_eq!(buf.capacity(), cap);
+}
+
+#[rstest]
+fn bracket_words_match_regex_and_self_tag(
+    #[values("-LRB-", "-RRB-", "-LSB-")] word: &str,
+) -> TestResult {
+    let pattern = Regex::new(r"^-[A-Z]{3}-$")?;
+    assert!(is_bracket(word), "{word}");
+    assert!(pattern.is_match(word), "{word}");
+    assert_eq!(english()?.model_tags(&[word]), [word]);
+    Ok(())
+}
+
+#[rstest]
+fn non_bracket_words_do_not_match_bracket_check(
+    #[values("-lrb-", "-LR-", "-LRBB-", "LRB", "-LRB-\n", "\u{2014}LRB\u{2014}")] word: &str,
+) -> TestResult {
+    let pattern = Regex::new(r"^-[A-Z]{3}-$")?;
+    assert!(!is_bracket(word), "{word}");
+    assert!(!pattern.is_match(word), "{word}");
     Ok(())
 }
